@@ -233,7 +233,7 @@ architecture decision log.
 - Initial notation should be Markdown with text-based diagrams stored in git.
   GitHub supports Mermaid diagrams in Markdown
   ([GitHub diagram docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)),
-  but Mermaid's C4 syntax is currently documented as experimental
+  but Mermaid's C4 syntax is documented as experimental
   ([Mermaid C4 docs](https://mermaid.js.org/syntax/c4.html)). Therefore:
   - Prefer simple Mermaid flowcharts or plain C4-style Markdown tables first.
   - Use Mermaid C4 only if the team accepts its experimental status.
@@ -647,9 +647,9 @@ Creation timing:
 
 ### Factual Findings
 
-- The repository currently has only minimal product documentation. Existing
-  durable docs do not yet define architecture, security requirements, ADRs,
-  API contracts, or operations.
+- Before the fixed documentation set is created, Commandary needs stable
+  documentation boundaries for architecture, security, decisions, operations,
+  and future API contracts.
 - The standards reviewed support a layered documentation approach: architecture
   narrative, diagrams, decisions, security requirements, API contracts when
   APIs exist, and operational guidance.
@@ -865,6 +865,12 @@ Operational docs should eventually cover:
 - Packaging/distribution once selected.
 - Release procedure only when release workflow is authorized.
 
+The next fixed-docs issue should include lightweight documentation validation
+expectations. Manual validation should check Markdown links, headings, and
+source citations for the first fixed docs. Automated Markdown or link
+validation can be considered later once documentation volume justifies tooling;
+this research report should not add CI or tooling.
+
 Do not store one-time command output, live validation results, branch state, PR
 state, or release readiness in durable operations docs.
 
@@ -931,6 +937,9 @@ docs until an API exists.
   applicable.
 - Operations docs contain repeatable procedures only, not one-time validation
   output.
+- Lightweight documentation validation expectations are included, such as
+  manual Markdown link and heading checks, without adding CI/tooling or storing
+  one-time validation output.
 - No roadmap docs are created.
 - No application code is created.
 - No API docs are created unless explicitly authorized.
