@@ -57,7 +57,7 @@ Node.js LTS.
 
 The next implementation bootstrap should pin a supported Node.js LTS major as
 the runtime baseline. At the time this decision is made, Node.js 24 is the
-current LTS line in the official Node.js release table. Future bootstrap work
+latest LTS line in the official Node.js release table. Future bootstrap work
 may choose the exact supported Node.js major and patch policy, but it must stay
 on a maintained Node.js release line.
 
