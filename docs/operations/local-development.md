@@ -1,9 +1,9 @@
 # Local Development and Operations
 
 This document defines stable operational expectations for Commandary local
-development. Implementation tooling is not selected yet, so this file avoids
-fake commands, package scripts, package managers, CI configuration, and
-tool-specific setup steps.
+development. Current implementation tooling uses a pnpm workspace with
+TypeScript validation. This file names only commands that exist in the
+repository.
 
 The guidance adapts useful principles from
 [The Twelve-Factor App](https://12factor.net/) to a local-first CLI and future
@@ -81,10 +81,31 @@ documentation file.
 - CLI and future desktop/interface flows should consume shared core/domain
   environment handling rules.
 
+## Current Workspace Commands
+
+Install workspace dependencies:
+
+```sh
+pnpm install
+```
+
+Run TypeScript validation across workspace packages:
+
+```sh
+pnpm typecheck
+```
+
+Run tests across workspace packages:
+
+```sh
+pnpm test
+```
+
+No build command is currently defined.
+
 ## Validation Command Expectations
 
-When implementation tooling exists, operational docs should name the actual
-validation commands for:
+Operational docs should name the actual validation commands for:
 
 - Unit tests.
 - Integration tests, if present.
