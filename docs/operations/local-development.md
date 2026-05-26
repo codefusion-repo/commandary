@@ -113,8 +113,9 @@ Operational docs should name the actual validation commands for:
 - Security or dependency checks, if introduced.
 - Build or packaging checks, if applicable.
 
-Until tooling exists, do not invent commands. Manual documentation validation
-is sufficient for early fixed documentation.
+For validation categories that do not have tooling yet, do not invent
+commands. Manual documentation validation remains sufficient for
+documentation-only checks until dedicated tooling is introduced.
 
 ## Local Storage and Migration Expectations
 
