@@ -3,8 +3,9 @@
 ## Purpose
 
 This document describes Commandary at the C4 Container level. It models the
-expected high-level applications, data stores, and adapter boundaries without
-claiming that implementation modules are complete.
+current high-level workspace packages and future adapter boundaries without
+claiming unimplemented product commands, desktop, API, sync, plugin, or shell
+execution behavior.
 
 The [C4 Model](https://c4model.com/) defines containers as applications or data
 stores that make up a software system. Container diagrams are recommended for
@@ -16,20 +17,23 @@ all teams as a high-level architecture view
 
 In scope:
 
-- CLI.
-- Future desktop/interface app.
-- Shared core/domain layer.
-- Local command library storage.
-- Command execution adapter/boundary.
-- Import/export adapter.
-- Future optional sync/API boundary as deferred and out of scope.
+- `packages/core` shared core package.
+- `packages/storage-node` Node JSON file storage adapter package.
+- `apps/cli` CLI foundation app.
+- Future desktop/interface adapter as future scope only.
+- Local filesystem as the external persistence target for the Node storage
+  adapter.
 
 Out of scope:
 
 - Component diagrams.
 - Code diagrams.
-- Concrete storage engines, package tooling, desktop framework, sync protocol,
-  API contract, or module names.
+- Product CLI commands beyond help/version and unknown-command failure.
+- Shell execution, clipboard integration, prompts, storage CLI behavior, and
+  import/export CLI behavior.
+- Desktop/interface implementation or `apps/desktop`.
+- HTTP API, backend, sync, plugin, docs/api, OpenAPI, and related containers.
+- Package distribution, release, CI, coverage, lint, or build tooling.
 
 ## Diagram
 
@@ -38,20 +42,13 @@ flowchart TB
     user["Developer / user"]
 
     subgraph commandary["Commandary product boundary"]
-        cli["CLI\nfirst implementation path"]
-        desktop["Future desktop/interface app\nfuture-facing surface"]
-        core["Shared core/domain layer\nvalidation, variables, safety, storage rules"]
-        storage["Local command library storage\nuser-owned local data"]
-        exec["Command execution adapter/boundary\nexplicit shell handoff"]
-        importExport["Import/export adapter\nvalidated file exchange"]
-        syncApi["Future optional sync/API boundary\ndeferred / out of scope"]
+        cli["apps/cli\nCLI foundation: help, version, unknown-command failure"]
+        core["packages/core\nshared domain, validation, safety, variables, storage contracts, import/export"]
+        storageNode["packages/storage-node\nNode JSON file storage adapter"]
+        desktop["Future desktop/interface adapter\nnot implemented"]
     end
 
-    shell["Terminal / shell"]
     files["Local filesystem"]
-    clipboard["Clipboard"]
-    externalLibraries["Imported/exported command libraries"]
-    futureRemote["Future remote or local API surface\nnot present until introduced"]
 
     user --> cli
     user -. future .-> desktop
@@ -59,18 +56,8 @@ flowchart TB
     cli --> core
     desktop -. future consumes .-> core
 
-    core --> storage
-    core --> exec
-    core --> importExport
-
-    cli --> clipboard
-    desktop -. future .-> clipboard
-
-    storage --> files
-    exec --> shell
-    importExport --> externalLibraries
-    syncApi -. deferred .-> futureRemote
-    core -. deferred .-> syncApi
+    storageNode --> core
+    storageNode --> files
 ```
 
 ## Legend
@@ -78,7 +65,7 @@ flowchart TB
 | Element | Meaning |
 | --- | --- |
 | Container | High-level application, data store, or adapter boundary within Commandary. |
-| Solid line | Expected relationship for the CLI-first product path. |
+| Solid line | Existing workspace dependency or local integration. |
 | Dotted line | Future-facing or deferred relationship, not an implementation claim. |
 | External node | System outside Commandary's product boundary. |
 
@@ -86,25 +73,23 @@ flowchart TB
 
 | Container | Responsibility |
 | --- | --- |
-| CLI | First user-facing adapter for searching, copying, importing/exporting, and explicitly running commands. |
-| Future desktop/interface app | Future visual product surface that consumes shared core/domain logic. It must not duplicate validation, safety, variable resolution, import/export, or storage rules. |
-| Shared core/domain layer | Product semantics for command definitions, workspaces, tags, variables, validation, risky command classification, local storage rules, import/export rules, and safety decisions. |
-| Local command library storage | User-owned local command library data. The exact storage format is not selected here. |
-| Command execution adapter/boundary | Boundary that hands an approved command to the shell/terminal after preview, context display, variable resolution, and required confirmations. |
-| Import/export adapter | Boundary for parsing, validating, normalizing, importing, and exporting command library data. |
-| Future optional sync/API boundary | Deferred boundary for any future sync, local HTTP daemon, plugin API, or backend API. It is not part of the first implementation path. |
+| `apps/cli` | First CLI process boundary. The current foundation parses and routes help/version and unknown-command behavior through structured CLI results. It does not implement product commands, shell execution, clipboard access, prompts, storage CLI behavior, or import/export CLI behavior. |
+| `packages/core` | Adapter-neutral shared product behavior for domain records, validation, variable resolution, advisory safety classification, storage contracts and migration/result types, import/export bundle contracts, import/export validation, export planning, import planning, and pure in-memory import apply behavior. |
+| `packages/storage-node` | Node.js filesystem adapter implementing the shared storage contract for JSON command-library storage snapshots at an explicit caller-provided file path. JSON is local persistence only and not an import/export, API, sync, plugin, or OpenAPI format. |
+| Future desktop/interface adapter | Future visual product surface that consumes shared core/domain logic. It must not duplicate validation, safety, variable resolution, import/export, storage, redaction, or copy/run rules. It is not implemented and no `apps/desktop` directory exists in this model. |
+| Local filesystem | External local persistence target used by the Node storage adapter and future local-first workflows. Files remain sensitive because they may include command text, paths, metadata, defaults, markers, and safety metadata. |
 
 ## Architecture Notes
 
-- The desktop/interface consumes shared core/domain logic and must not fork
+- The desktop/interface must consume shared core/domain logic and must not fork
   validation, safety decisions, variable resolution, import/export behavior, or
-  storage rules.
-- Shared core/domain logic should expose safety decisions in a way both CLI and
-  future desktop/interface warnings can present consistently.
-- Local storage is modeled as a container because C4 treats data stores as
-  containers. This does not select a database, file format, or storage library.
-- The command execution adapter is a boundary because shell execution is risky
-  and must remain explicit, inspectable, and auditable without leaking
-  sensitive values.
-- Future sync/API surfaces are shown only so current architecture does not
-  preclude them. They remain deferred and require separate design.
+  storage rules when it is introduced.
+- Shared core/domain logic exposes advisory safety decisions in a way CLI and
+  future desktop/interface warnings can present consistently. The safety
+  engine is not a sandbox or execution guarantee.
+- `packages/storage-node` is a concrete storage adapter. It does not choose a
+  default app data directory, encryption, keychain, backup, recovery, or sync
+  behavior.
+- Command execution remains a future boundary. No command execution adapter,
+  shell handoff, clipboard integration, storage CLI command, import/export CLI
+  command, HTTP API, backend, sync, or plugin container exists.

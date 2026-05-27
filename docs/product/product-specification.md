@@ -14,6 +14,14 @@ The first implementation path is CLI-first. CLI-first is sequencing only, not a
 CLI-only product boundary. A future visual desktop/interface is a first-class
 product direction and must consume the same shared core/domain product rules.
 
+The implementation foundation uses a pnpm workspace with `packages/core`,
+`packages/storage-node`, and `apps/cli`. The shared core package contains
+domain, validation, safety, variable, storage, and import/export contracts and
+behavior. The Node storage package provides a JSON file persistence adapter
+behind the shared storage contract. The CLI foundation currently exposes
+help/version behavior and unknown-command failure only; product commands remain
+future behavior.
+
 ## 2. Product Goals
 
 - Provide local-first data ownership for a user-owned command library.
@@ -52,16 +60,17 @@ The following surfaces are excluded unless separately authorized:
 - Mobile application.
 - Package distribution or release process.
 - Desktop implementation in Cycle 1.
-- Implementation code, package tooling, repository bootstrap, storage library
-  selection, package manager selection, programming language/runtime selection,
-  or desktop framework selection in this specification.
+- Implementation code changes or changes to accepted implementation
+  language/runtime, package manager, repository package boundaries, storage
+  adapter boundaries, or desktop framework selection in this specification.
 
 ## 4. Product Principles
 
 - Local-first by default: Commandary must work without assuming a backend,
   account, network service, or cloud storage.
-- User-owned data: command-library data belongs to the local user and storage
-  behavior must be documented once selected.
+- User-owned data: command-library data belongs to the local user and selected
+  storage adapter behavior must be documented without implying a default app
+  data location or hidden storage discovery.
 - Copy and run are separate intents: copying command text must never imply
   execution.
 - Command execution is risky and explicit: run flows require visible context,
@@ -165,10 +174,10 @@ framework.
 | Copy intent | A user action to place command text on the clipboard without execution. |
 | Run intent | A user action to execute a command through an explicit local shell/terminal path. |
 | Safety classification | Shared product output describing risk signals, warnings, required confirmations, and whether an action can proceed. |
-| Import/export bundle | A portable command-library exchange artifact. Its exact format is deferred. |
-| Local storage | User-owned storage for the command library. Location, format, and library remain deferred. |
+| Import/export bundle | A portable command-library exchange artifact defined by the shared core import/export contract. Storage JSON is not the import/export format. |
+| Local storage | User-owned storage for the command library. Shared storage contracts and a Node JSON file adapter exist, but no default app data location is selected. |
 | Shared core/domain | Product logic that owns validation, variable resolution, safety, import/export, storage rules, redaction, and copy/run semantics where practical. |
-| CLI adapter | First user-facing adapter over shared core/domain behavior. |
+| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version and unknown-command failure only. |
 | Future visual desktop/interface adapter | Future visual adapter that consumes shared core/domain behavior and presents command CRUD, filtering, copy, run, prompts, warnings, and confirmations. |
 
 Relationships:
@@ -244,7 +253,7 @@ Required behavior:
   copy or run when required.
 - Defaults may be supported only when product and implementation decisions
   define safe behavior for them.
-- Runtime prompts collect values that are not already resolved.
+- Future runtime prompt flows collect values that are not already resolved.
 - Sensitive prompted values are marked as sensitive and are redacted by default
   in previews, logs, diagnostics, exports, and clipboard output unless the user
   explicitly materializes them for the approved action.
@@ -336,16 +345,25 @@ backend services, remote storage, team collaboration, or cloud sync.
 
 Storage expectations:
 
-- Storage location is not selected yet.
-- Storage format is not selected yet.
-- Storage library is not selected yet.
-- Once selected, storage behavior must document location, access expectations,
-  backup guidance, migration guidance, recovery behavior, and sensitivity
-  handling.
-- Local storage should preserve command metadata, safety metadata, and
-  sensitivity markers as required by product behavior.
-- Local files can still expose sensitive data if users store secrets or place
-  libraries in synced, shared, or public locations.
+- Shared storage contracts exist in `packages/core` for versioned snapshots,
+  structured storage results, availability checks, and migration contracts.
+- The first concrete adapter exists in `packages/storage-node` as a Node.js
+  JSON file adapter behind the shared storage contract.
+- The Node storage adapter persists local JSON snapshots through an explicit
+  caller-provided file path.
+- No default app data directory, environment-variable discovery, CLI
+  configuration, hidden storage location, encryption, keychain, backup, or
+  recovery mechanism is selected.
+- Storage JSON is local persistence only. It is not the portable
+  import/export contract, sync format, public API format, OpenAPI contract, or
+  plugin format.
+- Local storage preserves command templates, non-secret defaults, command
+  metadata, safety metadata, sensitivity markers, workspace metadata, and
+  environment metadata as required by product behavior.
+- Raw prompted sensitive runtime values are not stored by default.
+- Local files can still expose sensitive data if users store secrets, use
+  sensitive defaults, or place libraries in synced, shared, or public
+  locations.
 - Synced folders, shared drives, Git repositories, remote APIs, and cloud
   accounts must not be treated as private or safe by default.
 - Export/import portability is a product expectation.
@@ -356,7 +374,10 @@ Storage expectations:
 ## 15. Import/Export Expectations
 
 Import/export supports portability, backup, migration, and controlled sharing.
-Exact format, schema, and tooling are deferred.
+The shared core implementation defines a versioned, adapter-neutral
+Commandary import/export bundle contract and planning behavior. File
+serialization, CLI command syntax, desktop UI, sync format, API format, and
+plugin format remain deferred.
 
 Import expectations:
 
@@ -364,13 +385,16 @@ Import expectations:
 - Import must not execute commands.
 - Import must validate structure, permitted fields, field types, size limits,
   paths, command metadata, variable metadata, safety metadata, and sensitivity
-  markers according to the approved contract once it exists.
+  markers according to the shared core bundle contract.
 - Import should reject or quarantine unknown unsafe fields by default.
 - Import must avoid unsafe deserialization and parser modes that can execute
   code.
 - Imported risky or production-affecting commands must be marked for review
   before run behavior is allowed.
 - Import should preserve safety metadata and sensitive markers where present.
+- Import planning must happen before apply and must not mutate storage,
+  execute commands, resolve variables, access the filesystem, access the
+  clipboard, or call storage adapters.
 
 Export expectations:
 
@@ -380,6 +404,8 @@ Export expectations:
 - Export must warn that exported or synced command libraries can expose command
   text, workspace paths, metadata, variable defaults, and sensitive markers.
 - Raw sensitive prompted values must not be exported by default.
+- Export planning must include sensitivity warning metadata before creating a
+  portable bundle.
 
 ## 16. CLI Product Behavior
 
@@ -387,7 +413,17 @@ The CLI is the first implementation path. CLI product behavior should expose
 the core command-library workflows while delegating product semantics to shared
 core/domain logic.
 
-CLI behavior at product level includes:
+The current CLI foundation supports:
+
+- `help` and `--help`.
+- `version` and `--version`.
+- Unknown-command and unexpected-argument failure through structured CLI
+  result data.
+
+Current CLI foundation behavior does not execute commands, use the clipboard,
+prompt for variables, call storage behavior, or call import/export behavior.
+
+Future CLI behavior at product level includes:
 
 - Add/create command.
 - Edit/update command.
@@ -437,22 +473,25 @@ Shared core/domain logic owns product-defining and security-sensitive
 semantics where practical. Adapters own interaction, presentation, local I/O
 integration, and adapter-specific ergonomics.
 
-Shared core/domain should own:
+The current `packages/core` implementation owns:
 
-- Command and metadata validation.
-- Variable resolution.
-- Sensitive variable handling.
-- Safety classification.
-- Risky command detection.
-- Production-context detection where declared or inferable.
-- Import/export rules.
-- Storage rules.
-- Redaction decisions.
-- Sensitivity metadata handling.
-- Copy semantics.
-- Run semantics.
-- Execution payload preparation.
-- Adapter-consumable errors, warnings, and confirmation requirements.
+- Domain types and constructors for command libraries, commands, workspaces,
+  tags, environments, variables, copy/run intents, safety metadata, storage
+  references, and import/export placeholders.
+- Structured validation results with issue codes, paths, messages, and
+  severity.
+- Variable placeholder extraction, resolution, redacted previews, explicit
+  materialization modes, and sensitive value metadata.
+- Advisory command safety classification, warning, blocking, and confirmation
+  result data.
+- Storage contracts for snapshots, adapters, results, availability, and
+  migrations.
+- Import/export bundle contracts, validation, export planning, import
+  planning, and pure in-memory import apply behavior.
+
+Future adapters must still implement user interaction, prompts, clipboard
+integration, shell handoff, storage command UX, import/export command UX, and
+desktop/interface presentation only when separately scoped.
 
 CLI and future visual desktop/interface adapters must consume these shared
 decisions so product behavior remains consistent across interfaces.
@@ -489,27 +528,27 @@ Security and privacy expectations:
 
 ## 20. Operations and Local Development Expectations
 
-Implementation tooling is not selected yet, so this specification does not
-invent setup commands, package scripts, package managers, CI configuration, or
-tool-specific validation commands.
+Implementation tooling uses TypeScript on Node.js with a pnpm workspace. This
+specification does not own the full operations command list; stable local
+commands belong in `docs/operations/local-development.md`.
 
 Operational expectations:
 
-- Local setup should become reproducible once implementation tooling is
-  selected.
-- Future setup documentation should identify required runtime versions, system
+- Local setup should remain reproducible through declared workspace package
+  files and the workspace lockfile.
+- Setup documentation should identify required runtime versions, system
   dependencies, optional dependencies, supported operating systems or shells,
   local user data location, and safe reset or migration procedures.
-- Dependencies must be explicit once tooling exists and must not rely on
-  hidden global tools.
+- Dependencies must be explicit and must not rely on hidden global project
+  tools beyond documented local prerequisites.
 - Secrets must not be committed to repository files, documentation, examples,
   fixtures, or sample command libraries.
 - Environment variables are runtime inputs, not durable product state or
   committed secrets.
-- Validation commands should be documented only after real tooling exists.
-- Local storage and migration behavior should document location, data format,
-  permissions or access expectations, backup, migration, invalid-data recovery,
-  and sensitive value handling once selected.
+- Validation commands should be documented only when real tooling exists.
+- Local storage and migration behavior should document access expectations,
+  backup, migration, invalid-data recovery, and sensitive value handling as
+  storage UX is introduced. No default app data directory is selected.
 - Import/export operations should be repeatable, explicit, validating, and
   non-executing.
 - Diagnostics and logging should use useful stable metadata while redacting or
@@ -541,10 +580,9 @@ implementation foundation unless separately authorized:
 - Sync architecture.
 - Plugin architecture.
 - Backend/API design.
-- Implementation language/runtime selection.
-- Package manager selection.
-- Repository bootstrap or package tooling.
-- Storage library selection.
+- Changes to the selected implementation language/runtime, package manager,
+  repository package boundaries, or storage adapter boundaries without a
+  separate accepted decision.
 - Desktop framework selection.
 - CI, release tags, releases, settings changes, labels, or milestones.
 - Live roadmap progress tracking.
@@ -574,8 +612,8 @@ Product-level acceptance criteria:
   import/export, storage rules, redaction, and copy/run semantics.
 - Security and privacy expectations are summarized from the selected security
   baseline without creating unsupported requirements.
-- Operations expectations avoid fake tooling and defer concrete commands until
-  tooling exists.
+- Operations expectations avoid fake tooling and document only commands backed
+  by real repository tooling.
 - Out-of-scope surfaces are explicit.
 - Major product requirements trace to fixed documentation, accepted ADRs, or
   roadmap analysis.
@@ -584,13 +622,12 @@ Product-level acceptance criteria:
 
 | Deferred decision | Evidence needed before deciding |
 | --- | --- |
-| Implementation language/runtime | Product specification, CLI needs, cross-platform expectations, shared core reuse needs, future desktop compatibility, maintainability, testability, and available validation tooling. |
-| Package manager | Selected language/runtime, reproducible setup needs, dependency isolation needs, validation command expectations, and packaging path. |
-| Repository layout | Stack decision, shared core/domain boundary, CLI adapter needs, future visual adapter constraints, and test organization needs. |
-| Storage format/library | Storage requirements, portability goals, migration strategy, sensitivity handling, backup/export relationship, invalid-data recovery, and performance needs. |
-| Import/export exact format | Domain model, validation requirements, versioning needs, portability goals, safety metadata, sensitivity marker preservation, and parser safety. |
-| Shell execution adapter | Safety engine contract, shell compatibility, structured process invocation options, preview/execution payload identity requirements, working-directory handling, environment handling, and redaction constraints. |
+| Node.js version pinning policy | Maintained LTS support window, local development ergonomics, package manager compatibility, and future distribution expectations. |
 | Desktop framework | Desktop product requirements, target platforms, shared core integration model, security implications, storage/clipboard/keychain considerations, and packaging constraints. |
+| Default storage location and user storage UX | CLI and future desktop storage workflows, platform conventions, permission expectations, backup/recovery guidance, and sensitive data handling. |
+| Storage migrations beyond version detection | Real migration scenarios, recovery expectations, destructive behavior policy, backup requirements, and validation coverage. |
+| Import/export file serialization and adapter UX | Portable bundle contract, parser safety, user warning UX, CLI command syntax, desktop file picker behavior, and compatibility needs. |
+| Shell execution adapter | Safety engine contract, shell compatibility, structured process invocation options, preview/execution payload identity requirements, working-directory handling, environment handling, and redaction constraints. |
 | Package distribution strategy | Implementation stack, target platforms, local installation expectations, update model, support expectations, and explicit release authorization. |
 | Release process | Distribution strategy, validation evidence model, versioning policy, changelog needs, maintainer workflow, and explicit authorization for tags/releases/settings. |
 | Sync design | Explicit product problem statement, threat model, conflict model, local-first impact, account/backend decisions, security requirements, and architecture decisions. |
@@ -615,7 +652,7 @@ Product-level acceptance criteria:
 | Risky command detection and production confirmation | ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; roadmap analysis |
 | No automatic execution and no sandboxing claim | ADR 0003; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md` |
 | Variable resolution and sensitive prompted values | ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
-| Local storage ownership and storage decisions deferred | ADR 0001; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
+| Local storage ownership, shared storage contracts, and Node JSON adapter boundary | ADR 0001; ADR 0009; ADR 0010; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | Import/export portability and untrusted import handling | ADR 0001; ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | OpenAPI and `docs/api/` exclusion until API exists | ADR 0004; `docs/research/fixed-documentation-foundations.md`; `docs/architecture/arc42/index.md`; `docs/security/technical-security-requirements.md`; roadmap analysis |
 | Documentation family boundaries and no live traceability | ADR 0005; `docs/adr/README.md`; `AGENTS.md`; `CLAUDE.md`; `docs/operations/local-development.md`; `docs/roadmap/roadmap-analysis.md` |
@@ -624,4 +661,4 @@ Product-level acceptance criteria:
 | Secrets, sensitive data, logs, diagnostics, and redaction | `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/operations/local-development.md`; ADR 0003 |
 | Operations and local development expectations without invented tooling | `docs/operations/local-development.md`; `docs/research/fixed-documentation-foundations.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
 | Out-of-scope backend, SaaS/accounts, cloud sync, team, marketplace, AI, plugin, remote execution, mobile, API, and release surfaces | ADR 0001; ADR 0004; `docs/architecture/arc42/index.md`; `docs/architecture/c4/system-context.md`; `docs/security/technical-security-requirements.md`; roadmap analysis; umbrella roadmap issue |
-| Future decision points for language/runtime, package manager, storage, import/export format, shell adapter, desktop framework, distribution, release, sync/API/plugin/backend | `docs/roadmap/roadmap-analysis.md`; `docs/operations/local-development.md`; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/adr/README.md` |
+| Future decision points for Node version pinning, default storage UX, migration behavior, import/export serialization and UX, shell adapter, desktop framework, distribution, release, sync/API/plugin/backend | `docs/roadmap/roadmap-analysis.md`; `docs/operations/local-development.md`; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/adr/README.md` |
