@@ -1,4 +1,20 @@
 export {
+  applyCommandaryImportPlan,
+  createCommandaryExportBundle,
+  createCommandaryExportPlan,
+  createCommandaryImportPlan,
+  validateCommandaryImportExportBundle,
+} from "./behavior.js";
+export type {
+  ApplyCommandaryImportPlanInput,
+  CommandaryExportBundleOptions,
+  CommandaryExportPlanOptions,
+  CommandaryImportApplyResult,
+  CommandaryImportExportBundleValidationResult,
+  CommandaryImportPlanOptions,
+} from "./behavior.js";
+
+export {
   COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND,
   CURRENT_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSION,
   SUPPORTED_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSIONS,
@@ -76,6 +92,7 @@ export type {
   ImportExportPlanEntityKind,
   ImportExportPlanningBoundary,
   ImportPlanConflict,
+  ImportPlanConflictStrategy,
   ImportPlanExpectedChange,
   ImportPlanExpectedChangeKind,
   ImportPlanInput,
