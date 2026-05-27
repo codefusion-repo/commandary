@@ -1,5 +1,6 @@
 import { createValidationIssue, validationResultFromIssues } from "./result.js";
 import type { ValidationIssue, ValidationResult } from "./result.js";
+import type { VariableName } from "../domain/variable.js";
 import {
   fieldPath,
   requireNonEmptyStringField,
@@ -8,6 +9,10 @@ import {
 } from "./utils.js";
 
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+
+export function isValidVariableName(value: string): value is VariableName {
+  return VARIABLE_NAME_PATTERN.test(value);
+}
 
 export function validateVariableDefinition(
   variable: unknown,
@@ -37,7 +42,7 @@ export function validateVariableDefinition(
 
   if (
     variableName !== undefined &&
-    !VARIABLE_NAME_PATTERN.test(variableName)
+    !isValidVariableName(variableName)
   ) {
     issues.push(
       createValidationIssue({
