@@ -31,6 +31,8 @@ export type ImportPlanExpectedChangeKind =
   | "skip"
   | "review-required";
 
+export type ImportPlanConflictStrategy = "block" | "skip-conflicts";
+
 export interface ImportExportLibrarySummary {
   readonly commandCount: number;
   readonly workspaceCount: number;
@@ -59,6 +61,7 @@ export interface ImportPlanConflict {
 export interface ImportPlanValidationSummary {
   readonly bundleShape: ValidationResult;
   readonly commandLibrary: ValidationResult;
+  readonly targetCommandLibrary?: ValidationResult;
   readonly compatibility: ImportExportBundleCompatibility;
 }
 
@@ -80,6 +83,7 @@ export interface CommandaryImportPlan {
   readonly target?: ImportExportTargetMetadata;
   readonly summary: ImportExportLibrarySummary;
   readonly validation: ImportPlanValidationSummary;
+  readonly conflictStrategy: ImportPlanConflictStrategy;
   readonly expectedChanges: readonly ImportPlanExpectedChange[];
   readonly conflicts: readonly ImportPlanConflict[];
   readonly issues: readonly ImportExportIssue[];
@@ -96,6 +100,7 @@ export interface ImportPlanInput {
   readonly target?: ImportExportTargetMetadata;
   readonly summary: ImportExportLibrarySummary;
   readonly validation: ImportPlanValidationSummary;
+  readonly conflictStrategy?: ImportPlanConflictStrategy;
   readonly expectedChanges?: readonly ImportPlanExpectedChange[];
   readonly conflicts?: readonly ImportPlanConflict[];
   readonly issues?: readonly ImportExportIssue[];
@@ -180,6 +185,7 @@ export function defineCommandaryImportPlan(
     ...(input.target === undefined ? {} : { target: input.target }),
     summary: defineImportExportLibrarySummary(input.summary),
     validation: input.validation,
+    conflictStrategy: input.conflictStrategy ?? "block",
     expectedChanges: [...(input.expectedChanges ?? [])],
     conflicts,
     issues,
