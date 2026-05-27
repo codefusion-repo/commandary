@@ -1,0 +1,466 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  associateWorkspace,
+  defineBaselineEnvironment,
+  defineCommand,
+  defineCommandLibrary,
+  defineCommandSensitivityMetadata,
+  defineCopyIntent,
+  defineCustomEnvironment,
+  defineEnvironmentSource,
+  defineImportExportBundlePlaceholder,
+  defineLocalStorageReference,
+  defineRunIntent,
+  defineSafetyClassification,
+  defineSafetyMetadata,
+  defineTag,
+  defineVariable,
+  defineWorkspace,
+  literalVariableDefault,
+  mergeValidationResults,
+  sensitiveVariableMarker,
+  validateCommandLibrary,
+  validateCommandRecord,
+  validateCopyIntent,
+  validateEnvironmentMetadata,
+  validateEnvironmentSource,
+  validateImportExportBundlePlaceholder,
+  validateLocalStorageReference,
+  validateRunIntent,
+  validateSafetyMetadata,
+  validateTag,
+  validateVariableDefinition,
+  validateWorkspace,
+  validationResultFromIssues,
+  validValidationResult,
+  variablePromptNeeded,
+} from "@commandary/core";
+
+function buildValidFixtures() {
+  const workspace = defineWorkspace({
+    id: "workspace:web-app",
+    name: "Web App",
+    context: "project repository",
+  });
+  const tag = defineTag({ id: "tag:test", label: "testing" });
+  const environment = defineBaselineEnvironment("development");
+  const customEnvironment = defineCustomEnvironment("qa-review", {
+    description: "Project review environment.",
+  });
+  const environmentSource = defineEnvironmentSource({
+    kind: "user-provided",
+    label: "Manual values",
+  });
+  const filterVariable = defineVariable({
+    name: "test_filter",
+    defaultValue: literalVariableDefault("smoke"),
+  });
+  const runtimeCredentialVariable = defineVariable({
+    name: "runtime_credential",
+    sensitivity: sensitiveVariableMarker({ label: "prompted at runtime" }),
+    prompt: variablePromptNeeded({ label: "Runtime credential" }),
+  });
+  const safety = defineSafetyMetadata({
+    classification: defineSafetyClassification({
+      riskLevel: "unclassified",
+      decision: "unclassified",
+      warnings: [],
+    }),
+  });
+  const command = defineCommand({
+    id: "command:test-web-app",
+    title: "Run web smoke tests",
+    commandTemplate: "pnpm test -- --filter {{test_filter}}",
+    description: "Runs a focused local test command.",
+    workspace: associateWorkspace({
+      workspaceId: workspace.id,
+      label: workspace.name,
+    }),
+    tags: [tag],
+    environment,
+    environmentSource,
+    variables: [filterVariable, runtimeCredentialVariable],
+    sensitivity: defineCommandSensitivityMetadata({
+      sensitiveVariableNames: [runtimeCredentialVariable.name],
+    }),
+    safety,
+  });
+  const localStorage = defineLocalStorageReference({
+    label: "User-owned local library",
+  });
+  const importExportBundle = defineImportExportBundlePlaceholder({
+    description: "Portable bundle shape is intentionally deferred.",
+  });
+  const library = defineCommandLibrary({
+    id: "library:local",
+    name: "Local command library",
+    commands: [command],
+    workspaces: [workspace],
+    tags: [tag],
+    environments: [environment, customEnvironment],
+    environmentSources: [environmentSource],
+    localStorage,
+    importExportBundle,
+  });
+
+  return {
+    command,
+    customEnvironment,
+    environment,
+    environmentSource,
+    filterVariable,
+    importExportBundle,
+    library,
+    localStorage,
+    runtimeCredentialVariable,
+    safety,
+    tag,
+    workspace,
+  };
+}
+
+describe("core validation model", () => {
+  it("validates current domain objects through package exports", () => {
+    const fixtures = buildValidFixtures();
+
+    expect(validateWorkspace(fixtures.workspace).valid).toBe(true);
+    expect(validateTag(fixtures.tag).valid).toBe(true);
+    expect(validateEnvironmentMetadata(fixtures.environment).valid).toBe(true);
+    expect(validateEnvironmentMetadata(fixtures.customEnvironment).valid).toBe(
+      true,
+    );
+    expect(validateEnvironmentSource(fixtures.environmentSource).valid).toBe(
+      true,
+    );
+    expect(validateVariableDefinition(fixtures.filterVariable).valid).toBe(true);
+    expect(validateCommandRecord(fixtures.command).valid).toBe(true);
+    expect(validateCommandLibrary(fixtures.library).valid).toBe(true);
+    expect(validateLocalStorageReference(fixtures.localStorage).valid).toBe(
+      true,
+    );
+    expect(
+      validateImportExportBundlePlaceholder(fixtures.importExportBundle).valid,
+    ).toBe(true);
+  });
+
+  it("returns structured validation issues for invalid workspace, tag, environment, and variable shapes", () => {
+    const workspaceResult = validateWorkspace({
+      id: " ",
+      name: "",
+      description: 42,
+      context: false,
+    });
+    const tagResult = validateTag({
+      id: "",
+      label: " ",
+      description: ["not a string"],
+    });
+    const environmentResult = validateEnvironmentMetadata({
+      kind: "baseline",
+      name: "qa",
+      description: 42,
+    });
+    const variableResult = validateVariableDefinition({
+      name: "bad-name",
+      defaultValue: { kind: "literal", value: 123 },
+      sensitivity: { kind: "classified", label: 7 },
+      prompt: { kind: "always", label: false },
+    });
+    const merged = mergeValidationResults([
+      workspaceResult,
+      tagResult,
+      environmentResult,
+      variableResult,
+    ]);
+
+    expect(merged.valid).toBe(false);
+    expect(merged.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "workspace.id.required",
+          path: "$.id",
+          message: expect.stringContaining("non-empty"),
+          severity: "error",
+        }),
+        expect.objectContaining({
+          code: "tag.label.required",
+          path: "$.label",
+        }),
+        expect.objectContaining({
+          code: "environment.name.unsupported",
+          path: "$.name",
+        }),
+        expect.objectContaining({
+          code: "variable.name.format",
+          path: "$.name",
+        }),
+        expect.objectContaining({
+          code: "variable_default.value.type",
+          path: "$.defaultValue.value",
+        }),
+      ]),
+    );
+  });
+
+  it("validates command records without shell parsing, risk detection, or variable resolution", () => {
+    const fixtures = buildValidFixtures();
+    const invalidCommand = {
+      ...fixtures.command,
+      id: "",
+      title: " ",
+      commandTemplate: "",
+      description: 123,
+      workspace: { workspaceId: "", label: false },
+      tags: [{ id: "", label: "" }],
+      environment: { kind: "custom", name: "" },
+      environmentSource: { kind: "unsupported" },
+      variables: [
+        {
+          name: "invalid-name",
+          defaultValue: { kind: "not-provided" },
+          sensitivity: { kind: "not-sensitive" },
+          prompt: { kind: "not-needed" },
+        },
+      ],
+      sensitivity: defineCommandSensitivityMetadata({
+        sensitiveVariableNames: ["missing_variable"],
+      }),
+      safety: {
+        classification: {
+          riskLevel: "extreme",
+          decision: "execute-now",
+          warnings: [
+            {
+              code: "",
+              message: "",
+              riskLevel: "extreme",
+            },
+          ],
+        },
+      },
+    };
+
+    const result = validateCommandRecord(invalidCommand);
+
+    expect(result.valid).toBe(false);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "command.id.required", path: "$.id" }),
+        expect.objectContaining({
+          code: "command.commandTemplate.required",
+          path: "$.commandTemplate",
+        }),
+        expect.objectContaining({
+          code: "workspace_association.workspaceId.required",
+          path: "$.workspace.workspaceId",
+        }),
+        expect.objectContaining({
+          code: "command_sensitivity.variable_name.missing",
+          path: "$.sensitivity.sensitiveVariableNames[0]",
+        }),
+        expect.objectContaining({
+          code: "safety_classification.riskLevel.unsupported",
+          path: "$.safety.classification.riskLevel",
+        }),
+      ]),
+    );
+  });
+
+  it("validates command library composition and placeholder shapes only", () => {
+    const fixtures = buildValidFixtures();
+    const invalidLibrary = {
+      ...fixtures.library,
+      id: "",
+      name: " ",
+      commands: [{ ...fixtures.command, id: "" }],
+      workspaces: [{ id: "", name: "" }],
+      tags: [{ id: "", label: "" }],
+      environments: [{ kind: "baseline", name: "qa" }],
+      environmentSources: [{ kind: "unsupported" }],
+      localStorage: {
+        kind: "file-path",
+        ownership: "shared",
+        label: 5,
+      },
+      importExportBundle: {
+        kind: "import-export-bundle",
+        format: "json",
+        ownership: "portable-user-owned",
+        includesSafetyMetadata: "yes",
+        includesSensitivityMarkers: true,
+      },
+    };
+
+    const result = validateCommandLibrary(invalidLibrary);
+
+    expect(result.valid).toBe(false);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command_library.id.required",
+          path: "$.id",
+        }),
+        expect.objectContaining({
+          code: "command.id.required",
+          path: "$.commands[0].id",
+        }),
+        expect.objectContaining({
+          code: "local_storage.kind.unsupported",
+          path: "$.localStorage.kind",
+        }),
+        expect.objectContaining({
+          code: "import_export.format.unsupported",
+          path: "$.importExportBundle.format",
+        }),
+        expect.objectContaining({
+          code: "import_export.includesSafetyMetadata.type",
+          path: "$.importExportBundle.includesSafetyMetadata",
+        }),
+      ]),
+    );
+  });
+
+  it("validates copy and run intents as data without executing, shell checks, or clipboard behavior", () => {
+    const fixtures = buildValidFixtures();
+    const copyIntent = defineCopyIntent({
+      commandId: fixtures.command.id,
+      environmentSource: fixtures.environmentSource,
+    });
+    const runIntent = defineRunIntent({
+      commandId: fixtures.command.id,
+      workspaceId: fixtures.workspace.id,
+      environmentSource: fixtures.environmentSource,
+      executionContext: {
+        shell: "user-selected shell",
+        workingDirectory: "visible workspace root",
+      },
+    });
+    const invalidRunIntent = {
+      kind: "run",
+      commandId: "",
+      workspaceId: "",
+      environmentSource: { kind: "unsupported" },
+      executionContext: { shell: 7, workingDirectory: false },
+    };
+    const invalidCopyIntent = {
+      kind: "copy",
+      commandId: "",
+      materializeSensitiveValues: "yes",
+    };
+
+    expect(validateCopyIntent(copyIntent).valid).toBe(true);
+    expect(validateCopyIntent(invalidCopyIntent).issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "copy_intent.commandId.required",
+          path: "$.commandId",
+        }),
+        expect.objectContaining({
+          code: "copy_intent.materializeSensitiveValues.type",
+          path: "$.materializeSensitiveValues",
+        }),
+      ]),
+    );
+    expect(validateRunIntent(runIntent).valid).toBe(true);
+    expect(validateRunIntent(invalidRunIntent).issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "run_intent.commandId.required",
+          path: "$.commandId",
+        }),
+        expect.objectContaining({
+          code: "run_intent.workspaceId.required",
+          path: "$.workspaceId",
+        }),
+        expect.objectContaining({
+          code: "run_execution_context.shell.type",
+          path: "$.executionContext.shell",
+        }),
+      ]),
+    );
+  });
+
+  it("validates safety metadata shape without classifying risk", () => {
+    const validSafety = defineSafetyMetadata({
+      classification: defineSafetyClassification({
+        riskLevel: "low",
+        decision: "requires-confirmation",
+        warnings: [
+          {
+            code: "manual-review",
+            message: "Review before running.",
+            riskLevel: "low",
+          },
+        ],
+      }),
+      notes: "Classification supplied by another layer.",
+    });
+    const invalidSafety = {
+      classification: {
+        riskLevel: "extreme",
+        decision: "auto-run",
+        warnings: [
+          {
+            code: "",
+            message: 5,
+            riskLevel: "extreme",
+          },
+        ],
+      },
+      notes: false,
+    };
+
+    expect(validateSafetyMetadata(validSafety).valid).toBe(true);
+    expect(validateSafetyMetadata(invalidSafety).issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "safety_classification.riskLevel.unsupported",
+          path: "$.classification.riskLevel",
+        }),
+        expect.objectContaining({
+          code: "safety_classification.decision.unsupported",
+          path: "$.classification.decision",
+        }),
+        expect.objectContaining({
+          code: "safety_warning.message.type",
+          path: "$.classification.warnings[0].message",
+        }),
+      ]),
+    );
+  });
+
+  it("keeps sensitive variable fixtures free of raw secret values", () => {
+    const { runtimeCredentialVariable } = buildValidFixtures();
+
+    expect(runtimeCredentialVariable.defaultValue).toEqual({
+      kind: "not-provided",
+    });
+    expect(Object.keys(runtimeCredentialVariable.defaultValue)).toEqual(["kind"]);
+  });
+
+  it("returns shallow-frozen validation result data", () => {
+    const validResult = validValidationResult();
+    const invalidResult = validationResultFromIssues([
+      {
+        code: "workspace.id.required",
+        path: "$.id",
+        message: "Workspace id must be a non-empty string.",
+      },
+    ]);
+
+    expect(Object.isFrozen(validResult)).toBe(true);
+    expect(Object.isFrozen(validResult.issues)).toBe(true);
+    expect(Object.isFrozen(invalidResult)).toBe(true);
+    expect(Object.isFrozen(invalidResult.issues)).toBe(true);
+    expect(Object.isFrozen(invalidResult.issues[0])).toBe(true);
+    expect(invalidResult.valid).toBe(false);
+    expect(invalidResult.issues[0]).toEqual(
+      expect.objectContaining({
+        code: "workspace.id.required",
+        path: "$.id",
+        severity: "error",
+      }),
+    );
+  });
+});
