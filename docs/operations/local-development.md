@@ -101,6 +101,30 @@ Run tests across workspace packages:
 pnpm test
 ```
 
+Run TypeScript validation for the CLI package:
+
+```sh
+pnpm --filter @commandary/cli typecheck
+```
+
+Run CLI package tests:
+
+```sh
+pnpm --filter @commandary/cli test
+```
+
+Run the CLI foundation help output:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary --help
+```
+
+Run the CLI foundation version output:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary --version
+```
+
 No build command is currently defined.
 
 ## Validation Command Expectations
