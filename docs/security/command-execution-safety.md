@@ -9,6 +9,11 @@ This document defines product-level safety requirements. It does not select an
 execution library, shell implementation, terminal integration, desktop
 framework, or package tooling.
 
+The current implementation foundation does not execute commands. The CLI
+supports help/version and unknown-command failure only. It does not access the
+clipboard, prompt for variables, call storage behavior, or call import/export
+behavior.
+
 ## Shared Core Responsibility
 
 Shared core/domain logic should own:
@@ -27,9 +32,17 @@ CLI and future desktop/interface adapters must consume these shared decisions.
 UI warnings may change presentation, but they must not reimplement or fork the
 underlying safety logic.
 
+In the current implementation, `packages/core` provides structured validation,
+variable resolution, advisory safety evaluation, storage contracts, and
+import/export contracts and behavior. Safety evaluation returns risk signals,
+warnings, required confirmations, blocked reasons, and validation summaries.
+It is an advisory classifier, not a sandbox, shell parser, compliance
+guarantee, or proof that arbitrary shell commands are safe.
+
 ## CLI Execution Path
 
-The CLI path should:
+The current CLI path supports only foundation help/version and
+unknown-command behavior. Future CLI run behavior should:
 
 - Keep copy and run commands distinct.
 - Show the final command preview before execution.
@@ -65,8 +78,9 @@ document does not imply that it exists today.
 | Visible working directory | The working directory must be visible before running. Unknown or ambiguous working directories must be called out. |
 | Visible environment source | The source of environment values, such as declared variables or external environment files, must be visible before running. |
 | Risky command detection | Shared core/domain logic should classify risky commands and return warnings that UI adapters present consistently. |
+| Advisory boundary | Safety classification is advisory result data. It must not be described as a sandbox, shell parser, production security readiness claim, formal compliance result, or guarantee that arbitrary commands are safe. |
 | Production command confirmation | Commands marked as production-affecting, or commands resolved in a declared production context, must require deliberate confirmation before running. |
-| Variable substitution safety | Variable values are untrusted until validated and resolved. Substitution must be previewable and must not create hidden shell injection paths. |
+| Variable substitution safety | Variable values are untrusted until validated and resolved. Substitution must be previewable, must redact sensitive previews by default, and must not create hidden shell injection paths. |
 | Sensitive prompted values | Sensitive values should be prompted at runtime, redacted from normal preview/log output, and materialized only when the user explicitly approves the action that needs them. |
 | Logging and redaction | Logs and diagnostics should record useful metadata without raw secrets or sensitive resolved values. |
 | Import safety | Imported commands are untrusted until parsed, validated, normalized, and reviewed according to shared import rules. |
@@ -94,9 +108,12 @@ treated as a complete security boundary.
 - Variable names and defaults should be validated before storage.
 - Resolved values should be visible unless marked sensitive.
 - Sensitive variables should support redacted preview.
+- Materialized command text should be exposed only through an explicit
+  materialization mode for the approved action.
 - Environment sources should be declared and shown.
 - Commands should not silently pull secrets from hidden sources.
 - If a command cannot be safely resolved, it should not run.
+- Raw prompted sensitive runtime values are not stored or exported by default.
 
 ## Logging and Diagnostics
 
@@ -115,6 +132,22 @@ treated as a complete security boundary.
 - Preserve safety and sensitivity metadata when present.
 - Require review for imported commands that are risky or production-affecting.
 - Do not execute imported commands during import.
+- Plan imports before apply. Import planning must not mutate storage, execute
+  commands, resolve variables, access the filesystem, access the clipboard, or
+  call storage adapters.
+- Treat storage JSON as local persistence only, not as the portable
+  import/export contract.
+
+## Storage Safety Boundary
+
+The shared storage contracts model versioned snapshots, structured storage
+results, availability, and migration contracts. The Node storage adapter
+persists local JSON snapshots through an explicit caller-provided file path.
+
+Storage files remain sensitive because they may include command text,
+workspace paths, metadata, variable defaults, sensitivity markers, and safety
+metadata. No default app data directory, encryption, keychain, backup, or
+recovery behavior is selected by the current foundation.
 
 ## Non-Goals
 
@@ -123,3 +156,5 @@ treated as a complete security boundary.
 - This document does not authorize automatic execution.
 - This document does not define sync, API, plugin, or remote execution
   behavior.
+- This document does not claim production security readiness or formal OWASP
+  ASVS compliance.

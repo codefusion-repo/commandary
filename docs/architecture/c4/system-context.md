@@ -22,14 +22,18 @@ In scope:
   product surface.
 - Local filesystem, clipboard, terminal/shell, and project workspaces as
   important local integrations.
+- Current implementation facts that affect the product boundary:
+  `packages/core`, `packages/storage-node`, and `apps/cli` exist; CLI
+  foundation behavior is limited to help/version and unknown-command failure.
 
 Out of scope for this view:
 
 - C4 Component diagrams.
-- Implementation modules.
-- Storage library choices.
+- Detailed implementation modules.
 - Desktop framework choices.
 - HTTP API, sync API, backend service, plugin API, or OpenAPI contracts.
+- Product CLI commands, shell execution, clipboard integration, storage CLI
+  behavior, import/export CLI behavior, and desktop/interface implementation.
 
 ## Diagram
 
@@ -45,25 +49,23 @@ flowchart LR
     filesystem["Local filesystem"]
     clipboard["Clipboard"]
     workspaces["Project repositories / workspaces"]
-    futureSync["Optional future sync/API surfaces\n(out of scope until introduced)"]
 
     developer --> cliFlow
     developer -. future .-> desktopFlow
     cliFlow --> commandary
     desktopFlow -. future .-> commandary
 
-    commandary --> terminal
+    commandary -. future product commands .-> terminal
     commandary --> filesystem
-    commandary --> clipboard
+    commandary -. future copy commands .-> clipboard
     commandary --> workspaces
-    commandary -. deferred .-> futureSync
 ```
 
 ## Legend
 
 | Element | Meaning |
 | --- | --- |
-| Solid node or line | Expected product interaction for the CLI-first product path. |
+| Solid node or line | Existing product boundary or local integration that can be described without claiming unimplemented product commands. |
 | Dotted line | Future-facing or deferred relationship, not an implementation claim. |
 | Commandary | The product system boundary. |
 | External system | A local or future system outside the Commandary product boundary. |
@@ -75,20 +77,25 @@ flowchart LR
 - CLI-first is not CLI-only. The future visual desktop/interface must remain
   visible in architecture as a product surface that should consume the same
   core/domain logic as the CLI.
-- Commandary interacts with the terminal/shell only through explicit command
-  execution flows. Command execution is risky and must remain user-controlled.
+- The current CLI foundation supports help/version and unknown-command failure
+  only. It does not execute commands, use the clipboard, prompt, call storage,
+  or call import/export behavior.
+- Future Commandary command execution must interact with the terminal/shell
+  only through explicit command execution flows. Command execution is risky
+  and must remain user-controlled.
 - Local filesystem access is central to local-first storage, import/export,
-  diagnostics, and project/workspace context.
-- Clipboard access supports copy workflows and must remain separate from run
-  workflows.
+  diagnostics, and project/workspace context. The implemented Node storage
+  adapter uses explicit caller-provided file paths.
+- Clipboard access supports future copy workflows and must remain separate
+  from run workflows.
 - Project repositories/workspaces provide context for command organization,
   working directory selection, and environment expectations.
 
 ## Intentionally Outside the System Boundary
 
 - Remote sync services, local HTTP daemons, backend APIs, plugin APIs, and
-  OpenAPI contracts are outside the current boundary until explicitly
-  introduced.
+  OpenAPI contracts do not exist and are outside the current boundary until
+  explicitly introduced.
 - Package managers, task runners, shells, editors, and terminals are external
   tools Commandary may invoke or integrate with; they are not owned by
   Commandary.

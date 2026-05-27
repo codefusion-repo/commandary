@@ -18,7 +18,8 @@ OWASP recommendation to include the ASVS version in requirement references
 
 Security requirements apply to:
 
-- CLI execution, copy, import/export, and local storage flows.
+- CLI execution, copy, import/export, and local storage flows as those product
+  flows are introduced.
 - Future visual desktop/interface flows.
 - Shared core/domain logic that owns validation, variable resolution, safety
   classification, import/export rules, storage rules, and redaction decisions.
@@ -26,6 +27,15 @@ Security requirements apply to:
 The future desktop/interface must consume shared core/domain security decisions
 and must not duplicate security-critical validation, safety classification,
 variable resolution, import/export behavior, or storage rules.
+
+The current implementation foundation includes `packages/core`,
+`packages/storage-node`, and `apps/cli`. `packages/core` contains structured
+validation, advisory safety classification, variable resolution, storage
+contracts, and import/export contracts and behavior. `packages/storage-node`
+contains a Node JSON file storage adapter behind the shared storage contract.
+`apps/cli` currently supports help/version and unknown-command failure only.
+It does not execute commands, access the clipboard, prompt for sensitive
+values, call storage behavior, or call import/export behavior.
 
 ## Scope Classification
 
@@ -43,7 +53,7 @@ variable resolution, import/export behavior, or storage rules.
 | Validation documentation | `v5.0.0-2.1.1`, `v5.0.0-2.1.2`, `v5.0.0-2.1.3` | Commandary should document input validation expectations for command definitions, variables, tags, workspace paths, imports, and environment metadata. |
 | Input validation | `v5.0.0-2.2.1`, `v5.0.0-2.2.2`, `v5.0.0-2.2.3` | Shared core/domain logic should enforce trusted validation, not UI-only checks. |
 | File/import handling | `v5.0.0-5.1.1`, `v5.0.0-5.2.1`, `v5.0.0-5.2.2`, `v5.0.0-5.3.2` | Imports and exports need permitted formats, size limits, path normalization, and safe file handling rules. |
-| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets should not be stored in command definitions by default. Prefer external secret managers, OS keychains, or runtime environment injection. |
+| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets should not be stored in command definitions by default. External secret managers, OS keychains, and runtime environment injection are future integration decisions, not existing behavior. |
 | Sensitive data classification | `v5.0.0-14.1.1`, `v5.0.0-14.1.2`, `v5.0.0-14.2.4`, `v5.0.0-14.3.3` | Command definitions, variables, prompted values, local storage, exports, clipboard output, and diagnostics need sensitivity classification and protection rules. |
 | Dangerous functionality documentation | `v5.0.0-15.1.5` | Shell execution is dangerous functionality and must be documented as such. |
 | Logging and diagnostics | `v5.0.0-16.1.1`, `v5.0.0-16.2.1`, `v5.0.0-16.2.3`, `v5.0.0-16.2.5`, `v5.0.0-16.4.1`, `v5.0.0-16.4.2`, `v5.0.0-16.5.1` | Logs should have useful metadata, defined destinations, redaction, output encoding, access expectations, and safe error handling. |
@@ -72,6 +82,9 @@ Sources:
   visible before execution.
 - Risky commands must be classified by shared core/domain logic and surfaced to
   the CLI and future desktop/interface.
+- Safety classification is advisory result data. It is not a sandbox, shell
+  parser, formal compliance guarantee, or proof that arbitrary commands are
+  safe.
 - Production-affecting commands must require deliberate confirmation once
   production context is detectable or declared.
 - No hidden command mutation may occur between preview and execution.
@@ -96,6 +109,8 @@ Sources:
 - Enforce validation in shared core/domain logic. CLI and future
   desktop/interface checks are usability aids, not independent security
   controls.
+- Current shared validation returns structured issue data with codes, paths,
+  messages, and severity for normal invalid input.
 
 ### Import Validation
 
@@ -106,16 +121,26 @@ Sources:
 - Reject or quarantine unknown unsafe fields by default.
 - Avoid unsafe deserialization and any parser mode that can execute code.
 - Flag commands with risky shell constructs for review before they can be run.
+- Current shared import/export behavior validates versioned portable bundles
+  and creates import plans before apply. Import planning must not mutate
+  storage, execute commands, resolve variables, access the filesystem, access
+  the clipboard, or call storage adapters.
 
 ### Secrets and Sensitive Variables
 
 - Do not store real credentials in command definitions by default.
-- Prefer placeholders, runtime prompts, external secret managers, OS keychains,
-  or environment injection for real secrets.
+- Prefer placeholders and runtime materialization rules for real secrets.
+  Runtime prompts, external secret managers, OS keychains, and environment
+  injection require separate scoped design before they can be treated as
+  implemented behavior.
 - Support marking variables as sensitive.
 - Sensitive prompted values must not be echoed in previews, logs, diagnostics,
   exports, or clipboard output unless the user explicitly asks to materialize
   them.
+- Current shared variable resolution redacts sensitive values in preview data
+  and exposes materialized command text only through explicit
+  materialization modes.
+- Raw prompted sensitive runtime values are not stored or exported by default.
 
 ### Sensitive Data Classification
 
@@ -133,11 +158,21 @@ At minimum, classify:
 
 ### Local Storage
 
-- Document the storage location once selected.
+- Shared storage contracts exist for storage snapshots, results,
+  availability, and migrations.
+- The Node storage adapter persists local JSON snapshots through an explicit
+  caller-provided file path.
+- No default app data directory, hidden discovery, encryption, keychain,
+  backup, or recovery mechanism is selected.
 - Use least-privilege local file permissions where applicable.
 - Do not assume synced folders, shared drives, or Git repositories are private.
 - Exports should preserve safety metadata and sensitivity markers.
 - Backups and migrations should not silently weaken sensitive data handling.
+- Storage files remain sensitive because they may include command text,
+  workspace paths, metadata, variable defaults, sensitivity markers, and
+  safety metadata.
+- Storage JSON is local persistence only and must not be treated as the
+  import/export contract.
 
 ### Logs and Diagnostics
 
@@ -158,6 +193,13 @@ Future desktop/interface security implications:
 - Desktop storage integrations, system clipboard access, notifications, and OS
   keychain use require explicit security requirements when designed.
 
+Future CLI product behavior:
+
+- Command CRUD, listing/search, copy, run, prompts, clipboard access, storage
+  commands, import/export commands, and shell execution require separate
+  scoped design and validation before they are documented as available CLI
+  behavior.
+
 Future sync/API/security surfaces:
 
 - Remote sync, local HTTP daemons, backend APIs, plugin APIs, and web surfaces
@@ -171,6 +213,7 @@ Future sync/API/security surfaces:
 
 - ASVS compliance certification.
 - Full web application ASVS coverage.
+- Production security readiness claims.
 - User accounts.
 - OAuth/OIDC.
 - Browser session management.

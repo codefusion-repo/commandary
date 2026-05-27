@@ -1,9 +1,9 @@
 # Commandary Architecture
 
-This document is the first-pass arc42 architecture index for Commandary.
-It follows the [arc42 overview](https://arc42.org/overview) as a stable
-documentation structure and fills only sections that can be stated without
-inventing implementation details.
+This document is the arc42 architecture index for Commandary. It follows the
+[arc42 overview](https://arc42.org/overview) as a stable documentation
+structure and records durable product and implementation boundaries without
+turning architecture docs into implementation progress tracking.
 
 Commandary is a local-first command library for saving, organizing, copying,
 and running reusable project commands by workspace, tags, and environment.
@@ -62,10 +62,22 @@ quality.
 - Command execution safety is a cross-cutting concept that affects command
   storage, preview, variable substitution, environment handling, import,
   logging, and UI behavior.
-- Local storage choices, desktop framework, programming language, package
-  tooling, sync implementation, and API contracts are not selected here.
+- TypeScript on Node.js, pnpm workspaces, `packages/core`,
+  `packages/storage-node`, and `apps/cli` are the current implementation
+  foundation.
+- `packages/core` must remain adapter-neutral and must not depend on CLI
+  presentation, Node filesystem APIs, clipboard APIs, shell execution,
+  prompts, desktop UI, or `@commandary/storage-node`.
+- `packages/storage-node` owns Node-specific JSON file persistence behind the
+  shared storage contract and requires an explicit caller-provided file path.
+- `apps/cli` owns CLI process parsing and output for the foundation only.
+  Current CLI behavior supports help/version and unknown-command failure.
 - No OpenAPI contract or `docs/api/` documentation exists until an HTTP API or
   equivalent API surface is explicitly introduced.
+- No HTTP API, backend service, sync implementation, plugin system, command
+  execution adapter, clipboard integration, storage CLI behavior,
+  import/export CLI behavior, or desktop/interface implementation exists in
+  the current foundation.
 - Durable documentation must not store live issue state, PR state, branch
   state, validation output, roadmap progress, release readiness, or PM approval
   history.
@@ -85,11 +97,11 @@ External actors and systems include:
 - Local filesystem.
 - Clipboard.
 - Project repositories and workspaces.
-- Optional future sync/API surfaces, which are outside the current boundary.
 
 The future desktop/interface is part of the product direction but is not
 documented as an implemented application. It should use shared core/domain
-logic when introduced.
+logic when introduced. HTTP API, backend, sync, and plugin surfaces do not
+exist and are outside the current boundary.
 
 ## Solution Strategy
 
@@ -101,6 +113,11 @@ Stable strategy:
 - Start with CLI workflows because they are closest to command authoring,
   search, copy, and execution.
 - Keep a shared core/domain boundary between UI surfaces and product rules.
+- Keep durable implementation package boundaries explicit:
+  `packages/core` for shared domain, validation, safety, variables, storage
+  contracts, and import/export contracts and behavior;
+  `packages/storage-node` for Node JSON file persistence; and `apps/cli` for
+  the CLI process boundary.
 - Treat local storage as owned user data with explicit import/export behavior.
 - Make command execution explicit through preview, shell context, working
   directory, environment source, variable substitution review, and confirmation
@@ -116,30 +133,57 @@ libraries, package managers, or desktop frameworks.
 
 ## Building Block View
 
-Placeholder.
+The current implementation foundation has three durable workspace package
+boundaries:
 
-The initial building block view should remain high level until implementation
-modules exist. Expected top-level containers are described in the
-[C4 Container view](../c4/container.md), but those containers must not be read
-as completed modules.
+| Building block | Responsibility | Current boundary |
+| --- | --- | --- |
+| `packages/core` (`@commandary/core`) | Shared domain model, validation, advisory safety classification, variable resolution, storage contracts, storage snapshot/migration result types, and import/export bundle, planning, validation, and pure in-memory apply behavior. | Adapter-neutral TypeScript package. It must not use CLI presentation, Node filesystem APIs, shell execution, clipboard APIs, prompts, desktop UI, or the Node storage adapter. |
+| `packages/storage-node` (`@commandary/storage-node`) | Node.js JSON file storage adapter implementing the shared storage contract for versioned command-library snapshots. | Node filesystem adapter with explicit caller-provided file path. JSON is local persistence only, not import/export, API, sync, plugin, or OpenAPI format. |
+| `apps/cli` (`@commandary/cli`) | CLI foundation process boundary, argument parsing, structured CLI result model, stdout/stderr writing, help/version output, and unknown-command failure. | Current CLI foundation only. Product commands for CRUD, listing/search, copy, run, storage, import/export, prompts, clipboard, and shell execution are not implemented. |
+
+The future visual desktop/interface is not implemented. When introduced, it
+must consume shared core behavior rather than duplicating validation, safety,
+variables, storage, import/export, redaction, or copy/run rules.
 
 ## Runtime View
 
-Placeholder.
+Current implemented runtime paths are intentionally narrow:
 
-Future runtime views should cover architecturally relevant scenarios only,
-such as copying a command, running a command with variables, importing a
-library, and blocking or confirming risky execution. arc42 frames Runtime View
-as focused on important scenarios rather than every workflow
+- CLI foundation parsing routes no arguments or `help`/`--help` to help
+  output, `version`/`--version` to version output, and unsupported commands or
+  flags to structured failure.
+- Shared validation functions return structured issue data with codes, paths,
+  messages, and severity for normal invalid input.
+- Shared variable resolution returns redacted previews by default and exposes
+  materialized command text only when an explicit materialization mode is used.
+- Shared safety evaluation classifies command data and copy/run intents into
+  advisory warnings, blocked reasons, and confirmation requirements. It does
+  not execute commands and is not a sandbox.
+- Shared import/export planning treats bundles as untrusted, produces review
+  and sensitivity warnings, and does not mutate storage, execute commands,
+  resolve variables, access the filesystem, access the clipboard, or call
+  storage adapters during planning.
+- The Node storage adapter loads and saves versioned JSON snapshots at an
+  explicit caller-provided file path and reports structured storage results.
+
+Future runtime views should cover product command scenarios once those
+workflows exist, such as copying a command, running a command with variables,
+importing a library from a CLI command or desktop UI, and blocking or
+confirming risky execution. arc42 frames Runtime View as focused on important
+scenarios rather than every workflow
 ([arc42 section 6](https://docs.arc42.org/section-6/)).
 
 ## Deployment View
 
-Placeholder.
+Commandary runs locally as a TypeScript/Node.js pnpm workspace during the
+current foundation. No package distribution, build artifact, release process,
+desktop delivery, backend deployment, sync deployment, or HTTP API deployment
+is defined.
 
-Commandary is expected to run locally. Packaging, distribution, update,
-desktop delivery, and optional sync/API deployment details are intentionally
-deferred until those implementation choices exist.
+The Node storage adapter writes to a caller-provided local file path. No
+default app data directory, environment-based discovery, encryption, keychain,
+backup, or recovery deployment model is selected.
 
 ## Crosscutting Concepts
 
@@ -154,16 +198,23 @@ Stable crosscutting concepts for Commandary:
   different user intents and must remain distinct in CLI and future
   desktop/interface flows.
 - Shared validation: command definitions, variables, tags, workspace paths,
-  imports, and exports should be validated by shared core/domain logic.
-- Variable substitution safety: substitution should be previewable and should
-  avoid leaking sensitive prompted values.
+  storage references, imports, and exports are validated by shared core/domain
+  logic through structured issue data.
+- Advisory safety classification: shared safety evaluation returns warnings,
+  blocked reasons, and confirmation requirements. It is not a shell parser,
+  sandbox, or compliance guarantee.
+- Variable substitution safety: substitution is previewable, redacts
+  sensitive values by default, and materializes command text only through an
+  explicit materialization mode.
 - Secrets and sensitive values: real credentials should not be stored in
   command definitions by default and should be redacted from logs, diagnostics,
   exports, and previews where applicable.
-- Local data ownership: storage should be documented, portable where possible,
-  and explicit about backup, export, and sync risks.
-- Import/export safety: imported libraries are untrusted until parsed,
-  validated, normalized, and reviewed.
+- Local data ownership: shared storage snapshots and the Node JSON adapter keep
+  local data user-owned, explicit about file paths, and sensitive because they
+  may contain command text, paths, metadata, defaults, markers, and safety
+  metadata.
+- Import/export safety: imported bundles are untrusted until validated and
+  planned. Storage JSON is not the import/export contract.
 - Diagnostics and logging: logs should help troubleshoot behavior without
   recording raw secrets or sensitive command values.
 
@@ -182,10 +233,10 @@ Initial quality scenarios:
 | Quality | Scenario |
 | --- | --- |
 | Safety | Before a command is run, the user can see the final command text, shell, working directory, environment source, and workspace context. |
-| Security | Untrusted imports are validated before they can alter the local command library. |
+| Security | Untrusted import bundles are validated and planned before apply behavior, and planning does not mutate storage or execute commands. |
 | Maintainability | CLI and future desktop/interface flows call shared core/domain logic for validation and safety classification. |
 | Testability | Variable resolution and risky command classification can be tested without a terminal UI or desktop UI. |
-| Local-first portability | The user can understand where local command data lives and how import/export should behave. |
+| Local-first portability | Local storage uses explicit caller-provided paths, and import/export uses a portable bundle contract separate from storage JSON. |
 | UX clarity | Copy and run actions are visually and behaviorally distinct. |
 | Future extensibility | A future desktop/interface can reuse command search, validation, variable resolution, import/export, storage, and safety behavior without reimplementing those rules. |
 
@@ -202,10 +253,11 @@ Initial quality scenarios:
   risk.
 - Duplicating validation or safety logic in UI adapters would create divergent
   behavior between CLI and future desktop/interface flows.
-- Adding API, sync, plugin, or desktop surfaces without shared core ownership
-  could fragment product semantics and security behavior.
-- Overfilling architecture docs before implementation choices exist would
-  create false precision.
+- Adding API, sync, plugin, command execution, clipboard, storage CLI,
+  import/export CLI, or desktop surfaces without shared core ownership could
+  fragment product semantics and security behavior.
+- Treating CLI foundation behavior as full product CLI behavior would create
+  false user-facing claims.
 
 ## Glossary
 

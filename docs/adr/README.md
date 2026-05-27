@@ -73,14 +73,32 @@ documents, standards, and durable product constraints, but they must not store
 issue state, PR state, branch state, validation logs, roadmap execution state,
 release readiness, or approval history.
 
+## Accepted ADR Index
+
+| ADR | Status | Decision area |
+| --- | --- | --- |
+| [0001](0001-local-first-product-and-data-ownership.md) | Accepted | Local-first product and data ownership. |
+| [0002](0002-shared-core-domain-boundary.md) | Accepted | Shared core/domain boundary for CLI and future desktop/interface adapters. |
+| [0003](0003-command-execution-safety-architecture-constraint.md) | Accepted | Command execution safety as a product-level architecture constraint. |
+| [0004](0004-no-openapi-until-http-api-exists.md) | Accepted | No OpenAPI or `docs/api/` until an HTTP API or equivalent API surface exists. |
+| [0005](0005-fixed-documentation-family-boundaries.md) | Accepted | Fixed documentation family boundaries and live traceability exclusions. |
+| [0006](0006-implementation-language-and-runtime.md) | Accepted | TypeScript on Node.js LTS for the implementation foundation. |
+| [0007](0007-package-manager-and-workspace-strategy.md) | Accepted | pnpm workspace strategy. |
+| [0008](0008-repository-structure-for-shared-core-cli-and-future-interface.md) | Accepted | Repository structure for shared core, CLI, and future interface. |
+| [0009](0009-local-storage-abstraction-and-migration-approach.md) | Accepted | Shared local storage contracts and migration approach. |
+| [0010](0010-node-json-file-storage-adapter.md) | Accepted | Node JSON file storage adapter in `packages/storage-node`. |
+| [0011](0011-commandary-import-export-contract.md) | Accepted | Commandary import/export bundle contract and planning boundary. |
+
 ## Future ADR Candidates
 
 Potential future ADRs, if and when the decisions are made:
 
-- Local-first product and data ownership.
-- Shared core/domain logic for CLI and future desktop/interface.
-- Command execution safety as a product-level architecture constraint.
-- No OpenAPI contract until an HTTP API exists.
-- Fixed documentation family boundaries.
+- Shell execution adapter and process invocation strategy.
+- Default storage location, storage UX, backup, recovery, or encryption/keychain
+  strategy.
+- Desktop/interface framework, package boundary, and OS integration strategy.
+- Package distribution and release process.
+- Sync, API, backend, plugin, or OpenAPI ownership only if those surfaces are
+  explicitly introduced.
 
 Do not create additional ADRs until a concrete decision needs durable capture.
