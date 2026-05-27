@@ -17,7 +17,7 @@ Commandary should adapt Twelve-Factor principles selectively:
 | Twelve-Factor principle | Local-first Commandary adaptation |
 | --- | --- |
 | [Codebase](https://12factor.net/codebase) | Keep one product codebase with clear ownership for shared core/domain logic, CLI, and future desktop/interface adapters. |
-| [Dependencies](https://12factor.net/dependencies) | Declare and isolate dependencies once implementation tooling exists; do not rely on hidden global tools. |
+| [Dependencies](https://12factor.net/dependencies) | Declare and isolate dependencies through the pnpm workspace; do not rely on hidden global project tools. |
 | [Config](https://12factor.net/config) | Treat environment variables as runtime inputs that vary by local environment, not as durable product state or committed secrets. |
 | [Processes](https://12factor.net/processes) | Keep persistent user data in declared local storage, not hidden process memory. |
 | [Logs](https://12factor.net/logs) | Produce useful diagnostic output while preserving redaction and user control over destinations once tooling exists. |
@@ -34,12 +34,19 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
 - A future visual desktop/interface remains part of the product architecture.
 - Shared core/domain logic should serve CLI and future desktop/interface
   adapters.
+- Current implementation packages are `packages/core`,
+  `packages/storage-node`, and `apps/cli`.
+- Current CLI foundation behavior is limited to help/version and
+  unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
+- No desktop/interface implementation, shell execution, clipboard integration,
+  storage CLI behavior, import/export CLI behavior, `docs/api/`, or OpenAPI
+  contract exists.
 
 ## Reproducible Setup Principle
 
-Local setup should become reproducible once implementation tooling is selected.
-Future setup documentation should identify:
+Local setup uses the repository's pnpm workspace and package lockfile. Setup
+documentation should identify:
 
 - Required runtime versions.
 - Required system dependencies.
@@ -49,16 +56,17 @@ Future setup documentation should identify:
 - How to reset or migrate local development data without touching unrelated
   user files.
 
-Setup instructions must not rely on undocumented global tools or hidden local
-state.
+Setup instructions must not rely on undocumented global project tools or
+hidden local state.
 
 ## Explicit Dependencies
 
-Dependencies should be declared by the selected implementation tooling once it
-exists. Documentation should explain which dependencies are required for:
+Dependencies are declared by workspace package manifests. Documentation should
+explain which dependencies are required for:
 
 - Core/domain logic.
 - CLI adapter.
+- Node storage adapter.
 - Future desktop/interface adapter.
 - Tests and validation.
 - Import/export handling.
@@ -107,10 +115,34 @@ Run TypeScript validation for the CLI package:
 pnpm --filter @commandary/cli typecheck
 ```
 
+Run TypeScript validation for the shared core package:
+
+```sh
+pnpm --filter @commandary/core typecheck
+```
+
+Run TypeScript validation for the Node storage adapter package:
+
+```sh
+pnpm --filter @commandary/storage-node typecheck
+```
+
 Run CLI package tests:
 
 ```sh
 pnpm --filter @commandary/cli test
+```
+
+Run shared core package tests:
+
+```sh
+pnpm --filter @commandary/core test
+```
+
+Run Node storage adapter package tests:
+
+```sh
+pnpm --filter @commandary/storage-node test
 ```
 
 Run the CLI foundation help output:
@@ -126,6 +158,10 @@ pnpm --silent --filter @commandary/cli commandary --version
 ```
 
 No build command is currently defined.
+
+The CLI foundation help output must not advertise unimplemented product
+commands such as add, edit, delete, list, search, show, copy, run, import, or
+export.
 
 ## Validation Command Expectations
 
@@ -143,15 +179,24 @@ documentation-only checks until dedicated tooling is introduced.
 
 ## Local Storage and Migration Expectations
 
-Local storage behavior should be documented once selected:
+Shared storage contracts and a Node JSON file storage adapter exist.
+Operational documentation for storage should preserve these boundaries:
 
-- Storage location.
-- Data format.
-- File permissions or access expectations.
-- Backup expectations.
-- Migration procedure.
-- Recovery behavior when data is invalid.
-- Handling of sensitive variables and command definitions.
+- The Node storage adapter uses explicit caller-provided file paths.
+- No default app data directory, environment-variable discovery, hidden
+  storage location, encryption, keychain, backup, or recovery behavior is
+  selected.
+- JSON is local persistence serialization for the Node adapter only.
+- Storage JSON is not the import/export format, sync format, public API
+  format, OpenAPI contract, or plugin format.
+- File permissions or access expectations should be documented when user-facing
+  storage workflows exist.
+- Migration procedures should be documented when real migrations exist.
+- Recovery behavior for invalid data should be documented when user-facing
+  recovery procedures exist.
+- Storage files remain sensitive because they may contain command text,
+  workspace paths, metadata, variable defaults, sensitivity markers, and
+  safety metadata.
 
 Migrations must be explicit, reversible where practical, and scoped to
 Commandary-owned local data.
@@ -160,13 +205,17 @@ Commandary-owned local data.
 
 Import/export operations should be repeatable and explicit:
 
-- Define accepted import formats.
+- Use the shared core portable bundle contract; do not treat storage JSON as
+  the import/export format.
 - Validate imported structure before changing local storage.
+- Plan imports before apply.
+- Keep import planning non-mutating and non-executing.
 - Preserve safety metadata and sensitivity markers.
 - Avoid executing anything during import.
 - Make export content and sensitivity implications clear to the user.
 - Warn that exported or synced command libraries can expose sensitive command
   text, paths, metadata, or variable defaults.
+- Do not document CLI import/export commands until they exist.
 
 ## Diagnostics and Logging Expectations
 
