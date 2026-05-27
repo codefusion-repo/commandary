@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "commandary": "./src/main.ts"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -10,6 +13,7 @@
     }
   },
   "scripts": {
+    "commandary": "node src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
@@ -17,6 +21,7 @@
     "@commandary/core": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^24.12.4",
     "typescript": "6.0.3",
     "vitest": "4.1.7"
   }
