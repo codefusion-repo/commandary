@@ -348,14 +348,29 @@ describe("core validation model", () => {
       commandId: "",
       materializeSensitiveValues: "yes",
     };
+    const missingMaterializationMarkerCopyIntent = {
+      kind: "copy",
+      commandId: fixtures.command.id,
+    };
 
     expect(validateCopyIntent(copyIntent).valid).toBe(true);
+    expect(copyIntent.materializeSensitiveValues).toBe(false);
     expect(validateCopyIntent(invalidCopyIntent).issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           code: "copy_intent.commandId.required",
           path: "$.commandId",
         }),
+        expect.objectContaining({
+          code: "copy_intent.materializeSensitiveValues.type",
+          path: "$.materializeSensitiveValues",
+        }),
+      ]),
+    );
+    expect(
+      validateCopyIntent(missingMaterializationMarkerCopyIntent).issues,
+    ).toEqual(
+      expect.arrayContaining([
         expect.objectContaining({
           code: "copy_intent.materializeSensitiveValues.type",
           path: "$.materializeSensitiveValues",

@@ -3,9 +3,9 @@ import type { ValidationIssue, ValidationResult } from "./result.js";
 import { validateEnvironmentSource } from "./environment.js";
 import {
   fieldPath,
+  requireBooleanField,
   requireNonEmptyStringField,
   requireRecord,
-  validateOptionalBooleanField,
   validateOptionalStringField,
 } from "./utils.js";
 
@@ -54,7 +54,7 @@ export function validateCopyIntent(
     );
   }
 
-  validateOptionalBooleanField(
+  requireBooleanField(
     record,
     "materializeSensitiveValues",
     path,
