@@ -23,6 +23,7 @@ export {
   validateEnvironmentSource,
 } from "./environment.js";
 export {
+  isValidVariableName,
   validateVariableDefault,
   validateVariableDefinition,
   validateVariablePrompt,

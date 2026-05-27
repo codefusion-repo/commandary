@@ -1,0 +1,28 @@
+export {
+  extractCommandTemplatePlaceholders,
+  resolveCommandVariables,
+  VARIABLE_REDACTION_MARKER,
+} from "./resolve.js";
+export type {
+  BaseVariableResolutionResult,
+  BlockedVariableResolutionResult,
+  CommandTemplatePlaceholder,
+  CommandTemplatePlaceholderExtractionResult,
+  CommandVariableResolutionInput,
+  InvalidCommandTemplatePlaceholder,
+  MaterializedCommandTextStatus,
+  MissingVariableResolution,
+  ResolvedVariableResolutionResult,
+  SensitiveVariableResolutionMetadata,
+  ValidCommandTemplatePlaceholder,
+  VariableResolutionEntry,
+  VariableResolutionIssue,
+  VariableResolutionIssueCategory,
+  VariableResolutionIssueSeverity,
+  VariableResolutionMaterializationMode,
+  VariableResolutionResult,
+  VariableResolutionStatus,
+  VariableResolutionStatusCode,
+  VariableResolutionValidationSummary,
+  VariableResolutionValueSource,
+} from "./resolve.js";
