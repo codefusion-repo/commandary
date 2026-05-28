@@ -81,9 +81,11 @@ documentation file.
   store durable product state.
 - Secrets must not be committed to the repository, documentation, examples,
   fixtures, or sample command libraries.
-- Sensitive values should be supplied through runtime prompts, OS keychains,
-  external secret managers, or environment injection when those integrations
-  are designed.
+- Sensitive values should be supplied through hidden runtime prompts, future
+  vault references, OS keychains, external secret managers, or environment
+  injection when those integrations are designed.
+- Passing secrets as command-line arguments should not be the recommended
+  normal product path.
 - Environment sources that affect command execution must be visible to the
   user before running a command.
 - CLI and future desktop/interface flows should consume shared core/domain

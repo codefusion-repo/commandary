@@ -35,6 +35,9 @@ implementation surfaces that define this foundation:
 - `docs/adr/0009-local-storage-abstraction-and-migration-approach.md`
 - `docs/adr/0010-node-json-file-storage-adapter.md`
 - `docs/adr/0011-commandary-import-export-contract.md`
+- `docs/adr/0012-assisted-command-ux-and-no-flags-cli.md`
+- `docs/adr/0013-encrypted-secrets-vault-and-sensitive-defaults.md`
+- `docs/adr/0014-command-packs-model.md`
 - `docs/security/technical-security-requirements.md`
 - `docs/security/command-execution-safety.md`
 - `docs/operations/local-development.md`
@@ -267,6 +270,8 @@ Each review that uses this plan should check:
 
 - no secrets in docs, tests, fixtures, or examples
 - no raw prompted sensitive runtime values in committed fixtures
+- no raw sensitive literal defaults for sensitive variables
+- no command packs or examples containing real secrets
 - sensitive values are redacted in previews
 - sensitive values are not included in validation, safety, storage,
   import/export, or CLI error messages
@@ -275,6 +280,10 @@ Each review that uses this plan should check:
   storage discovery
 - no shell execution, process spawning, or terminal handoff behavior
 - no clipboard integration
+- no secrets vault implementation or encryption claims before implementation
+- no command pack executable installation behavior
+- no dynamic selection adapter silently reading arbitrary files, environment
+  variables, or secrets
 - no import execution
 - no storage adapter dependency from `packages/core`
 - no `docs/api/` directory or OpenAPI contract until authorized under ADR 0004
@@ -307,6 +316,11 @@ Documentation review should also confirm:
 - no implementation code, product behavior, `docs/api/`, OpenAPI contract, or
   `apps/desktop` is added as part of documentation-only validation work
 - docs do not imply CLI-only product architecture
+- docs define no-flags-first as normal product UX direction, not as a claim
+  that all flags are impossible forever
+- docs model sensitive defaults as secret references, not literal secret values
+- docs model command packs as reviewable templates and metadata, not executable
+  scripts with secrets
 - future desktop/interface behavior remains protected by shared core/domain
   boundaries
 
@@ -328,6 +342,10 @@ OpenAPI contract, plugin format, or release format.
 No default storage directory is selected by this foundation. Desktop/interface
 implementation, HTTP API behavior, `docs/api/`, and OpenAPI contracts are
 outside this Cycle 1 validation scope unless separately authorized.
+
+Secrets vault behavior, command packs, dynamic selection adapters, clipboard
+integration, shell execution, storage CLI behavior, import/export CLI
+behavior, and product CLI commands remain deferred until separately scoped.
 
 ## Failure Handling Guidance
 

@@ -7,6 +7,8 @@ turning architecture docs into implementation progress tracking.
 
 Commandary is a local-first command library for saving, organizing, copying,
 and running reusable project commands by workspace, tags, and environment.
+Commandary should be an assisted command system, not a flag-heavy wrapper
+around long shell commands.
 The CLI is the first implementation path. CLI-first is implementation
 sequencing only; it is not a CLI-only architecture. A future visual
 desktop/interface is a first-class product direction and should consume the
@@ -25,6 +27,10 @@ Primary goals:
   a future visual desktop/interface.
 - Keep command definitions, variables, tags, workspace metadata, import/export
   rules, and execution safety in shared core/domain logic.
+- Guide command use through prompts, choices, defaults, dynamic options where
+  scoped, redacted previews, safety warnings, and confirmations.
+- Keep normal CLI product flows no-flags-first while preserving standard
+  help/version conventions.
 - Separate user interfaces from security-critical validation and execution
   decisions so CLI and future desktop/interface behavior does not fork.
 - Treat command execution as a risky action that requires explicit user intent.
@@ -38,7 +44,7 @@ Quality goals:
 | Local-first portability | User data remains inspectable, exportable, and portable across local environments where possible. |
 | Security | Validation, command execution safety, secrets handling, import safety, and redaction are cross-cutting concerns. |
 | Testability | Shared domain rules and safety decisions are testable independently of UI adapters. |
-| UX clarity | Users can understand the command, workspace, shell, environment source, and working directory before execution. |
+| UX clarity | Users can understand selected options, values, command preview, workspace, shell, environment source, and working directory before copy or execution. |
 | Future extensibility | Future desktop/interface, sync, API, and import/export surfaces can reuse core behavior without changing product semantics. |
 
 Commandary is a long-term product. First milestone scope controls delivery
@@ -54,8 +60,9 @@ quality.
   product-wide and include a future visual desktop/interface as a first-class
   future-facing surface.
 - Shared core/domain logic should own command validation, variable resolution,
-  safety classification, import/export rules, storage rules, and durable
-  product semantics.
+  option/default/prompt planning, secret-reference rules, command pack
+  validation, safety classification, import/export rules, storage rules, and
+  durable product semantics where practical.
 - UI adapters, including the CLI and future desktop/interface, should consume
   shared core/domain decisions instead of duplicating validation or safety
   behavior.
@@ -76,8 +83,9 @@ quality.
   equivalent API surface is explicitly introduced.
 - No HTTP API, backend service, sync implementation, plugin system, command
   execution adapter, clipboard integration, storage CLI behavior,
-  import/export CLI behavior, or desktop/interface implementation exists in
-  the current foundation.
+  import/export CLI behavior, secrets vault implementation, command pack
+  implementation, dynamic selection adapter, or desktop/interface
+  implementation exists in the current foundation.
 - Durable documentation must not store live issue state, PR state, branch
   state, validation output, roadmap progress, release readiness, or PM approval
   history.
@@ -113,6 +121,9 @@ Stable strategy:
 - Start with CLI workflows because they are closest to command authoring,
   search, copy, and execution.
 - Keep a shared core/domain boundary between UI surfaces and product rules.
+- Model assisted command use as prompt/option/default planning, redacted
+  preview, safety warnings, and explicit copy/run approval rather than
+  flag-heavy Commandary workflows.
 - Keep durable implementation package boundaries explicit:
   `packages/core` for shared domain, validation, safety, variables, storage
   contracts, and import/export contracts and behavior;
@@ -120,8 +131,12 @@ Stable strategy:
   the CLI process boundary.
 - Treat local storage as owned user data with explicit import/export behavior.
 - Make command execution explicit through preview, shell context, working
-  directory, environment source, variable substitution review, and confirmation
-  for risky commands.
+  directory, environment source, variable and option review, sensitive
+  materialization approval, and confirmation for risky commands.
+- Keep secrets as references to a future vault for sensitive defaults, not raw
+  values in command templates.
+- Treat command packs as reviewable templates and metadata, not executable
+  install scripts.
 - Keep optional sync, API, plugin, or remote collaboration surfaces deferred
   until real requirements exist.
 
@@ -138,13 +153,14 @@ boundaries:
 
 | Building block | Responsibility | Current boundary |
 | --- | --- | --- |
-| `packages/core` (`@commandary/core`) | Shared domain model, validation, advisory safety classification, variable resolution, storage contracts, storage snapshot/migration result types, and import/export bundle, planning, validation, and pure in-memory apply behavior. | Adapter-neutral TypeScript package. It must not use CLI presentation, Node filesystem APIs, shell execution, clipboard APIs, prompts, desktop UI, or the Node storage adapter. |
+| `packages/core` (`@commandary/core`) | Shared domain model, validation, advisory safety classification, variable resolution, storage contracts, storage snapshot/migration result types, and import/export bundle, planning, validation, and pure in-memory apply behavior. Future shared behavior should own option/default/prompt planning, secret-reference rules, command pack validation, dynamic selection planning, and copy/run preparation where practical. | Adapter-neutral TypeScript package. It must not use CLI presentation, Node filesystem APIs, shell execution, clipboard APIs, prompts, desktop UI, or the Node storage adapter. |
 | `packages/storage-node` (`@commandary/storage-node`) | Node.js JSON file storage adapter implementing the shared storage contract for versioned command-library snapshots. | Node filesystem adapter with explicit caller-provided file path. JSON is local persistence only, not import/export, API, sync, plugin, or OpenAPI format. |
 | `apps/cli` (`@commandary/cli`) | CLI foundation process boundary, argument parsing, structured CLI result model, stdout/stderr writing, help/version output, and unknown-command failure. | Current CLI foundation only. Product commands for CRUD, listing/search, copy, run, storage, import/export, prompts, clipboard, and shell execution are not implemented. |
 
 The future visual desktop/interface is not implemented. When introduced, it
 must consume shared core behavior rather than duplicating validation, safety,
-variables, storage, import/export, redaction, or copy/run rules.
+variables, options, defaults, storage, import/export, redaction, secrets,
+command packs, or copy/run rules.
 
 ## Runtime View
 
@@ -169,9 +185,10 @@ Current implemented runtime paths are intentionally narrow:
 
 Future runtime views should cover product command scenarios once those
 workflows exist, such as copying a command, running a command with variables,
-importing a library from a CLI command or desktop UI, and blocking or
-confirming risky execution. arc42 frames Runtime View as focused on important
-scenarios rather than every workflow
+using a secret reference, reviewing a command pack, importing a library from a
+CLI command or desktop UI, and blocking or confirming risky execution. arc42
+frames Runtime View as focused on important scenarios rather than every
+workflow
 ([arc42 section 6](https://docs.arc42.org/section-6/)).
 
 ## Deployment View
@@ -200,19 +217,25 @@ Stable crosscutting concepts for Commandary:
 - Shared validation: command definitions, variables, tags, workspace paths,
   storage references, imports, and exports are validated by shared core/domain
   logic through structured issue data.
+- Assisted command planning: future prompt, option, default, secret-reference,
+  dynamic-selection, preview, and confirmation planning should live in shared
+  core/domain behavior where practical.
 - Advisory safety classification: shared safety evaluation returns warnings,
   blocked reasons, and confirmation requirements. It is not a shell parser,
   sandbox, or compliance guarantee.
 - Variable substitution safety: substitution is previewable, redacts
   sensitive values by default, and materializes command text only through an
   explicit materialization mode.
-- Secrets and sensitive values: real credentials should not be stored in
-  command definitions by default and should be redacted from logs, diagnostics,
-  exports, and previews where applicable.
+- Secrets and sensitive values: real credentials must not be stored in command
+  templates or sensitive literal defaults. Future reusable sensitive defaults
+  use secret references to encrypted vault values when vault support exists.
+- Command packs: packs are reviewable templates and metadata. They must not
+  include real secrets, execute on install, or bypass import, validation,
+  redaction, and safety boundaries.
 - Local data ownership: shared storage snapshots and the Node JSON adapter keep
   local data user-owned, explicit about file paths, and sensitive because they
-  may contain command text, paths, metadata, defaults, markers, and safety
-  metadata.
+  may contain command text, paths, metadata, non-sensitive defaults, secret
+  references or aliases, markers, and safety metadata.
 - Import/export safety: imported bundles are untrusted until validated and
   planned. Storage JSON is not the import/export contract.
 - Diagnostics and logging: logs should help troubleshoot behavior without
@@ -233,11 +256,12 @@ Initial quality scenarios:
 | Quality | Scenario |
 | --- | --- |
 | Safety | Before a command is run, the user can see the final command text, shell, working directory, environment source, and workspace context. |
+| UX clarity | Normal product flows guide users through prompts, defaults, choices, redacted previews, and confirmations instead of requiring long Commandary flag chains. |
 | Security | Untrusted import bundles are validated and planned before apply behavior, and planning does not mutate storage or execute commands. |
 | Maintainability | CLI and future desktop/interface flows call shared core/domain logic for validation and safety classification. |
 | Testability | Variable resolution and risky command classification can be tested without a terminal UI or desktop UI. |
 | Local-first portability | Local storage uses explicit caller-provided paths, and import/export uses a portable bundle contract separate from storage JSON. |
-| UX clarity | Copy and run actions are visually and behaviorally distinct. |
+| Copy/run clarity | Copy and run actions are visually and behaviorally distinct. |
 | Future extensibility | A future desktop/interface can reuse command search, validation, variable resolution, import/export, storage, and safety behavior without reimplementing those rules. |
 
 ## Risks and Technical Debt
@@ -251,11 +275,18 @@ Initial quality scenarios:
 - Local-first storage can expose sensitive data if users store credentials or
   place command libraries in synced/shared folders without understanding the
   risk.
+- Raw inline secrets or sensitive literal defaults would weaken redaction,
+  export, and review boundaries.
+- Command packs can become hidden execution or plugin surfaces if they are not
+  constrained to templates, metadata, validation, and review.
+- Dynamic selections can overreach if workspace inspection adapters silently
+  read arbitrary files, environment variables, or secrets.
 - Duplicating validation or safety logic in UI adapters would create divergent
   behavior between CLI and future desktop/interface flows.
 - Adding API, sync, plugin, command execution, clipboard, storage CLI,
-  import/export CLI, or desktop surfaces without shared core ownership could
-  fragment product semantics and security behavior.
+  import/export CLI, secrets vault, command packs, dynamic selections, or
+  desktop surfaces without shared core ownership could fragment product
+  semantics and security behavior.
 - Treating CLI foundation behavior as full product CLI behavior would create
   false user-facing claims.
 
@@ -269,6 +300,11 @@ Initial quality scenarios:
 | Tag | A label used to classify and search commands. |
 | Variable | A placeholder resolved before copy or run. |
 | Sensitive variable | A variable whose value should be hidden or redacted except when explicitly materialized by the user. |
+| Option | A guided product choice that may render an underlying tool flag, argument, or value. |
+| Secret reference | A reference to a future vault entry that shows an alias or redaction marker instead of a raw value. |
+| Secrets vault | Future encrypted local storage for real secret values kept separate from command templates. |
+| Command pack | A future reviewable pack of templates, variables, options, defaults, safety metadata, tags, environment metadata, descriptions, and examples without real secrets. |
+| Dynamic selection | A future scoped choice list produced from explicit metadata, workspace inspection, or tool output after adapter authorization. |
 | Environment source | The declared source of environment values that may influence a command. |
 | Copy | Place command text on the clipboard without executing it. |
 | Run | Execute a command through an explicit shell/terminal path. |

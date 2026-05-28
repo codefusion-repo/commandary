@@ -20,9 +20,13 @@ Security requirements apply to:
 
 - CLI execution, copy, import/export, and local storage flows as those product
   flows are introduced.
+- Future assisted variable, option, default, dynamic selection, secrets vault,
+  and command pack flows when those surfaces are introduced.
 - Future visual desktop/interface flows.
 - Shared core/domain logic that owns validation, variable resolution, safety
-  classification, import/export rules, storage rules, and redaction decisions.
+  classification, import/export rules, storage rules, prompt/option/default
+  planning, secret-reference rules, command pack validation, and redaction
+  decisions.
 
 The future desktop/interface must consume shared core/domain security decisions
 and must not duplicate security-critical validation, safety classification,
@@ -53,7 +57,7 @@ values, call storage behavior, or call import/export behavior.
 | Validation documentation | `v5.0.0-2.1.1`, `v5.0.0-2.1.2`, `v5.0.0-2.1.3` | Commandary should document input validation expectations for command definitions, variables, tags, workspace paths, imports, and environment metadata. |
 | Input validation | `v5.0.0-2.2.1`, `v5.0.0-2.2.2`, `v5.0.0-2.2.3` | Shared core/domain logic should enforce trusted validation, not UI-only checks. |
 | File/import handling | `v5.0.0-5.1.1`, `v5.0.0-5.2.1`, `v5.0.0-5.2.2`, `v5.0.0-5.3.2` | Imports and exports need permitted formats, size limits, path normalization, and safe file handling rules. |
-| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets should not be stored in command definitions by default. External secret managers, OS keychains, and runtime environment injection are future integration decisions, not existing behavior. |
+| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets must not be stored in command templates or sensitive literal defaults. Future reusable sensitive defaults use secret references to an encrypted vault. External secret managers, OS keychains, and runtime environment injection are future integration decisions, not existing behavior. |
 | Sensitive data classification | `v5.0.0-14.1.1`, `v5.0.0-14.1.2`, `v5.0.0-14.2.4`, `v5.0.0-14.3.3` | Command definitions, variables, prompted values, local storage, exports, clipboard output, and diagnostics need sensitivity classification and protection rules. |
 | Dangerous functionality documentation | `v5.0.0-15.1.5` | Shell execution is dangerous functionality and must be documented as such. |
 | Logging and diagnostics | `v5.0.0-16.1.1`, `v5.0.0-16.2.1`, `v5.0.0-16.2.3`, `v5.0.0-16.2.5`, `v5.0.0-16.4.1`, `v5.0.0-16.4.2`, `v5.0.0-16.5.1` | Logs should have useful metadata, defined destinations, redaction, output encoding, access expectations, and safe error handling. |
@@ -103,8 +107,8 @@ Sources:
 ### Input Validation
 
 - Validate command names, command bodies, tags, workspace identifiers,
-  variable names, variable defaults, environment source metadata, paths, and
-  import/export metadata.
+  variable names, non-sensitive variable defaults, secret references,
+  environment source metadata, paths, and import/export metadata.
 - Use allow-list and structure-based validation where possible.
 - Enforce validation in shared core/domain logic. CLI and future
   desktop/interface checks are usability aids, not independent security
@@ -126,21 +130,32 @@ Sources:
   storage, execute commands, resolve variables, access the filesystem, access
   the clipboard, or call storage adapters.
 
-### Secrets and Sensitive Variables
+### Secrets, Secret References, and Sensitive Variables
 
-- Do not store real credentials in command definitions by default.
-- Prefer placeholders and runtime materialization rules for real secrets.
-  Runtime prompts, external secret managers, OS keychains, and environment
-  injection require separate scoped design before they can be treated as
-  implemented behavior.
+- Do not store real credentials in command templates or command definitions.
+- Reject raw literal defaults for sensitive variables.
+- Sensitive defaults may use secret references when a secrets vault exists.
+- Secret references and aliases may be visible when they are safe to show; raw
+  secret values must not be visible in normal UI, previews, logs, diagnostics,
+  errors, exports, examples, or tests.
+- Prefer placeholders, hidden prompts, secret references, and runtime
+  materialization rules for real secrets. Runtime prompts, a secrets vault,
+  external secret managers, OS keychains, and environment injection require
+  separate scoped design before they can be treated as implemented behavior.
 - Support marking variables as sensitive.
 - Sensitive prompted values must not be echoed in previews, logs, diagnostics,
   exports, or clipboard output unless the user explicitly asks to materialize
   them.
+- Secret values should materialize only in memory for an explicitly approved
+  copy or run action.
 - Current shared variable resolution redacts sensitive values in preview data
   and exposes materialized command text only through explicit
   materialization modes.
-- Raw prompted sensitive runtime values are not stored or exported by default.
+- Raw prompted sensitive runtime values and vault secret values are not stored
+  in command templates or exported by default.
+- Passing secrets as command-line arguments should not be recommended.
+- Obvious inline secrets in templates should be blocked or warned strongly
+  when detection exists.
 
 ### Sensitive Data Classification
 
@@ -153,6 +168,8 @@ At minimum, classify:
 - Environment source metadata.
 - Local command library storage.
 - Import/export bundles.
+- Command packs.
+- Secret references and aliases.
 - Clipboard materialization.
 - Logs and diagnostics.
 
@@ -169,10 +186,25 @@ At minimum, classify:
 - Exports should preserve safety metadata and sensitivity markers.
 - Backups and migrations should not silently weaken sensitive data handling.
 - Storage files remain sensitive because they may include command text,
-  workspace paths, metadata, variable defaults, sensitivity markers, and
+  workspace paths, metadata, non-sensitive defaults, secret references or
+  aliases, sensitivity markers, and
   safety metadata.
 - Storage JSON is local persistence only and must not be treated as the
   import/export contract.
+- Sensitive literal defaults must not be stored. Future storage may store
+  secret references or aliases, but the raw vault values remain separate from
+  command templates and normal export.
+
+### Command Packs
+
+- Treat command packs as untrusted until validated and reviewed.
+- Command packs must contain templates and metadata, not executable
+  installation scripts.
+- Command packs must not contain real secrets.
+- Command packs may include sensitive markers or secret-reference guidance,
+  but they must not include raw secret values.
+- Adding or installing a command pack must not execute anything.
+- Pack examples must avoid real credentials and sensitive values.
 
 ### Logs and Diagnostics
 
@@ -196,9 +228,13 @@ Future desktop/interface security implications:
 Future CLI product behavior:
 
 - Command CRUD, listing/search, copy, run, prompts, clipboard access, storage
-  commands, import/export commands, and shell execution require separate
+  commands, import/export commands, secrets vault commands, command pack
+  commands, dynamic selection adapters, and shell execution require separate
   scoped design and validation before they are documented as available CLI
   behavior.
+- Normal CLI product flows should be no-flags-first. Future advanced
+  automation flags require separate design, especially for secret handling and
+  confirmation behavior.
 
 Future sync/API/security surfaces:
 
@@ -214,6 +250,9 @@ Future sync/API/security surfaces:
 - ASVS compliance certification.
 - Full web application ASVS coverage.
 - Production security readiness claims.
+- Claims that secrets vault encryption, keychain integration, external secret
+  manager integration, dynamic selections, command packs, clipboard
+  integration, or shell execution exist before those surfaces are implemented.
 - User accounts.
 - OAuth/OIDC.
 - Browser session management.
