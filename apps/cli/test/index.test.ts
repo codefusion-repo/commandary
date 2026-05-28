@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { commandaryCoreBootstrapMarker } from "@commandary/core";
@@ -11,9 +12,41 @@ import {
   writeCliResult,
 } from "../src/index.js";
 
+interface CliPackageJson {
+  readonly private: boolean;
+  readonly bin: Record<string, string>;
+  readonly scripts?: Record<string, string>;
+}
+
+function readCliPackageJson(): CliPackageJson {
+  return JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as CliPackageJson;
+}
+
 describe("cli bootstrap", () => {
   it("uses the shared core package", () => {
     expect(getCliBootstrapCoreMarker()).toBe(commandaryCoreBootstrapMarker);
+  });
+});
+
+describe("cli executable naming", () => {
+  it("exposes commandary and cmdry as private package bin names", () => {
+    const packageJson = readCliPackageJson();
+
+    expect(packageJson.private).toBe(true);
+    expect(packageJson.bin).toEqual({
+      commandary: "./src/main.ts",
+      cmdry: "./src/main.ts",
+    });
+  });
+
+  it("points both executable names and local smoke scripts at the same entrypoint", () => {
+    const packageJson = readCliPackageJson();
+
+    expect(packageJson.bin.commandary).toBe(packageJson.bin.cmdry);
+    expect(packageJson.scripts?.commandary).toBe("node src/main.ts");
+    expect(packageJson.scripts?.cmdry).toBe("node src/main.ts");
   });
 });
 
@@ -43,6 +76,18 @@ describe("cli foundation", () => {
     });
     expect(result.stdout).toEqual(HELP_LINES);
     expect(result.exitCode).toBe(0);
+  });
+
+  it("documents supported executable names in help output", () => {
+    const helpText = HELP_LINES.join("\n");
+
+    expect(helpText).toContain("  cmdry <command>");
+    expect(helpText).toContain("  commandary <command>");
+    expect(helpText).toContain("  cmdry --help");
+    expect(helpText).toContain("  cmdry --version");
+    expect(helpText).toContain(
+      "Product commands are not implemented in this foundation yet.",
+    );
   });
 
   it("returns deterministic version for the version command", () => {
@@ -82,7 +127,7 @@ describe("cli foundation", () => {
       stdout: [],
       stderr: [
         "Unknown command: add",
-        "Run `commandary --help` for available foundation commands.",
+        "Run `cmdry --help` or `commandary --help` for available foundation commands.",
       ],
       exitCode: 1,
       unknownArguments: ["add"],
@@ -155,6 +200,9 @@ describe("cli foundation", () => {
       "run",
       "import",
       "export",
+      "pack",
+      "secret",
+      "storage",
     ];
 
     unavailableCommands.forEach((command) => {

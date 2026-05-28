@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "commandary": "./src/main.ts"
+    "commandary": "./src/main.ts",
+    "cmdry": "./src/main.ts"
   },
   "exports": {
     ".": {
@@ -13,6 +14,7 @@
     }
   },
   "scripts": {
+    "cmdry": "node src/main.ts",
     "commandary": "node src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
