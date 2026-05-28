@@ -4,6 +4,8 @@
 
 Commandary is a local-first command library for saving, organizing, copying,
 and running reusable project commands by workspace, tags, and environment.
+Commandary should be an assisted command system, not a flag-heavy wrapper
+around long shell commands.
 
 Commandary is a long-term product. First milestone scope controls delivery
 sequence only and must not lower the quality bar for architecture, safety,
@@ -32,7 +34,16 @@ future behavior.
   context.
 - Keep command copy and command run flows separate and explicit.
 - Resolve variables before copy or run in a way users can inspect.
-- Support sensitive prompted values without storing real secrets by default.
+- Support guided options, defaults, and future dynamic selections so users do
+  not need to memorize underlying tool flags where practical.
+- Make normal CLI product flows no-flags-first while preserving standard
+  help/version conventions.
+- Support sensitive prompted values and future secret references without
+  storing real secrets in command templates.
+- Introduce an encrypted secrets vault as a future implementation surface for
+  reusable sensitive values.
+- Support command packs as reviewable templates and metadata, not executable
+  scripts.
 - Provide import/export portability for backup, migration, and controlled
   sharing.
 - Treat command execution safety as a product-level requirement.
@@ -55,10 +66,17 @@ The following surfaces are excluded unless separately authorized:
 - Plugin system.
 - Remote execution.
 - Terminal emulator.
+- Command pack marketplace or plugin system.
 - OpenAPI contracts or `docs/api/`.
 - HTTP API, local daemon API, backend API, sync API, or plugin API.
 - Mobile application.
 - Package distribution or release process.
+- Implementing product CLI commands, shell execution, clipboard integration,
+  dynamic selection adapters, command packs, secrets vault encryption, or
+  desktop/interface behavior in this specification.
+- Selecting a final cryptographic library, keychain integration, external
+  secret manager integration, command pack file format, or dynamic selection
+  adapter contract in this specification.
 - Desktop implementation in Cycle 1.
 - Implementation code changes or changes to accepted implementation
   language/runtime, package manager, repository package boundaries, storage
@@ -76,8 +94,19 @@ The following surfaces are excluded unless separately authorized:
 - Command execution is risky and explicit: run flows require visible context,
   preview, shared safety decisions, and deliberate user intent.
 - Shared core/domain owns product semantics: validation, variable resolution,
-  safety classification, import/export rules, storage rules, redaction, and
-  copy/run semantics belong in shared product logic where practical.
+  option/default/prompt planning, safety classification, import/export rules,
+  storage rules, redaction, and copy/run semantics belong in shared product
+  logic where practical.
+- Assisted command UX: Commandary should guide users through prompts, choices,
+  defaults, dynamic options where scoped, previews, warnings, and
+  confirmations.
+- No-flags-first normal CLI flows: standard help/version flags may remain, but
+  normal product workflows should not depend on long Commandary flag chains.
+- Secrets by reference: command templates and command records must not store
+  raw secret defaults for sensitive variables; future reusable sensitive
+  defaults use secret references.
+- Command packs are reviewable templates and metadata; installing or adding a
+  pack must not execute hidden scripts or include real secrets.
 - CLI-first is sequencing, not CLI-only: CLI delivery must not narrow the
   product architecture.
 - Future visual interface consumes shared core/domain behavior and must not
@@ -147,8 +176,19 @@ Commandary must distinguish these product intents:
   allow.
 - Resolve variables: turn placeholders into concrete values before copy or
   run.
+- Select guided options: choose product-modeled options that may later render
+  underlying tool flags, arguments, or values.
+- Use defaults: accept known non-sensitive defaults or future secret
+  references instead of re-entering values.
+- Resolve dynamic selections: choose from future scoped choices such as Git
+  branches, Docker Compose services, npm scripts, Django commands, workspace
+  labels, environment labels, or command pack options.
 - Provide sensitive prompted value: supply a value at runtime that is redacted
   by default and materialized only for the approved action.
+- Manage secret references: associate sensitive variables with future vault
+  entries without storing raw values in command templates.
+- Review or add command pack: inspect reusable templates and metadata before
+  adding them to the local command library.
 - Import command library: bring external command-library data into Commandary
   only after validation and review.
 - Export command library: write command-library data for backup, migration, or
@@ -170,6 +210,12 @@ framework.
 | Environment | Product metadata that describes the context where a command is intended or resolved, such as local, development, staging, production, or test if supported by later product decisions. |
 | Variable | A placeholder in a command template that is resolved before copy or run. |
 | Sensitive variable | A variable whose resolved value must be hidden or redacted except when explicitly materialized by the user for an approved action. |
+| Option | A guided product choice that may render an underlying tool flag, argument, or value when a command is prepared. |
+| Default | A preselected value source for a variable or option. Non-sensitive defaults may be literal; sensitive defaults use secret references when vault support exists. |
+| Dynamic selection | A future scoped choice list derived from explicit metadata, workspace inspection, or tool output after that adapter behavior is authorized. |
+| Secret reference | A reference to a future vault entry that identifies a sensitive value by stable id and user-visible alias without storing the raw value in command templates. |
+| Secrets vault | A future encrypted local store for real secret values kept separate from command templates and normal export. |
+| Command pack | A reviewable collection of command templates, variables, options, metadata, defaults, sensitive markers, safety metadata, descriptions, and examples without real secrets. |
 | Environment source | The declared source of environment values that may affect a command, such as user-provided values, local environment variables, or a future authorized environment-file integration. |
 | Copy intent | A user action to place command text on the clipboard without execution. |
 | Run intent | A user action to execute a command through an explicit local shell/terminal path. |
@@ -184,9 +230,15 @@ Relationships:
 
 - A command library contains commands and related metadata.
 - A command may be associated with a workspace, tags, environment metadata,
-  variables, sensitivity metadata, and safety metadata.
+  variables, options, defaults, sensitivity metadata, and safety metadata.
 - Variables are resolved before copy or run; sensitive variables use redacted
   previews by default.
+- Options and dynamic selections guide users toward valid underlying tool
+  flags or values where practical.
+- Secret references point to future vault entries; command templates do not
+  store raw secret values.
+- Command packs provide templates and metadata that are validated and reviewed
+  before use.
 - Copy and run intents consume a resolved command payload produced by shared
   core/domain logic.
 - Safety classification applies to copy/run preparation, imports, risky
@@ -207,9 +259,15 @@ implementation exists. Likely product-level fields or concepts include:
 - Tags.
 - Environment metadata.
 - Variables and variable metadata.
+- Option definitions and option metadata where product behavior supports
+  guided underlying tool choices.
+- Default behavior for variables and options.
+- Secret references for sensitive defaults when secrets vault support exists.
 - Sensitivity metadata, including sensitive variable markers.
 - Safety metadata, including risk classification hints or required review
   markers where product rules support them.
+- Command pack provenance only when useful as stable metadata; pack metadata
+  must not replace validation or user review.
 - Product-level timestamps or audit-like metadata only when they describe the
   command itself, such as command creation or update metadata. They must not
   store repository issue state, PR state, branch state, validation output, or
@@ -241,66 +299,232 @@ Environment source is distinct from environment metadata. It describes where
 the values that affect a command come from. Run flows must show the
 environment source before execution.
 
-## 11. Variables and Sensitive Prompted Values
+## 11. Assisted Variables, Options, Defaults, and Dynamic Selections
 
-Variables let command templates defer specific values until copy or run time.
-Shared core/domain logic should validate variable names, defaults, sensitive
-markers, and resolved values.
+Commandary command templates defer values until copy or run time. The product
+model should help users resolve those values through prompts, choices,
+defaults, dynamic selections where scoped, redacted previews, safety warnings,
+and confirmations.
 
-Required behavior:
+The future assisted flow is:
 
-- Variable placeholders are declared in command templates and resolved before
-  copy or run when required.
-- Defaults may be supported only when product and implementation decisions
-  define safe behavior for them.
-- Future runtime prompt flows collect values that are not already resolved.
-- Sensitive prompted values are marked as sensitive and are redacted by default
-  in previews, logs, diagnostics, exports, and clipboard output unless the user
+1. The user selects a command.
+2. Commandary resolves known non-sensitive defaults.
+3. Commandary prompts for missing non-sensitive values.
+4. Commandary prompts hidden for sensitive values when no vault value exists.
+5. Commandary uses secret references if available and explicitly unlocked.
+6. Commandary presents dynamic choices/options where defined and scoped.
+7. Commandary produces a redacted preview.
+8. Commandary shows safety warnings and required confirmations.
+9. The user chooses copy, run, or cancel.
+10. Commandary materializes sensitive values only after explicit approval.
+11. Commandary prevents hidden mutation between preview and action.
+
+Variable definitions should support these product-level concepts:
+
+- Name.
+- Type.
+- Sensitive marker.
+- Prompt requirement.
+- Default behavior.
+- Validation requirements.
+- Redaction behavior.
+- Materialization behavior.
+- Source of value.
+- Whether the value is safe to log.
+
+Variable types to consider include:
+
+- Text.
+- Choice.
+- Boolean option.
+- Number.
+- Path.
+- Secret.
+
+This specification does not lock a final schema for these concepts. The
+existing implementation models variable definitions, literal defaults,
+sensitivity markers, prompt requirements, placeholder extraction, redacted
+previews, and explicit materialization modes. Future implementation may expand
+the shared core/domain model to cover option definitions, secret-reference
+defaults, and dynamic choice planning.
+
+Defaults:
+
+- Non-sensitive variables may use literal defaults.
+- Non-sensitive variables may use choice defaults where the variable type and
+  allowed choices support it.
+- Non-sensitive defaults may be overridden through assisted prompt or future
+  UI flows.
+- Sensitive variables must not use raw literal defaults.
+- Sensitive variables may use secret references as defaults when the secrets
+  vault exists.
+- Sensitive defaults show an alias or `[REDACTED]`, never the raw value.
+- Raw sensitive values must not appear in normal views, previews, logs,
+  diagnostics, exports, errors, or examples.
+
+Command options are first-class product concepts. They represent guided user
+choices that may later render underlying tool flags, arguments, or values.
+Examples:
+
+- A boolean option renders an underlying flag.
+- A choice option renders the selected tool option.
+- A number option renders a worker count or similar numeric argument.
+- A text option renders a message, label, or path where appropriate.
+
+Users should select options through prompts or future UI forms instead of
+remembering tool flags where practical. This specification does not implement
+option rendering.
+
+Dynamic selections are future-capable and explicitly scoped. Examples include:
+
+- Git branches.
+- Docker Compose services.
+- npm scripts.
+- Django apps or management commands.
+- Project workspaces.
+- Environment labels.
+- Command pack options.
+
+Dynamic selections may inspect workspace files or tool outputs in the future,
+but each adapter requires separate scope. Dynamic selections must not silently
+read arbitrary files, environment variables, hidden configuration, or secrets.
+If a dynamic selection cannot be produced safely, Commandary should fall back
+to an explicit prompt or block the assisted flow, depending on product rules.
+
+Sensitive values:
+
+- Sensitive prompted values are marked as sensitive and redacted by default in
+  previews, logs, diagnostics, exports, and clipboard output unless the user
   explicitly materializes them for the approved action.
 - Before copy or run, Commandary must show the final command or an appropriate
   redacted preview.
 - Materialization of sensitive values must be explicit when needed for copy or
   run.
-- Commandary must not store real secrets in command definitions by default.
-- Raw sensitive values must not appear in logs, diagnostics, or exports by
-  default.
+- Commandary must not store real secrets in command templates or command
+  definitions by default.
 - Commands must not silently pull secrets from hidden sources.
 - If a command cannot be safely resolved, the run flow must not proceed.
 
-External secret manager, OS keychain, or environment-injection integrations are
-future decisions and are not selected here.
+Inline secret policy:
 
-## 12. Copy vs Run Behavior
+- Raw secret literal defaults are rejected for sensitive variables.
+- Obvious inline secrets in templates should be blocked or warned strongly
+  when detection exists.
+- Commandary may offer to convert a raw secret-like value into a vault entry
+  when vault support exists.
+- Passing secrets as command-line arguments should not be recommended.
+- Hidden prompts or vault references are preferred.
+
+External secret manager, OS keychain, environment-injection, and dynamic
+selection integrations are future decisions and are not selected here.
+
+## 12. Secrets Vault and Secret References
+
+The secrets vault is a first-class future implementation surface. It is not
+implemented by this specification.
+
+The vault model:
+
+- Stores real secret values separately from command templates and command
+  records.
+- Stores encrypted secret values when implemented.
+- Allows command records to store secret references or aliases, not raw
+  secret values.
+- Supports a stable internal secret id and a user-visible alias.
+- May support optional scope, association, or metadata that is safe to show.
+- Requires explicit unlock behavior.
+- Requires explicit save, update, and delete flows.
+- Materializes values only in memory for approved copy or run actions.
+- Excludes secret values from normal export.
+
+The UI and CLI display aliases or `[REDACTED]`, never raw values, outside final
+approved materialization. Full-library encryption may be designed separately,
+but it does not replace the secrets vault model because sensitive defaults
+need references, aliases, redaction, export exclusion, and materialization
+rules.
+
+This specification does not select cryptographic libraries, key derivation,
+keychain integration, external secret manager integration, unlock recovery,
+vault migration, or full-library encryption behavior.
+
+## 13. Command Packs
+
+Command packs are a first-class product feature. They are reviewable template
+packs and metadata, not executable installation scripts.
+
+Command packs may include:
+
+- Command templates.
+- Variable definitions.
+- Option definitions.
+- Non-sensitive defaults.
+- Sensitive markers.
+- Safety metadata.
+- Tags.
+- Environment metadata.
+- Descriptions.
+- Examples without real secrets.
+
+Command packs must not include:
+
+- Real secrets.
+- Executable installation scripts.
+- Hidden side effects.
+- Unreviewed shell execution.
+
+Packs should be validated and reviewed before use. Installing or adding a pack
+must not execute anything. Imported pack templates are untrusted until
+validated, normalized, and reviewed.
+
+Initial desired pack families may include git, github, python, django,
+postgres, php, java, javascript, typescript, react, next, tailwind, flutter,
+expo, docker, docker compose, cloud, and terminal/system.
+
+This specification does not implement command packs, define the final pack
+file format, add built-in pack files, create a pack registry, or introduce
+marketplace/plugin/backend/API/sync behavior.
+
+## 14. Assisted Copy and Run Behavior
 
 Copy and run are separate product intents.
 
-Copy behavior:
+Future copy behavior:
 
-- Copy places command text on the clipboard.
-- Copy does not execute the command.
-- Copy must show the final command or appropriate redacted preview before the
-  user copies it.
-- Copy must follow shared variable resolution, sensitivity, and redaction
-  decisions.
+- Resolve variables and guided options.
+- Use non-sensitive defaults and secret references where available.
+- Prompt missing values.
+- Show a redacted preview.
+- Warn about sensitive materialization.
+- Require explicit approval before materializing sensitive values.
+- Copy the final command only after approval.
+- Never execute during copy.
 
-Run behavior:
+Clipboard integration remains a future implementation detail.
 
-- Run requires explicit execution intent.
-- Run must show the final command or appropriate redacted preview before
-  execution.
-- Run must show shell or execution context before execution.
-- Run must show working directory before execution.
-- Run must show workspace context before execution.
-- Run must show environment source before execution.
-- Run must use shared safety decisions, including risk warnings and required
-  confirmations.
+Future run behavior:
+
+- Resolve variables and guided options.
+- Use non-sensitive defaults and secret references where available.
+- Prompt missing values.
+- Show a redacted preview.
+- Show shell or execution context before execution.
+- Show working directory before execution.
+- Show workspace context before execution.
+- Show environment source before execution.
+- Show shared safety warnings.
+- Require confirmation for risky actions.
 - Production-affecting commands or commands resolved in declared/inferable
   production context require deliberate confirmation.
+- Materialize final command text only after approval.
+- Execute exactly the approved payload.
 - Hidden mutation between preview and execution is forbidden. Any changed
   payload, variable value, shell context, working directory, workspace, or
   environment source requires a new preview and confirmation cycle.
 
-## 13. Command Execution Safety Requirements
+Shell execution remains a future implementation detail.
+
+## 15. Command Execution Safety Requirements
 
 Command execution safety is a product-level architecture constraint. Commandary
 can reduce hidden or accidental risk, but it cannot make arbitrary shell
@@ -337,7 +561,7 @@ Required safety behavior:
 - The execution payload previewed and approved is the payload handed to the
   execution boundary.
 
-## 14. Local-First Storage and Data Ownership Expectations
+## 16. Local-First Storage and Data Ownership Expectations
 
 Commandary is local-first by default. User command-library data is owned
 locally by the user. The product foundation must not assume SaaS accounts,
@@ -360,10 +584,12 @@ Storage expectations:
 - Local storage preserves command templates, non-secret defaults, command
   metadata, safety metadata, sensitivity markers, workspace metadata, and
   environment metadata as required by product behavior.
+- Command records may preserve secret references and aliases when vault support
+  exists, but raw secret values remain separate from command templates.
 - Raw prompted sensitive runtime values are not stored by default.
-- Local files can still expose sensitive data if users store secrets, use
-  sensitive defaults, or place libraries in synced, shared, or public
-  locations.
+- Sensitive literal defaults are not allowed. Local files can still expose
+  sensitive data if users store secret-like data in command text, metadata, or
+  synced, shared, or public locations.
 - Synced folders, shared drives, Git repositories, remote APIs, and cloud
   accounts must not be treated as private or safe by default.
 - Export/import portability is a product expectation.
@@ -371,7 +597,7 @@ Storage expectations:
   architecture decisions, and security requirements before design or
   implementation.
 
-## 15. Import/Export Expectations
+## 17. Import/Export Expectations
 
 Import/export supports portability, backup, migration, and controlled sharing.
 The shared core implementation defines a versioned, adapter-neutral
@@ -386,6 +612,8 @@ Import expectations:
 - Import must validate structure, permitted fields, field types, size limits,
   paths, command metadata, variable metadata, safety metadata, and sensitivity
   markers according to the shared core bundle contract.
+- Command pack imports or pack-like template sources must be treated as
+  untrusted until a pack contract and validation behavior exist.
 - Import should reject or quarantine unknown unsafe fields by default.
 - Import must avoid unsafe deserialization and parser modes that can execute
   code.
@@ -402,16 +630,21 @@ Export expectations:
   applicable.
 - Export must make content and sensitivity implications clear to the user.
 - Export must warn that exported or synced command libraries can expose command
-  text, workspace paths, metadata, variable defaults, and sensitive markers.
-- Raw sensitive prompted values must not be exported by default.
+  text, workspace paths, metadata, non-sensitive defaults, secret references or
+  aliases, and sensitive markers.
+- Raw sensitive prompted values and vault secret values must not be exported by
+  default.
 - Export planning must include sensitivity warning metadata before creating a
   portable bundle.
 
-## 16. CLI Product Behavior
+## 18. CLI Product Behavior
 
 The CLI is the first implementation path. CLI product behavior should expose
 the core command-library workflows while delegating product semantics to shared
-core/domain logic.
+core/domain logic. Normal future product workflows should be no-flags-first:
+the user starts the workflow and Commandary guides missing values through
+prompts, defaults, choices, dynamic selections where scoped, redacted previews,
+warnings, and confirmations.
 
 The current CLI foundation supports:
 
@@ -425,24 +658,37 @@ prompt for variables, call storage behavior, or call import/export behavior.
 
 Future CLI behavior at product level includes:
 
+- No-flags-first normal flows such as adding, searching, copying, running, or
+  adding a command pack through guided interaction. Future syntax examples are
+  illustrative only, such as `cmdry add`, `cmdry run deploy`,
+  `cmdry copy api-call`, `cmdry search django`, and `cmdry pack add django`.
 - Add/create command.
 - Edit/update command.
 - Delete command.
 - List/search commands.
 - Show command details.
+- Guided variable and option prompts.
+- Non-sensitive default selection and override.
+- Sensitive hidden prompts and future secret-reference resolution.
+- Dynamic selections only after explicit adapter scope.
 - Copy command.
 - Run command with preview, context display, safety warnings, variable prompts,
   redaction, and required confirmations.
+- Command pack review/add flows.
 - Import command library.
 - Export command library.
 - Filter or scope commands by workspace, tags, and environment metadata.
 - Present validation and safety results returned by shared core/domain logic.
 
-This specification does not define final command syntax. Any future command
-examples in implementation issues must be source-backed or explicitly marked
-as illustrative and non-final.
+Standard help/version flags may remain as CLI conventions. Product workflows
+should not depend on long flag chains for normal use. Future automation or
+advanced flag modes require separate design and security review.
 
-## 17. Future Visual Desktop/Interface Expectations
+This specification does not define final command syntax. Any future product
+command examples are illustrative unless a later implementation issue makes
+them source-backed and implemented.
+
+## 19. Future Visual Desktop/Interface Expectations
 
 The future visual desktop/interface is a first-class product direction but is
 not a Cycle 1 implementation.
@@ -450,24 +696,36 @@ not a Cycle 1 implementation.
 Expected future interface capabilities:
 
 - Visual command CRUD.
+- Richer forms for variables and options.
 - Workspace, tag, and environment filtering.
+- Command organization, drafting, and review.
 - Clear copy vs run UI separation.
+- Redacted command previews.
 - Safety warnings and deliberate confirmations.
 - Variable prompt UI.
+- Dynamic selection UI only when scoped adapter behavior exists.
+- Secrets vault UI only when vault implementation is scoped.
+- Command packs browser/review/add UI only when pack implementation is scoped.
 - Sensitive value redaction UI.
 - Command detail views that show command text/template, workspace, tags,
   environment metadata, variables, sensitivity markers, and safety metadata.
 - Import/export UI only through the same shared rules used by other adapters.
 
 The future visual desktop/interface must consume shared core/domain logic for
-validation, safety classification, variable resolution, import/export rules,
-storage rules, redaction decisions, and copy/run semantics. It must not
-duplicate or fork those rules in UI-only behavior.
+validation, safety classification, variable resolution, option/default
+planning, import/export rules, storage rules, redaction decisions, secrets,
+command packs, and copy/run semantics. It must not duplicate or fork those
+rules in UI-only behavior.
+
+The initial visual interface may focus on organizing, drafting, previewing,
+and copying commands before direct execution. Direct execution from the visual
+interface is future-capable only through the same shared execution and safety
+model used by the CLI.
 
 Desktop framework, packaging, OS integration, notifications, keychain use, and
 platform support remain deferred decisions.
 
-## 18. Shared Core/Domain Ownership
+## 20. Shared Core/Domain Ownership
 
 Shared core/domain logic owns product-defining and security-sensitive
 semantics where practical. Adapters own interaction, presentation, local I/O
@@ -489,14 +747,22 @@ The current `packages/core` implementation owns:
 - Import/export bundle contracts, validation, export planning, import
   planning, and pure in-memory import apply behavior.
 
+Future shared core/domain behavior should own product rules for option
+definitions, default handling, prompt plans, secret references, redaction,
+secrets vault boundaries, command pack validation, dynamic selection planning,
+copy preparation, run preparation, and no-hidden-mutation checks where
+practical.
+
 Future adapters must still implement user interaction, prompts, clipboard
-integration, shell handoff, storage command UX, import/export command UX, and
-desktop/interface presentation only when separately scoped.
+integration, shell handoff, storage command UX, import/export command UX,
+secrets vault UI/CLI flows, command pack UI/CLI flows, dynamic selection local
+inspection adapters, and desktop/interface presentation only when separately
+scoped.
 
 CLI and future visual desktop/interface adapters must consume these shared
 decisions so product behavior remains consistent across interfaces.
 
-## 19. Security and Privacy Requirements Summary
+## 21. Security and Privacy Requirements Summary
 
 Commandary security requirements use selected OWASP ASVS v5.0.0 topics as a
 baseline source. This is not an ASVS compliance claim, certification claim,
@@ -513,11 +779,18 @@ Security and privacy expectations:
   identifiers, variable names, variable defaults, environment metadata, paths,
   import metadata, and export metadata.
 - Import validation must treat external command libraries as untrusted.
-- Secrets should not be stored in command definitions by default.
+- Raw secrets must not be stored in command templates or command definitions.
+- Sensitive literal defaults are rejected; sensitive defaults use secret
+  references when vault support exists.
 - Sensitive variables and prompted values must be classified, redacted by
   default, and materialized only for approved actions.
+- The future secrets vault stores real values separately from command
+  templates, encrypted when implemented, and excluded from normal export.
+- Command packs must not include real secrets or executable installation
+  scripts and must be validated before use.
 - Local storage is sensitive because it may contain command text, workspace
-  paths, metadata, variable defaults, safety markers, and sensitivity markers.
+  paths, metadata, non-sensitive defaults, secret references or aliases,
+  safety markers, and sensitivity markers.
 - Logs and diagnostics must redact or omit raw sensitive values and hidden
   environment values.
 - Clipboard materialization can expose sensitive values and must follow the
@@ -526,7 +799,7 @@ Security and privacy expectations:
   sync, backend, plugin, and web security surfaces are out of scope until those
   surfaces are explicitly introduced.
 
-## 20. Operations and Local Development Expectations
+## 22. Operations and Local Development Expectations
 
 Implementation tooling uses TypeScript on Node.js with a pnpm workspace. This
 specification does not own the full operations command list; stable local
@@ -545,6 +818,9 @@ Operational expectations:
   fixtures, or sample command libraries.
 - Environment variables are runtime inputs, not durable product state or
   committed secrets.
+- Sensitive values should be supplied through hidden runtime prompts, future
+  vault references, OS keychains, external secret managers, or environment
+  injection only when those integrations are designed.
 - Validation commands should be documented only when real tooling exists.
 - Local storage and migration behavior should document access expectations,
   backup, migration, invalid-data recovery, and sensitive value handling as
@@ -557,7 +833,7 @@ Operational expectations:
   expected local data touched, rollback or recovery guidance where practical,
   and required confirmations for destructive actions.
 
-## 21. Out-of-Scope Surfaces
+## 23. Out-of-Scope Surfaces
 
 The following surfaces are outside this product specification and first
 implementation foundation unless separately authorized:
@@ -580,6 +856,12 @@ implementation foundation unless separately authorized:
 - Sync architecture.
 - Plugin architecture.
 - Backend/API design.
+- Secrets vault implementation, encryption implementation, keychain
+  integration, or external secret manager integration.
+- Command pack implementation, built-in pack files, pack registry,
+  marketplace, or plugin architecture.
+- Dynamic selection adapter implementation.
+- Shell execution or clipboard integration.
 - Changes to the selected implementation language/runtime, package manager,
   repository package boundaries, or storage adapter boundaries without a
   separate accepted decision.
@@ -587,7 +869,7 @@ implementation foundation unless separately authorized:
 - CI, release tags, releases, settings changes, labels, or milestones.
 - Live roadmap progress tracking.
 
-## 22. Product Acceptance Criteria
+## 24. Product Acceptance Criteria
 
 Product-level acceptance criteria:
 
@@ -595,6 +877,18 @@ Product-level acceptance criteria:
 - Workspace, tags, and environment metadata are defined as product concepts.
 - Variable placeholders, runtime prompts, sensitive prompted values, redaction,
   and explicit materialization are defined.
+- Assisted command UX is defined with prompts, choices, defaults, dynamic
+  selections where scoped, redacted previews, warnings, and confirmations.
+- No-flags-first is defined as a normal CLI product direction while
+  preserving standard help/version conventions and future advanced automation
+  as separately scoped.
+- Options and defaults are defined as product concepts.
+- Sensitive defaults are defined as secret references when vault support
+  exists, not raw literal values.
+- The secrets vault is defined as a future encrypted implementation surface
+  that stores real values separately from command templates.
+- Command packs are defined as reviewable templates and metadata, not
+  executable scripts with secrets.
 - Copy and run behavior are distinct and explicit.
 - Run behavior includes command preview, shell/execution context, working
   directory, workspace, environment source, safety warnings, and required
@@ -609,7 +903,8 @@ Product-level acceptance criteria:
 - Future visual desktop/interface direction is first-class and consumes shared
   core/domain behavior.
 - Shared core/domain ownership is defined for validation, variables, safety,
-  import/export, storage rules, redaction, and copy/run semantics.
+  import/export, storage rules, option/default/prompt planning, redaction,
+  secrets, command packs, and copy/run semantics where practical.
 - Security and privacy expectations are summarized from the selected security
   baseline without creating unsupported requirements.
 - Operations expectations avoid fake tooling and document only commands backed
@@ -618,7 +913,7 @@ Product-level acceptance criteria:
 - Major product requirements trace to fixed documentation, accepted ADRs, or
   roadmap analysis.
 
-## 23. Future Decision Points
+## 25. Future Decision Points
 
 | Deferred decision | Evidence needed before deciding |
 | --- | --- |
@@ -627,6 +922,11 @@ Product-level acceptance criteria:
 | Default storage location and user storage UX | CLI and future desktop storage workflows, platform conventions, permission expectations, backup/recovery guidance, and sensitive data handling. |
 | Storage migrations beyond version detection | Real migration scenarios, recovery expectations, destructive behavior policy, backup requirements, and validation coverage. |
 | Import/export file serialization and adapter UX | Portable bundle contract, parser safety, user warning UX, CLI command syntax, desktop file picker behavior, and compatibility needs. |
+| Secrets vault encryption and unlock model | Threat model, local storage constraints, key derivation, recovery expectations, platform support, redaction rules, export exclusion, and explicit unlock behavior. |
+| Full-library encryption | Threat model, user recovery expectations, storage adapter impact, migration behavior, and relationship to the separate secrets vault model. |
+| Command pack contract and source model | Pack schema, validation behavior, source/trust model, compatibility, versioning, examples without secrets, review flow, and relationship to import/export. |
+| Dynamic selection adapters | Explicit workspace inspection scope, permitted files or tool outputs, failure modes, redaction, no hidden environment reads, and adapter ownership. |
+| Advanced CLI automation flags | Product need, non-interactive safety model, secret handling, confirmation alternatives, and documentation that keeps normal flows no-flags-first. |
 | Shell execution adapter | Safety engine contract, shell compatibility, structured process invocation options, preview/execution payload identity requirements, working-directory handling, environment handling, and redaction constraints. |
 | Package distribution strategy | Implementation stack, target platforms, local installation expectations, update model, support expectations, and explicit release authorization. |
 | Release process | Distribution strategy, validation evidence model, versioning policy, changelog needs, maintainer workflow, and explicit authorization for tags/releases/settings. |
@@ -636,7 +936,7 @@ Product-level acceptance criteria:
 | OpenAPI ownership | Existence or authorization of an HTTP API or equivalent HTTP contract, source contract location, validation process, security schemes, examples, and versioning policy. |
 | External secret manager or OS keychain integration | Threat model, user data classification, supported platforms, materialization rules, failure behavior, and explicit product scope. |
 
-## 24. Traceability Matrix to Source Docs and ADRs
+## 26. Traceability Matrix to Source Docs and ADRs
 
 | Product requirement | Source basis |
 | --- | --- |
@@ -651,14 +951,17 @@ Product-level acceptance criteria:
 | Explicit run preview and visible context | ADR 0003; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md` |
 | Risky command detection and production confirmation | ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; roadmap analysis |
 | No automatic execution and no sandboxing claim | ADR 0003; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md` |
-| Variable resolution and sensitive prompted values | ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
+| Assisted command UX and no-flags-first normal CLI flows | ADR 0012; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; roadmap analysis; umbrella roadmap issue |
+| Variables, options, defaults, dynamic selections, and sensitive prompted values | ADR 0002; ADR 0003; ADR 0012; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
+| Secrets vault, secret references, and sensitive defaults | ADR 0013; ADR 0003; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; umbrella roadmap issue |
+| Command packs as reviewable template packs | ADR 0014; ADR 0011; ADR 0012; ADR 0013; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; roadmap analysis; umbrella roadmap issue |
 | Local storage ownership, shared storage contracts, and Node JSON adapter boundary | ADR 0001; ADR 0009; ADR 0010; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | Import/export portability and untrusted import handling | ADR 0001; ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | OpenAPI and `docs/api/` exclusion until API exists | ADR 0004; `docs/research/fixed-documentation-foundations.md`; `docs/architecture/arc42/index.md`; `docs/security/technical-security-requirements.md`; roadmap analysis |
 | Documentation family boundaries and no live traceability | ADR 0005; `docs/adr/README.md`; `AGENTS.md`; `CLAUDE.md`; `docs/operations/local-development.md`; `docs/roadmap/roadmap-analysis.md` |
 | ADR practice and future ADR boundaries | `docs/adr/README.md`; ADR 0005; `docs/research/fixed-documentation-foundations.md`; roadmap analysis |
 | Security baseline as selected ASVS-derived requirements, not compliance | `docs/security/technical-security-requirements.md`; `docs/research/fixed-documentation-foundations.md`; roadmap analysis |
-| Secrets, sensitive data, logs, diagnostics, and redaction | `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/operations/local-development.md`; ADR 0003 |
+| Secrets, sensitive data, logs, diagnostics, and redaction | `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/operations/local-development.md`; ADR 0003; ADR 0013 |
 | Operations and local development expectations without invented tooling | `docs/operations/local-development.md`; `docs/research/fixed-documentation-foundations.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
 | Out-of-scope backend, SaaS/accounts, cloud sync, team, marketplace, AI, plugin, remote execution, mobile, API, and release surfaces | ADR 0001; ADR 0004; `docs/architecture/arc42/index.md`; `docs/architecture/c4/system-context.md`; `docs/security/technical-security-requirements.md`; roadmap analysis; umbrella roadmap issue |
 | Future decision points for Node version pinning, default storage UX, migration behavior, import/export serialization and UX, shell adapter, desktop framework, distribution, release, sync/API/plugin/backend | `docs/roadmap/roadmap-analysis.md`; `docs/operations/local-development.md`; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/adr/README.md` |

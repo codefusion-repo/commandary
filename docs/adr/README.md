@@ -88,14 +88,22 @@ release readiness, or approval history.
 | [0009](0009-local-storage-abstraction-and-migration-approach.md) | Accepted | Shared local storage contracts and migration approach. |
 | [0010](0010-node-json-file-storage-adapter.md) | Accepted | Node JSON file storage adapter in `packages/storage-node`. |
 | [0011](0011-commandary-import-export-contract.md) | Accepted | Commandary import/export bundle contract and planning boundary. |
+| [0012](0012-assisted-command-ux-and-no-flags-cli.md) | Accepted | Assisted command UX and no-flags-first CLI direction. |
+| [0013](0013-encrypted-secrets-vault-and-sensitive-defaults.md) | Accepted | Encrypted secrets vault model and sensitive defaults through secret references. |
+| [0014](0014-command-packs-model.md) | Accepted | Command packs as reviewable template packs. |
 
 ## Future ADR Candidates
 
 Potential future ADRs, if and when the decisions are made:
 
 - Shell execution adapter and process invocation strategy.
-- Default storage location, storage UX, backup, recovery, or encryption/keychain
-  strategy.
+- Default storage location, storage UX, backup, recovery, full-library
+  encryption, vault encryption implementation, or keychain strategy.
+- Command pack file contract, source/trust model, versioning, compatibility,
+  and validation implementation.
+- Dynamic selection adapter boundaries for workspace inspection.
+- Advanced CLI automation mode if product workflows later need flag-based
+  non-interactive behavior.
 - Desktop/interface framework, package boundary, and OS integration strategy.
 - Package distribution and release process.
 - Sync, API, backend, plugin, or OpenAPI ownership only if those surfaces are
