@@ -17,6 +17,9 @@ titled, scoped, understandable, and include a key or legend
 In scope:
 
 - Commandary as one local-first command library product.
+- Assisted command UX as the product direction: prompts, choices, defaults,
+  dynamic options where scoped, redacted previews, warnings, and
+  confirmations.
 - CLI user flow as the first implementation path.
 - Future visual desktop/interface user flow as a first-class future-facing
   product surface.
@@ -33,7 +36,9 @@ Out of scope for this view:
 - Desktop framework choices.
 - HTTP API, sync API, backend service, plugin API, or OpenAPI contracts.
 - Product CLI commands, shell execution, clipboard integration, storage CLI
-  behavior, import/export CLI behavior, and desktop/interface implementation.
+  behavior, import/export CLI behavior, secrets vault implementation, command
+  pack implementation, dynamic selection adapters, and desktop/interface
+  implementation.
 
 ## Diagram
 
@@ -43,7 +48,7 @@ flowchart LR
     cliFlow["CLI user flow\n(first implementation path)"]
     desktopFlow["Future visual desktop/interface user flow\n(first-class future-facing surface)"]
 
-    commandary["Commandary\nLocal-first command library"]
+    commandary["Commandary\nLocal-first assisted command library"]
 
     terminal["Terminal / shell"]
     filesystem["Local filesystem"]
@@ -74,6 +79,10 @@ flowchart LR
 
 - The CLI is the first implementation path because command library workflows
   naturally start in terminal-driven development.
+- Normal future CLI product flows should be no-flags-first. Standard
+  help/version flags may remain, but product workflows should guide users
+  through prompts, choices, defaults, redacted previews, warnings, and
+  confirmations.
 - CLI-first is not CLI-only. The future visual desktop/interface must remain
   visible in architecture as a product surface that should consume the same
   core/domain logic as the CLI.
@@ -83,6 +92,9 @@ flowchart LR
 - Future Commandary command execution must interact with the terminal/shell
   only through explicit command execution flows. Command execution is risky
   and must remain user-controlled.
+- Future secrets vault, command pack, and dynamic selection behavior remain
+  inside the local product boundary only when separately implemented. They do
+  not imply backend, sync, API, plugin, or marketplace scope.
 - Local filesystem access is central to local-first storage, import/export,
   diagnostics, and project/workspace context. The implemented Node storage
   adapter uses explicit caller-provided file paths.
@@ -96,6 +108,9 @@ flowchart LR
 - Remote sync services, local HTTP daemons, backend APIs, plugin APIs, and
   OpenAPI contracts do not exist and are outside the current boundary until
   explicitly introduced.
+- Command pack registries, marketplaces, external secret managers, OS
+  keychains, and dynamic selection inspection adapters are not current
+  external integrations.
 - Package managers, task runners, shells, editors, and terminals are external
   tools Commandary may invoke or integrate with; they are not owned by
   Commandary.
