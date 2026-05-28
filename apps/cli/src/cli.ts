@@ -103,7 +103,7 @@ export function routeCliCommand(parsed: CliParseResult): CliResult {
       issueCode: parsed.issueCode,
       stderr: [
         parsed.message,
-        "Run `commandary --help` for available foundation commands.",
+        "Run `cmdry --help` or `commandary --help` for available foundation commands.",
       ],
       unknownArguments: parsed.unknownArguments,
     });

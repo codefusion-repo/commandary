@@ -159,6 +159,18 @@ Run the CLI foundation version output:
 pnpm --silent --filter @commandary/cli commandary --version
 ```
 
+Run the CLI foundation help output through the short daily-use name:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry --help
+```
+
+Run the CLI foundation version output through the short daily-use name:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry --version
+```
+
 No build command is currently defined.
 
 The CLI foundation help output must not advertise unimplemented product
