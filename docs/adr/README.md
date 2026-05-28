@@ -91,6 +91,7 @@ release readiness, or approval history.
 | [0012](0012-assisted-command-ux-and-no-flags-cli.md) | Accepted | Assisted command UX and no-flags-first CLI direction. |
 | [0013](0013-encrypted-secrets-vault-and-sensitive-defaults.md) | Accepted | Encrypted secrets vault model and sensitive defaults through secret references. |
 | [0014](0014-command-packs-model.md) | Accepted | Command packs as reviewable template packs. |
+| [0015](0015-cli-command-naming-and-executable-strategy.md) | Accepted | CLI command naming and executable strategy. |
 
 ## Future ADR Candidates
 

@@ -648,6 +648,10 @@ warnings, and confirmations.
 
 The current CLI foundation supports:
 
+- Both `cmdry` and `commandary` as executable names that point to the same
+  CLI entrypoint. `cmdry` is the short recommended daily-use name for future
+  CLI examples, while `commandary` remains the long descriptive executable for
+  clarity, discoverability, and package identity.
 - `help` and `--help`.
 - `version` and `--version`.
 - Unknown-command and unexpected-argument failure through structured CLI
@@ -955,6 +959,7 @@ Product-level acceptance criteria:
 | Variables, options, defaults, dynamic selections, and sensitive prompted values | ADR 0002; ADR 0003; ADR 0012; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
 | Secrets vault, secret references, and sensitive defaults | ADR 0013; ADR 0003; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; umbrella roadmap issue |
 | Command packs as reviewable template packs | ADR 0014; ADR 0011; ADR 0012; ADR 0013; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; roadmap analysis; umbrella roadmap issue |
+| CLI executable naming strategy for `cmdry` and `commandary` | ADR 0015; ADR 0012; `docs/operations/local-development.md`; roadmap analysis |
 | Local storage ownership, shared storage contracts, and Node JSON adapter boundary | ADR 0001; ADR 0009; ADR 0010; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | Import/export portability and untrusted import handling | ADR 0001; ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | OpenAPI and `docs/api/` exclusion until API exists | ADR 0004; `docs/research/fixed-documentation-foundations.md`; `docs/architecture/arc42/index.md`; `docs/security/technical-security-requirements.md`; roadmap analysis |
