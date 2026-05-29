@@ -13,6 +13,9 @@ importers:
       '@commandary/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@commandary/storage-node':
+        specifier: workspace:*
+        version: link:../../packages/storage-node
     devDependencies:
       '@types/node':
         specifier: ^24.12.4
