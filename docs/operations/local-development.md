@@ -135,6 +135,11 @@ Run CLI package tests:
 pnpm --filter @commandary/cli test
 ```
 
+The CLI package tests include the internal storage foundation helpers. These
+helpers use caller-provided storage file paths only and do not select a default
+app data directory or environment-variable storage path. No user-facing
+storage command exists yet.
+
 Run shared core package tests:
 
 ```sh

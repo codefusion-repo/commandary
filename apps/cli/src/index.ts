@@ -41,6 +41,20 @@ export type {
   CliSuccessResult,
 } from "./output/result.ts";
 
+export {
+  createCliStorageContext,
+  createEmptyCliCommandLibrarySnapshot,
+  loadCliCommandLibrary,
+  saveCliCommandLibrary,
+} from "./storage/index.ts";
+export type {
+  CliStorageContext,
+  CliStorageContextInput,
+  CreateEmptyCliCommandLibrarySnapshotInput,
+  LoadCliCommandLibraryInput,
+  SaveCliCommandLibraryInput,
+} from "./storage/index.ts";
+
 export function getCliBootstrapCoreMarker(): string {
   return commandaryCoreBootstrapMarker;
 }
