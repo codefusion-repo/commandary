@@ -133,6 +133,55 @@ describe("cli init command", () => {
     }
   });
 
+  it("rejects flag-like init storage path arguments", async () => {
+    const flagCases = [
+      {
+        argv: ["init", "--storage-path"],
+        unknownArguments: ["--storage-path"],
+      },
+      {
+        argv: ["init", "-x"],
+        unknownArguments: ["-x"],
+      },
+    ] as const;
+
+    for (const { argv, unknownArguments } of flagCases) {
+      const result = await runCli(argv);
+
+      expect(result).toEqual({
+        success: false,
+        commandName: "init",
+        issueCode: "cli.argument.unknown",
+        stdout: [],
+        stderr: [
+          `Flags are not supported for init: ${unknownArguments[0]}. Use \`cmdry init <storage-path>\`.`,
+          "Run `cmdry --help` or `commandary --help` for available commands.",
+        ],
+        exitCode: 1,
+        unknownArguments,
+      });
+    }
+  });
+
+  it("rejects init flag-like arguments without creating the following path", async () => {
+    const storagePath = nextStorageFilePath("flag-value");
+    const result = await runCli(["init", "--storage-path", storagePath]);
+
+    expect(result).toEqual({
+      success: false,
+      commandName: "init",
+      issueCode: "cli.argument.unknown",
+      stdout: [],
+      stderr: [
+        "Flags are not supported for init: --storage-path. Use `cmdry init <storage-path>`.",
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      exitCode: 1,
+      unknownArguments: ["--storage-path", storagePath],
+    });
+    expect(await fileExists(storagePath)).toBe(false);
+  });
+
   it("does not silently overwrite an existing storage file", async () => {
     const storagePath = nextStorageFilePath("existing-file");
     const originalContents = "existing local data";

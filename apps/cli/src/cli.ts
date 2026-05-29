@@ -137,6 +137,18 @@ function parseInitCommand(
 ): CliParseResult {
   const [storagePath, unexpectedArgument] = remainingArguments;
 
+  if (storagePath?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "init",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for init: ${storagePath}. ` +
+        "Use `cmdry init <storage-path>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
   if (unexpectedArgument !== undefined) {
     return failedParse({
       commandName: "init",
