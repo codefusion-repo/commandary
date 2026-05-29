@@ -37,7 +37,7 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
 - Current implementation packages are `packages/core`,
   `packages/storage-node`, and `apps/cli`.
 - Current CLI behavior is limited to help/version, explicit storage
-  initialization, and unknown-command failure.
+  initialization, initialized-library inspection, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -137,7 +137,7 @@ pnpm --filter @commandary/cli test
 The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init
-command also requires an explicit caller-provided storage file path.
+and inspect commands also require explicit caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -187,10 +187,26 @@ The long executable name exposes the same init behavior:
 pnpm --silent --filter @commandary/cli commandary init ./commandary-library.json
 ```
 
-`init` does not select a default app data directory, does not read an
-environment variable for the storage path, and does not overwrite an existing
-storage file. Command CRUD, copy/run, import/export, packs, and secrets are
-not implemented yet.
+Inspect an initialized command library from an explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry inspect ./commandary-library.json
+```
+
+The long executable name exposes the same inspect behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary inspect ./commandary-library.json
+```
+
+`inspect` prints safe summary metadata only. It does not print full command
+content, variable values, workspace paths, environment values, raw sensitive
+values, or a full JSON snapshot.
+
+`init` and `inspect` do not select a default app data directory or read an
+environment variable for the storage path. `init` does not overwrite an
+existing storage file. Command CRUD, copy/run, import/export, packs, and
+secrets are not implemented yet.
 
 No build command is currently defined.
 
@@ -226,6 +242,9 @@ Operational documentation for storage should preserve these boundaries:
   format, OpenAPI contract, or plugin format.
 - The current user-facing init workflow writes an empty versioned snapshot to
   the explicit file path supplied by the caller.
+- The current user-facing inspect workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller and prints safe summary
+  metadata only.
 - File permissions or access expectations should be expanded when additional
   user-facing storage workflows exist.
 - Migration procedures should be documented when real migrations exist.

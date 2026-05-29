@@ -20,6 +20,11 @@ export {
 } from "./commands/init.ts";
 export type { CreateInitResultInput } from "./commands/init.ts";
 export {
+  INSPECT_USAGE_OUTPUT,
+  createInspectResult,
+} from "./commands/inspect.ts";
+export type { CreateInspectResultInput } from "./commands/inspect.ts";
+export {
   CLI_VERSION,
   VERSION_OUTPUT,
   createVersionResult,

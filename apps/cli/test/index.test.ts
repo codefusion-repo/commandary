@@ -85,6 +85,8 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  commandary <command>");
     expect(helpText).toContain("  cmdry init <storage-path>");
     expect(helpText).toContain("  commandary init <storage-path>");
+    expect(helpText).toContain("  cmdry inspect <storage-path>");
+    expect(helpText).toContain("  commandary inspect <storage-path>");
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
@@ -178,6 +180,16 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented inspect command with one explicit storage path", () => {
+    expect(parseCliArguments(["inspect", "./library.json"])).toEqual({
+      ok: true,
+      commandName: "inspect",
+      source: "command",
+      rawArguments: ["inspect", "./library.json"],
+      storagePath: "./library.json",
+    });
+  });
+
   it("maps structured results to output streams and exit code without exiting", async () => {
     const result = await runCli(["--version"]);
     const stdout: string[] = [];
@@ -201,6 +213,9 @@ describe("cli foundation", () => {
 
   it("does not advertise unavailable product commands as implemented", () => {
     const helpText = HELP_LINES.join("\n");
+
+    expect(helpText).toContain("  inspect    Inspect safe metadata");
+
     const unavailableCommands = [
       "add",
       "edit",
