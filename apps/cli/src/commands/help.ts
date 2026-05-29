@@ -8,6 +8,8 @@ export const HELP_LINES = [
   "Usage:",
   "  cmdry <command>",
   "  commandary <command>",
+  "  cmdry init <storage-path>",
+  "  commandary init <storage-path>",
   "  cmdry --help",
   "  cmdry --version",
   "",
@@ -17,13 +19,14 @@ export const HELP_LINES = [
   "",
   "Available commands:",
   "  help       Show help information.",
+  "  init       Initialize an empty command library at an explicit storage path.",
   "  version    Show the CLI version.",
   "",
   "Global flags:",
   "  --help     Show help information.",
   "  --version  Show the CLI version.",
   "",
-  "Product commands are not implemented in this foundation yet.",
+  "Command CRUD, copy/run, import/export, packs, and secrets are not implemented yet.",
 ] as const;
 
 export function createHelpResult(): CliResult {

@@ -1,9 +1,9 @@
-import type { CommandRecord } from "./command.js";
-import type { EnvironmentMetadata, EnvironmentSource } from "./environment.js";
-import type { ImportExportBundlePlaceholder } from "./import-export.js";
-import type { LocalStorageReference } from "./storage.js";
-import type { Tag } from "./tag.js";
-import type { Workspace } from "./workspace.js";
+import type { CommandRecord } from "./command.ts";
+import type { EnvironmentMetadata, EnvironmentSource } from "./environment.ts";
+import type { ImportExportBundlePlaceholder } from "./import-export.ts";
+import type { LocalStorageReference } from "./storage.ts";
+import type { Tag } from "./tag.ts";
+import type { Workspace } from "./workspace.ts";
 
 export type CommandLibraryId = string;
 

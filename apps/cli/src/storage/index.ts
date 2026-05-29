@@ -28,6 +28,8 @@ export interface SaveCliCommandLibraryInput extends CliStorageContextInput {
   readonly snapshot: CommandLibraryStorageSnapshot;
 }
 
+export interface InitializeCliCommandLibraryInput extends CliStorageContextInput {}
+
 export interface CreateEmptyCliCommandLibrarySnapshotInput {
   readonly libraryId?: string;
   readonly libraryName?: string;
@@ -79,6 +81,47 @@ export async function saveCliCommandLibrary(
   const context = createCliStorageContext(input);
 
   return context.commandLibraryStorage.saveSnapshot(input.snapshot);
+}
+
+export async function initializeCliCommandLibrary(
+  input: InitializeCliCommandLibraryInput,
+): Promise<StorageResult<CommandLibraryStorageSnapshot>> {
+  const pathValidation = validateCliStoragePath<CommandLibraryStorageSnapshot>(
+    input.storagePath,
+    "availability",
+  );
+  if (pathValidation !== undefined) {
+    return pathValidation;
+  }
+
+  const context = createCliStorageContext(input);
+  const availability = await context.commandLibraryStorage.checkAvailability();
+
+  if (!availability.ok) {
+    return storageFailure(availability.error, availability.warnings);
+  }
+
+  if (availability.value.state !== "not-initialized") {
+    return storageFailure(
+      createStorageError({
+        code:
+          availability.value.state === "available"
+            ? "storage.conflict"
+            : "storage.unavailable",
+        message:
+          availability.value.state === "available"
+            ? "Storage path already contains an initialized command library."
+            : "Storage path is not available for initialization.",
+        operation: "save",
+        recoverable: true,
+      }),
+      availability.warnings,
+    );
+  }
+
+  return context.commandLibraryStorage.saveSnapshot(
+    createEmptyCliCommandLibrarySnapshot(),
+  );
 }
 
 export function createEmptyCliCommandLibrarySnapshot(

@@ -2,13 +2,13 @@ import {
   COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND,
   CURRENT_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSION,
   SUPPORTED_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSIONS,
-} from "./bundle.js";
+} from "./bundle.ts";
 import type {
   CommandaryImportExportBundleKind,
   ImportExportBundleVersion,
-} from "./bundle.js";
-import { createImportExportIssue } from "./result.js";
-import type { ImportExportIssue } from "./result.js";
+} from "./bundle.ts";
+import { createImportExportIssue } from "./result.ts";
+import type { ImportExportIssue } from "./result.ts";
 
 export type ImportExportBundleCompatibilityStatus =
   | "compatible"

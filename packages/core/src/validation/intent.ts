@@ -1,13 +1,13 @@
-import { createValidationIssue, validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
-import { validateEnvironmentSource } from "./environment.js";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
+import { validateEnvironmentSource } from "./environment.ts";
 import {
   fieldPath,
   requireBooleanField,
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 export function validateCopyIntent(
   intent: unknown,

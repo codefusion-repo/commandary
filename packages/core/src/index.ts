@@ -1,8 +1,8 @@
 export const commandaryCoreBootstrapMarker = "commandary-core" as const;
 
-export * from "./domain/index.js";
-export * from "./validation/index.js";
-export * from "./safety/index.js";
-export * from "./variables/index.js";
-export * from "./storage/index.js";
-export * from "./import-export/index.js";
+export * from "./domain/index.ts";
+export * from "./validation/index.ts";
+export * from "./safety/index.ts";
+export * from "./variables/index.ts";
+export * from "./storage/index.ts";
+export * from "./import-export/index.ts";

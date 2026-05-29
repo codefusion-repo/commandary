@@ -1,23 +1,23 @@
 export {
   associateWorkspace,
   defineWorkspace,
-} from "./workspace.js";
+} from "./workspace.ts";
 export type {
   Workspace,
   WorkspaceAssociation,
   WorkspaceAssociationInput,
   WorkspaceId,
   WorkspaceInput,
-} from "./workspace.js";
+} from "./workspace.ts";
 
-export { defineTag } from "./tag.js";
-export type { Tag, TagId, TagInput } from "./tag.js";
+export { defineTag } from "./tag.ts";
+export type { Tag, TagId, TagInput } from "./tag.ts";
 
 export {
   defineBaselineEnvironment,
   defineCustomEnvironment,
   defineEnvironmentSource,
-} from "./environment.js";
+} from "./environment.ts";
 export type {
   BaselineEnvironmentMetadata,
   BaselineEnvironmentName,
@@ -27,7 +27,7 @@ export type {
   EnvironmentSource,
   EnvironmentSourceInput,
   EnvironmentSourceKind,
-} from "./environment.js";
+} from "./environment.ts";
 
 export {
   defineVariable,
@@ -37,7 +37,7 @@ export {
   sensitiveVariableMarker,
   variablePromptNeeded,
   variablePromptNotNeeded,
-} from "./variable.js";
+} from "./variable.ts";
 export type {
   LiteralVariableDefault,
   NoVariableDefault,
@@ -53,12 +53,12 @@ export type {
   VariablePromptNotNeeded,
   VariablePromptRequirement,
   VariableSensitivity,
-} from "./variable.js";
+} from "./variable.ts";
 
 export {
   defineSafetyClassification,
   defineSafetyMetadata,
-} from "./safety.js";
+} from "./safety.ts";
 export type {
   SafetyClassification,
   SafetyClassificationInput,
@@ -67,24 +67,24 @@ export type {
   SafetyMetadataInput,
   SafetyRiskLevel,
   SafetyWarningMetadata,
-} from "./safety.js";
+} from "./safety.ts";
 
 export {
   defineCommand,
   defineCommandSensitivityMetadata,
-} from "./command.js";
+} from "./command.ts";
 export type {
   CommandId,
   CommandRecord,
   CommandRecordInput,
   CommandSensitivityMetadata,
   CommandSensitivityMetadataInput,
-} from "./command.js";
+} from "./command.ts";
 
 export {
   defineCopyIntent,
   defineRunIntent,
-} from "./intent.js";
+} from "./intent.ts";
 export type {
   CommandActionIntent,
   CopyIntent,
@@ -92,24 +92,24 @@ export type {
   RunExecutionContext,
   RunIntent,
   RunIntentInput,
-} from "./intent.js";
+} from "./intent.ts";
 
-export { defineCommandLibrary } from "./library.js";
+export { defineCommandLibrary } from "./library.ts";
 export type {
   CommandLibrary,
   CommandLibraryId,
   CommandLibraryInput,
-} from "./library.js";
+} from "./library.ts";
 
-export { defineLocalStorageReference } from "./storage.js";
+export { defineLocalStorageReference } from "./storage.ts";
 export type {
   LocalStorageOwnership,
   LocalStorageReference,
   LocalStorageReferenceInput,
-} from "./storage.js";
+} from "./storage.ts";
 
-export { defineImportExportBundlePlaceholder } from "./import-export.js";
+export { defineImportExportBundlePlaceholder } from "./import-export.ts";
 export type {
   ImportExportBundlePlaceholder,
   ImportExportBundlePlaceholderInput,
-} from "./import-export.js";
+} from "./import-export.ts";

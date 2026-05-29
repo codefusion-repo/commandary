@@ -1,5 +1,5 @@
-import { createValidationIssue } from "./result.js";
-import type { ValidationIssue } from "./result.js";
+import { createValidationIssue } from "./result.ts";
+import type { ValidationIssue } from "./result.ts";
 
 export type ValidationRecord = Readonly<Record<string, unknown>>;
 

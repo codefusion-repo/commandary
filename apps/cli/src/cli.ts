@@ -1,4 +1,5 @@
 import { createHelpResult } from "./commands/help.ts";
+import { createInitResult } from "./commands/init.ts";
 import { createVersionResult } from "./commands/version.ts";
 import type {
   CliCommandName,
@@ -7,7 +8,7 @@ import type {
 } from "./output/result.ts";
 import { cliFailure } from "./output/result.ts";
 
-export type ParsedCliCommandName = "help" | "version";
+export type ParsedCliCommandName = "help" | "init" | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
 
 export interface ParsedCliCommand {
@@ -15,6 +16,7 @@ export interface ParsedCliCommand {
   readonly commandName: ParsedCliCommandName;
   readonly source: ParsedCliCommandSource;
   readonly rawArguments: readonly string[];
+  readonly storagePath?: string;
 }
 
 export interface FailedCliParse {
@@ -41,7 +43,7 @@ const GLOBAL_FLAGS = {
   version: "--version",
 } as const;
 
-const FOUNDATION_COMMANDS = ["help", "version"] as const;
+const AVAILABLE_COMMANDS = ["help", "init", "version"] as const;
 
 export function parseCliArguments(argv: readonly string[]): CliParseResult {
   const rawArguments = Object.freeze([...argv]);
@@ -69,7 +71,11 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
     });
   }
 
-  if (isFoundationCommand(firstArgument)) {
+  if (isAvailableCommand(firstArgument)) {
+    if (firstArgument === "init") {
+      return parseInitCommand(remainingArguments, rawArguments);
+    }
+
     if (remainingArguments.length === 0) {
       return parsedCommand(firstArgument, "command", rawArguments);
     }
@@ -92,18 +98,20 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   });
 }
 
-export function runCli(argv: readonly string[]): CliResult {
+export async function runCli(argv: readonly string[]): Promise<CliResult> {
   return routeCliCommand(parseCliArguments(argv));
 }
 
-export function routeCliCommand(parsed: CliParseResult): CliResult {
+export async function routeCliCommand(
+  parsed: CliParseResult,
+): Promise<CliResult> {
   if (!parsed.ok) {
     return cliFailure({
       commandName: parsed.commandName,
       issueCode: parsed.issueCode,
       stderr: [
         parsed.message,
-        "Run `cmdry --help` or `commandary --help` for available foundation commands.",
+        "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       unknownArguments: parsed.unknownArguments,
     });
@@ -112,9 +120,46 @@ export function routeCliCommand(parsed: CliParseResult): CliResult {
   switch (parsed.commandName) {
     case "help":
       return createHelpResult();
+    case "init":
+      return createInitResult(
+        parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath },
+      );
     case "version":
       return createVersionResult();
   }
+}
+
+function parseInitCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [storagePath, unexpectedArgument] = remainingArguments;
+
+  if (storagePath?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "init",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for init: ${storagePath}. ` +
+        "Use `cmdry init <storage-path>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "init",
+      issueCode: "cli.argument.unexpected",
+      message: `Unexpected argument for init: ${unexpectedArgument}`,
+      rawArguments,
+      unknownArguments: remainingArguments.slice(1),
+    });
+  }
+
+  return parsedCommand("init", "command", rawArguments, storagePath);
 }
 
 function parseGlobalFlag(
@@ -139,12 +184,14 @@ function parsedCommand(
   commandName: ParsedCliCommandName,
   source: ParsedCliCommandSource,
   rawArguments: readonly string[],
+  storagePath?: string,
 ): ParsedCliCommand {
   return Object.freeze({
     ok: true,
     commandName,
     source,
     rawArguments: Object.freeze([...rawArguments]),
+    ...(storagePath === undefined ? {} : { storagePath }),
   });
 }
 
@@ -159,8 +206,8 @@ function failedParse(input: FailedCliParseInput): FailedCliParse {
   });
 }
 
-function isFoundationCommand(
+function isAvailableCommand(
   value: string,
 ): value is ParsedCliCommandName {
-  return (FOUNDATION_COMMANDS as readonly string[]).includes(value);
+  return (AVAILABLE_COMMANDS as readonly string[]).includes(value);
 }

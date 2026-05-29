@@ -1,10 +1,10 @@
-import { validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+import { validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 export function validateWorkspace(
   workspace: unknown,

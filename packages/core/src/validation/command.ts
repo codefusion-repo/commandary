@@ -1,13 +1,13 @@
-import { createValidationIssue, validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   validateEnvironmentMetadata,
   validateEnvironmentSource,
-} from "./environment.js";
-import { validateSafetyMetadata } from "./safety.js";
-import { validateTag } from "./tag.js";
-import { validateVariableDefinition } from "./variable.js";
-import { validateWorkspaceAssociation } from "./workspace.js";
+} from "./environment.ts";
+import { validateSafetyMetadata } from "./safety.ts";
+import { validateTag } from "./tag.ts";
+import { validateVariableDefinition } from "./variable.ts";
+import { validateWorkspaceAssociation } from "./workspace.ts";
 import {
   fieldPath,
   indexPath,
@@ -16,7 +16,7 @@ import {
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 export function validateCommandRecord(
   command: unknown,
