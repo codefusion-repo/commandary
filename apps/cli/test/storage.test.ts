@@ -52,17 +52,43 @@ describe("cli storage foundation", () => {
     );
   });
 
-  it("does not select a default app data directory when the path is empty", async () => {
-    const result = await loadCliCommandLibrary({ storagePath: "" });
+  it("validates blank load paths at the CLI storage boundary", async () => {
+    const blankPaths = ["", "   "];
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: {
-        code: "storage.operation.failed",
-        operation: "load",
-        recoverable: true,
-      },
-    });
+    for (const storagePath of blankPaths) {
+      const result = await loadCliCommandLibrary({ storagePath });
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: "storage.operation.failed",
+          message:
+            "A non-empty CLI storage file path must be provided by the caller.",
+          operation: "load",
+          recoverable: true,
+        },
+      });
+    }
+  });
+
+  it("validates blank save paths at the CLI storage boundary", async () => {
+    const snapshot = createEmptyCliCommandLibrarySnapshot();
+    const blankPaths = ["", "   "];
+
+    for (const storagePath of blankPaths) {
+      const result = await saveCliCommandLibrary({ storagePath, snapshot });
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: "storage.operation.failed",
+          message:
+            "A non-empty CLI storage file path must be provided by the caller.",
+          operation: "save",
+          recoverable: true,
+        },
+      });
+    }
   });
 
   it("returns structured not-initialized data for a missing storage file", async () => {

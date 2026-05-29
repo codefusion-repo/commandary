@@ -1,10 +1,13 @@
 import {
+  createStorageError,
   defineCommandLibrary,
   defineCommandLibraryStorageSnapshot,
+  storageFailure,
 } from "@commandary/core";
 import type {
   CommandLibraryStorageAdapter,
   CommandLibraryStorageSnapshot,
+  StorageOperationKind,
   StorageResult,
   StorageSnapshotMetadataInput,
 } from "@commandary/core";
@@ -32,6 +35,9 @@ export interface CreateEmptyCliCommandLibrarySnapshotInput {
   readonly metadata?: StorageSnapshotMetadataInput;
 }
 
+const BLANK_STORAGE_PATH_MESSAGE =
+  "A non-empty CLI storage file path must be provided by the caller.";
+
 export function createCliStorageContext(
   input: CliStorageContextInput,
 ): CliStorageContext {
@@ -46,6 +52,14 @@ export function createCliStorageContext(
 export async function loadCliCommandLibrary(
   input: LoadCliCommandLibraryInput,
 ): Promise<StorageResult<CommandLibraryStorageSnapshot>> {
+  const pathValidation = validateCliStoragePath<CommandLibraryStorageSnapshot>(
+    input.storagePath,
+    "load",
+  );
+  if (pathValidation !== undefined) {
+    return pathValidation;
+  }
+
   const context = createCliStorageContext(input);
 
   return context.commandLibraryStorage.loadSnapshot();
@@ -54,6 +68,14 @@ export async function loadCliCommandLibrary(
 export async function saveCliCommandLibrary(
   input: SaveCliCommandLibraryInput,
 ): Promise<StorageResult<CommandLibraryStorageSnapshot>> {
+  const pathValidation = validateCliStoragePath<CommandLibraryStorageSnapshot>(
+    input.storagePath,
+    "save",
+  );
+  if (pathValidation !== undefined) {
+    return pathValidation;
+  }
+
   const context = createCliStorageContext(input);
 
   return context.commandLibraryStorage.saveSnapshot(input.snapshot);
@@ -72,4 +94,22 @@ export function createEmptyCliCommandLibrarySnapshot(
     }),
     ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
   });
+}
+
+function validateCliStoragePath<TValue>(
+  storagePath: string,
+  operation: StorageOperationKind,
+): StorageResult<TValue> | undefined {
+  if (storagePath.trim().length > 0) {
+    return undefined;
+  }
+
+  return storageFailure(
+    createStorageError({
+      code: "storage.operation.failed",
+      message: BLANK_STORAGE_PATH_MESSAGE,
+      operation,
+      recoverable: true,
+    }),
+  );
 }
