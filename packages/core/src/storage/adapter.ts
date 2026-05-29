@@ -1,5 +1,5 @@
-import type { CommandLibraryStorageSnapshot } from "./snapshot.js";
-import type { StorageResult } from "./result.js";
+import type { CommandLibraryStorageSnapshot } from "./snapshot.ts";
+import type { StorageResult } from "./result.ts";
 
 export type StorageAvailabilityState =
   | "available"

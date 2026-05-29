@@ -5,7 +5,7 @@ import {
   writeCliResult,
 } from "./output/process.ts";
 
-const result = runCli(process.argv.slice(2));
+const result = await runCli(process.argv.slice(2));
 
 writeCliResult(result, {
   stdout: process.stdout,

@@ -1,11 +1,11 @@
-import type { CommandRecord } from "../domain/command.js";
+import type { CommandRecord } from "../domain/command.ts";
 import type {
   EnvironmentMetadata,
   EnvironmentSource,
-} from "../domain/environment.js";
-import type { CommandLibraryId } from "../domain/library.js";
-import type { Tag } from "../domain/tag.js";
-import type { Workspace } from "../domain/workspace.js";
+} from "../domain/environment.ts";
+import type { CommandLibraryId } from "../domain/library.ts";
+import type { Tag } from "../domain/tag.ts";
+import type { Workspace } from "../domain/workspace.ts";
 
 export const COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND =
   "commandary-import-export-bundle" as const;

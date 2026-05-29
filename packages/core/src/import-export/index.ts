@@ -4,7 +4,7 @@ export {
   createCommandaryExportPlan,
   createCommandaryImportPlan,
   validateCommandaryImportExportBundle,
-} from "./behavior.js";
+} from "./behavior.ts";
 export type {
   ApplyCommandaryImportPlanInput,
   CommandaryExportBundleOptions,
@@ -12,7 +12,7 @@ export type {
   CommandaryImportApplyResult,
   CommandaryImportExportBundleValidationResult,
   CommandaryImportPlanOptions,
-} from "./behavior.js";
+} from "./behavior.ts";
 
 export {
   COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND,
@@ -27,7 +27,7 @@ export {
   defineExportedCommandLibraryData,
   defineImportExportBundleCompatibilityMetadata,
   defineImportExportBundleMetadata,
-} from "./bundle.js";
+} from "./bundle.ts";
 export type {
   CommandaryImportExportBundle,
   CommandaryImportExportBundleInput,
@@ -47,14 +47,14 @@ export type {
   ImportExportStorageBoundaryPolicy,
   ImportExportTargetMetadata,
   ImportExportTimestamp,
-} from "./bundle.js";
+} from "./bundle.ts";
 
-export { checkImportExportBundleCompatibility } from "./compatibility.js";
+export { checkImportExportBundleCompatibility } from "./compatibility.ts";
 export type {
   ImportExportBundleCompatibility,
   ImportExportBundleCompatibilityInput,
   ImportExportBundleCompatibilityStatus,
-} from "./compatibility.js";
+} from "./compatibility.ts";
 
 export {
   createImportExportIssue,
@@ -62,7 +62,7 @@ export {
   importExportSuccess,
   isBlockingImportExportIssue,
   partitionImportExportIssues,
-} from "./result.js";
+} from "./result.ts";
 export type {
   FailedImportExportResult,
   ImportExportIssue,
@@ -72,14 +72,14 @@ export type {
   ImportExportOperationKind,
   ImportExportResult,
   SuccessfulImportExportResult,
-} from "./result.js";
+} from "./result.ts";
 
 export {
   defineCommandaryExportPlan,
   defineCommandaryImportPlan,
   defineImportExportLibrarySummary,
   importExportPlanningBoundary,
-} from "./plan.js";
+} from "./plan.ts";
 export type {
   CommandaryExportBundleResult,
   CommandaryExportPlan,
@@ -97,4 +97,4 @@ export type {
   ImportPlanExpectedChangeKind,
   ImportPlanInput,
   ImportPlanValidationSummary,
-} from "./plan.js";
+} from "./plan.ts";

@@ -1,6 +1,6 @@
-import type { CommandId } from "./command.js";
-import type { EnvironmentSource } from "./environment.js";
-import type { WorkspaceId } from "./workspace.js";
+import type { CommandId } from "./command.ts";
+import type { EnvironmentSource } from "./environment.ts";
+import type { WorkspaceId } from "./workspace.ts";
 
 export interface CopyIntent {
   readonly kind: "copy";

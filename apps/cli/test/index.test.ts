@@ -51,8 +51,8 @@ describe("cli executable naming", () => {
 });
 
 describe("cli foundation", () => {
-  it("returns deterministic help for the help command", () => {
-    const result = runCli(["help"]);
+  it("returns deterministic help for the help command", async () => {
+    const result = await runCli(["help"]);
 
     expect(result).toEqual({
       success: true,
@@ -64,9 +64,9 @@ describe("cli foundation", () => {
     });
   });
 
-  it("routes --help as a global help flag", () => {
+  it("routes --help as a global help flag", async () => {
     const parsed = parseCliArguments(["--help"]);
-    const result = runCli(["--help"]);
+    const result = await runCli(["--help"]);
 
     expect(parsed).toMatchObject({
       ok: true,
@@ -83,15 +83,17 @@ describe("cli foundation", () => {
 
     expect(helpText).toContain("  cmdry <command>");
     expect(helpText).toContain("  commandary <command>");
+    expect(helpText).toContain("  cmdry init <storage-path>");
+    expect(helpText).toContain("  commandary init <storage-path>");
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Product commands are not implemented in this foundation yet.",
+      "Command CRUD, copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
-  it("returns deterministic version for the version command", () => {
-    const result = runCli(["version"]);
+  it("returns deterministic version for the version command", async () => {
+    const result = await runCli(["version"]);
 
     expect(result).toEqual({
       success: true,
@@ -103,9 +105,9 @@ describe("cli foundation", () => {
     });
   });
 
-  it("routes --version as a global version flag", () => {
+  it("routes --version as a global version flag", async () => {
     const parsed = parseCliArguments(["--version"]);
-    const result = runCli(["--version"]);
+    const result = await runCli(["--version"]);
 
     expect(parsed).toMatchObject({
       ok: true,
@@ -117,8 +119,8 @@ describe("cli foundation", () => {
     expect(result.exitCode).toBe(0);
   });
 
-  it("returns a structured unknown command failure", () => {
-    const result = runCli(["add"]);
+  it("returns a structured unknown command failure", async () => {
+    const result = await runCli(["add"]);
 
     expect(result).toEqual({
       success: false,
@@ -127,7 +129,7 @@ describe("cli foundation", () => {
       stdout: [],
       stderr: [
         "Unknown command: add",
-        "Run `cmdry --help` or `commandary --help` for available foundation commands.",
+        "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
       unknownArguments: ["add"],
@@ -166,8 +168,18 @@ describe("cli foundation", () => {
     });
   });
 
-  it("maps structured results to output streams and exit code without exiting", () => {
-    const result = runCli(["--version"]);
+  it("parses the implemented init command with one explicit storage path", () => {
+    expect(parseCliArguments(["init", "./library.json"])).toEqual({
+      ok: true,
+      commandName: "init",
+      source: "command",
+      rawArguments: ["init", "./library.json"],
+      storagePath: "./library.json",
+    });
+  });
+
+  it("maps structured results to output streams and exit code without exiting", async () => {
+    const result = await runCli(["--version"]);
     const stdout: string[] = [];
     const stderr: string[] = [];
     const processState: { exitCode?: number } = {};
@@ -182,7 +194,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(runCli(["add"]), processState);
+    applyCliResultExitCode(await runCli(["add"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -202,7 +214,6 @@ describe("cli foundation", () => {
       "export",
       "pack",
       "secret",
-      "storage",
     ];
 
     unavailableCommands.forEach((command) => {

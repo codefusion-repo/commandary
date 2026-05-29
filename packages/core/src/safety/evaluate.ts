@@ -1,11 +1,11 @@
-import type { CommandRecord } from "../domain/command.js";
-import type { EnvironmentMetadata, EnvironmentSource } from "../domain/environment.js";
-import type { CommandActionIntent } from "../domain/intent.js";
-import type { SafetyDecisionState, SafetyRiskLevel } from "../domain/safety.js";
-import type { VariableDefinition, VariableName } from "../domain/variable.js";
-import { validateCommandRecord } from "../validation/command.js";
-import { validateCommandActionIntent } from "../validation/intent.js";
-import type { ValidationIssue, ValidationResult } from "../validation/result.js";
+import type { CommandRecord } from "../domain/command.ts";
+import type { EnvironmentMetadata, EnvironmentSource } from "../domain/environment.ts";
+import type { CommandActionIntent } from "../domain/intent.ts";
+import type { SafetyDecisionState, SafetyRiskLevel } from "../domain/safety.ts";
+import type { VariableDefinition, VariableName } from "../domain/variable.ts";
+import { validateCommandRecord } from "../validation/command.ts";
+import { validateCommandActionIntent } from "../validation/intent.ts";
+import type { ValidationIssue, ValidationResult } from "../validation/result.ts";
 
 export type SafetyEvaluationTarget = "copy" | "run" | "unknown";
 

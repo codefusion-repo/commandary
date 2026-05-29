@@ -1,11 +1,11 @@
-import { validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+import { validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   requireBooleanField,
   requireRecord,
   validateOptionalStringField,
   validateSupportedStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 const IMPORT_EXPORT_KINDS = ["import-export-bundle"] as const;
 const IMPORT_EXPORT_FORMATS = ["deferred"] as const;

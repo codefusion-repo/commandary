@@ -1,9 +1,9 @@
-import type { EnvironmentMetadata, EnvironmentSource } from "./environment.js";
-import { defineSafetyMetadata } from "./safety.js";
-import type { SafetyMetadata } from "./safety.js";
-import type { Tag } from "./tag.js";
-import type { VariableDefinition, VariableName } from "./variable.js";
-import type { WorkspaceAssociation } from "./workspace.js";
+import type { EnvironmentMetadata, EnvironmentSource } from "./environment.ts";
+import { defineSafetyMetadata } from "./safety.ts";
+import type { SafetyMetadata } from "./safety.ts";
+import type { Tag } from "./tag.ts";
+import type { VariableDefinition, VariableName } from "./variable.ts";
+import type { WorkspaceAssociation } from "./workspace.ts";
 
 export type CommandId = string;
 

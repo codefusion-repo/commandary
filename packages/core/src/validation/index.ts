@@ -3,7 +3,7 @@ export {
   mergeValidationResults,
   validationResultFromIssues,
   validValidationResult,
-} from "./result.js";
+} from "./result.ts";
 export type {
   InvalidValidationResult,
   ValidValidationResult,
@@ -11,39 +11,39 @@ export type {
   ValidationIssueInput,
   ValidationResult,
   ValidationSeverity,
-} from "./result.js";
+} from "./result.ts";
 
 export {
   validateWorkspace,
   validateWorkspaceAssociation,
-} from "./workspace.js";
-export { validateTag } from "./tag.js";
+} from "./workspace.ts";
+export { validateTag } from "./tag.ts";
 export {
   validateEnvironmentMetadata,
   validateEnvironmentSource,
-} from "./environment.js";
+} from "./environment.ts";
 export {
   isValidVariableName,
   validateVariableDefault,
   validateVariableDefinition,
   validateVariablePrompt,
   validateVariableSensitivity,
-} from "./variable.js";
+} from "./variable.ts";
 export {
   validateSafetyClassification,
   validateSafetyMetadata,
   validateSafetyWarningMetadata,
-} from "./safety.js";
+} from "./safety.ts";
 export {
   validateCommandRecord,
   validateCommandSensitivityMetadata,
-} from "./command.js";
+} from "./command.ts";
 export {
   validateCommandActionIntent,
   validateCopyIntent,
   validateRunExecutionContext,
   validateRunIntent,
-} from "./intent.js";
-export { validateCommandLibrary } from "./library.js";
-export { validateLocalStorageReference } from "./storage.js";
-export { validateImportExportBundlePlaceholder } from "./import-export.js";
+} from "./intent.ts";
+export { validateCommandLibrary } from "./library.ts";
+export { validateLocalStorageReference } from "./storage.ts";
+export { validateImportExportBundlePlaceholder } from "./import-export.ts";

@@ -1,14 +1,14 @@
-import { createValidationIssue, validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
-import { validateCommandRecord } from "./command.js";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
+import { validateCommandRecord } from "./command.ts";
 import {
   validateEnvironmentMetadata,
   validateEnvironmentSource,
-} from "./environment.js";
-import { validateImportExportBundlePlaceholder } from "./import-export.js";
-import { validateLocalStorageReference } from "./storage.js";
-import { validateTag } from "./tag.js";
-import { validateWorkspace } from "./workspace.js";
+} from "./environment.ts";
+import { validateImportExportBundlePlaceholder } from "./import-export.ts";
+import { validateLocalStorageReference } from "./storage.ts";
+import { validateTag } from "./tag.ts";
+import { validateWorkspace } from "./workspace.ts";
 import {
   fieldPath,
   indexPath,
@@ -17,7 +17,7 @@ import {
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 export function validateCommandLibrary(
   library: unknown,

@@ -1,11 +1,18 @@
-export type CliCommandName = "help" | "version" | "unknown";
+export type CliCommandName = "help" | "init" | "version" | "unknown";
 
-export type CliSuccessIssueCode = "cli.help.ok" | "cli.version.ok";
+export type CliSuccessIssueCode =
+  | "cli.help.ok"
+  | "cli.init.ok"
+  | "cli.version.ok";
 
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
   | "cli.argument.unknown"
-  | "cli.command.unknown";
+  | "cli.command.unknown"
+  | "cli.init.storage-path.required"
+  | "cli.init.storage-path.blank"
+  | "cli.init.storage.exists"
+  | "cli.init.storage.failed";
 
 export type CliIssueCode = CliSuccessIssueCode | CliFailureIssueCode;
 

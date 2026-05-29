@@ -1,16 +1,16 @@
 import type {
   BaselineEnvironmentName,
   EnvironmentSourceKind,
-} from "../domain/environment.js";
-import { createValidationIssue, validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+} from "../domain/environment.ts";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   fieldPath,
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
   validateSupportedStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 const BASELINE_ENVIRONMENT_NAMES = [
   "local",
