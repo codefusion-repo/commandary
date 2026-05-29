@@ -1,20 +1,20 @@
-import type { CommandRecord } from "../domain/command.js";
+import type { CommandRecord } from "../domain/command.ts";
 import type {
   BaselineEnvironmentMetadata,
   CustomEnvironmentMetadata,
   EnvironmentMetadata,
   EnvironmentSource,
-} from "../domain/environment.js";
-import { defineCommandLibrary } from "../domain/library.js";
-import type { CommandLibrary } from "../domain/library.js";
-import type { SafetyMetadata } from "../domain/safety.js";
-import type { Tag } from "../domain/tag.js";
-import type { VariableDefinition } from "../domain/variable.js";
-import type { Workspace, WorkspaceAssociation } from "../domain/workspace.js";
-import { validateCommandLibrary } from "../validation/library.js";
-import { createValidationIssue, validationResultFromIssues } from "../validation/result.js";
-import type { ValidationIssue, ValidationResult } from "../validation/result.js";
-import { fieldPath, indexPath, isRecord } from "../validation/utils.js";
+} from "../domain/environment.ts";
+import { defineCommandLibrary } from "../domain/library.ts";
+import type { CommandLibrary } from "../domain/library.ts";
+import type { SafetyMetadata } from "../domain/safety.ts";
+import type { Tag } from "../domain/tag.ts";
+import type { VariableDefinition } from "../domain/variable.ts";
+import type { Workspace, WorkspaceAssociation } from "../domain/workspace.ts";
+import { validateCommandLibrary } from "../validation/library.ts";
+import { createValidationIssue, validationResultFromIssues } from "../validation/result.ts";
+import type { ValidationIssue, ValidationResult } from "../validation/result.ts";
+import { fieldPath, indexPath, isRecord } from "../validation/utils.ts";
 import {
   COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND,
   CURRENT_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSION,
@@ -25,7 +25,7 @@ import {
   defaultImportExportStorageBoundaryPolicy,
   defineCommandaryImportExportBundle,
   defineExportedCommandLibraryData,
-} from "./bundle.js";
+} from "./bundle.ts";
 import type {
   CommandaryImportExportBundle,
   CommandaryImportExportBundleKind,
@@ -39,14 +39,14 @@ import type {
   ImportExportSourceMetadata,
   ImportExportStorageBoundaryPolicy,
   ImportExportTargetMetadata,
-} from "./bundle.js";
-import { checkImportExportBundleCompatibility } from "./compatibility.js";
-import type { ImportExportBundleCompatibility } from "./compatibility.js";
+} from "./bundle.ts";
+import { checkImportExportBundleCompatibility } from "./compatibility.ts";
+import type { ImportExportBundleCompatibility } from "./compatibility.ts";
 import {
   defineCommandaryExportPlan,
   defineCommandaryImportPlan,
   defineImportExportLibrarySummary,
-} from "./plan.js";
+} from "./plan.ts";
 import type {
   CommandaryExportBundleResult,
   CommandaryExportPlanningResult,
@@ -58,19 +58,19 @@ import type {
   ImportPlanConflictStrategy,
   ImportPlanExpectedChange,
   ImportPlanValidationSummary,
-} from "./plan.js";
+} from "./plan.ts";
 import {
   createImportExportIssue,
   importExportFailure,
   importExportSuccess,
   isBlockingImportExportIssue,
-} from "./result.js";
+} from "./result.ts";
 import type {
   ImportExportIssue,
   ImportExportIssueCategory,
   ImportExportOperationKind,
   ImportExportResult,
-} from "./result.js";
+} from "./result.ts";
 
 export interface CommandaryExportPlanOptions {
   readonly source?: ImportExportSourceMetadata;

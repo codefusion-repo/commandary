@@ -202,7 +202,7 @@ describe("cli storage foundation", () => {
     });
   });
 
-  it("keeps product commands out of the storage foundation", () => {
+  it("keeps deferred product commands out of the storage foundation", async () => {
     const productCommands = [
       "add",
       "list",
@@ -218,14 +218,14 @@ describe("cli storage foundation", () => {
       "secret",
     ];
 
-    productCommands.forEach((command) => {
-      expect(runCli([command])).toMatchObject({
+    for (const command of productCommands) {
+      expect(await runCli([command])).toMatchObject({
         success: false,
         commandName: "unknown",
         issueCode: "cli.command.unknown",
         exitCode: 1,
       });
-    });
+    }
   });
 });
 

@@ -15,6 +15,11 @@ export type {
 
 export { HELP_LINES, createHelpResult } from "./commands/help.ts";
 export {
+  INIT_SUCCESS_OUTPUT,
+  createInitResult,
+} from "./commands/init.ts";
+export type { CreateInitResultInput } from "./commands/init.ts";
+export {
   CLI_VERSION,
   VERSION_OUTPUT,
   createVersionResult,
@@ -44,6 +49,7 @@ export type {
 export {
   createCliStorageContext,
   createEmptyCliCommandLibrarySnapshot,
+  initializeCliCommandLibrary,
   loadCliCommandLibrary,
   saveCliCommandLibrary,
 } from "./storage/index.ts";
@@ -51,6 +57,7 @@ export type {
   CliStorageContext,
   CliStorageContextInput,
   CreateEmptyCliCommandLibrarySnapshotInput,
+  InitializeCliCommandLibraryInput,
   LoadCliCommandLibraryInput,
   SaveCliCommandLibraryInput,
 } from "./storage/index.ts";

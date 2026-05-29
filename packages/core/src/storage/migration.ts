@@ -1,8 +1,8 @@
-import type { ValidationIssue } from "../validation/result.js";
+import type { ValidationIssue } from "../validation/result.ts";
 import type {
   CommandLibraryStorageSnapshot,
   StorageSchemaVersion,
-} from "./snapshot.js";
+} from "./snapshot.ts";
 
 export type StorageMigrationId = string;
 

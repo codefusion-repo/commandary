@@ -1,9 +1,9 @@
 import type {
   SafetyDecisionState,
   SafetyRiskLevel,
-} from "../domain/safety.js";
-import { validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+} from "../domain/safety.ts";
+import { validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   fieldPath,
   indexPath,
@@ -12,7 +12,7 @@ import {
   requireRecord,
   validateOptionalStringField,
   validateSupportedStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 const SAFETY_RISK_LEVELS = [
   "unclassified",

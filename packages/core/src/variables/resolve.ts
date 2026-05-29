@@ -1,8 +1,8 @@
-import type { CommandId, CommandRecord } from "../domain/command.js";
-import type { VariableDefinition, VariableName } from "../domain/variable.js";
-import { validateCommandRecord } from "../validation/command.js";
-import type { ValidationIssue, ValidationResult } from "../validation/result.js";
-import { isValidVariableName } from "../validation/variable.js";
+import type { CommandId, CommandRecord } from "../domain/command.ts";
+import type { VariableDefinition, VariableName } from "../domain/variable.ts";
+import { validateCommandRecord } from "../validation/command.ts";
+import type { ValidationIssue, ValidationResult } from "../validation/result.ts";
+import { isValidVariableName } from "../validation/variable.ts";
 
 export const VARIABLE_REDACTION_MARKER = "[REDACTED]" as const;
 

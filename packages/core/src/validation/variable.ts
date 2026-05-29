@@ -1,12 +1,12 @@
-import { createValidationIssue, validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
-import type { VariableName } from "../domain/variable.js";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
+import type { VariableName } from "../domain/variable.ts";
 import {
   fieldPath,
   requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 

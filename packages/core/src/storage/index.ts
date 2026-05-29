@@ -3,7 +3,7 @@ export {
   createStorageWarning,
   storageFailure,
   storageSuccess,
-} from "./result.js";
+} from "./result.ts";
 export type {
   FailedStorageResult,
   StorageError,
@@ -14,7 +14,7 @@ export type {
   StorageWarning,
   StorageWarningInput,
   SuccessfulStorageResult,
-} from "./result.js";
+} from "./result.ts";
 
 export {
   CURRENT_COMMAND_LIBRARY_STORAGE_VERSION,
@@ -22,7 +22,7 @@ export {
   defineCommandLibraryStorageSnapshot,
   defineStorageSnapshotMetadata,
   defineStorageSnapshotMigrationMetadata,
-} from "./snapshot.js";
+} from "./snapshot.ts";
 export type {
   AppliedStorageMigrationMetadata,
   CommandLibraryStorageEnvelope,
@@ -35,13 +35,13 @@ export type {
   StorageSnapshotMigrationMetadata,
   StorageSnapshotMigrationMetadataInput,
   StorageSnapshotTimestamp,
-} from "./snapshot.js";
+} from "./snapshot.ts";
 
 export type {
   CommandLibraryStorageAdapter,
   StorageAvailability,
   StorageAvailabilityState,
-} from "./adapter.js";
+} from "./adapter.ts";
 
 export {
   createStorageMigrationError,
@@ -49,7 +49,7 @@ export {
   defaultStorageMigrationRecoveryMetadata,
   storageMigrationFailure,
   storageMigrationSuccess,
-} from "./migration.js";
+} from "./migration.ts";
 export type {
   FailedStorageMigrationResult,
   StorageMigrationDefinition,
@@ -65,4 +65,4 @@ export type {
   StorageMigrationWarning,
   StorageMigrationWarningInput,
   SuccessfulStorageMigrationResult,
-} from "./migration.js";
+} from "./migration.ts";

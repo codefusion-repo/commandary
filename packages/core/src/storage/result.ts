@@ -1,4 +1,4 @@
-import type { ValidationIssue } from "../validation/result.js";
+import type { ValidationIssue } from "../validation/result.ts";
 
 export type StorageOperationKind = "availability" | "load" | "save";
 

@@ -2,7 +2,7 @@ export {
   extractCommandTemplatePlaceholders,
   resolveCommandVariables,
   VARIABLE_REDACTION_MARKER,
-} from "./resolve.js";
+} from "./resolve.ts";
 export type {
   BaseVariableResolutionResult,
   BlockedVariableResolutionResult,
@@ -25,4 +25,4 @@ export type {
   VariableResolutionStatusCode,
   VariableResolutionValidationSummary,
   VariableResolutionValueSource,
-} from "./resolve.js";
+} from "./resolve.ts";

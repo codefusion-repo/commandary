@@ -1,21 +1,21 @@
-import type { ValidationResult } from "../validation/result.js";
+import type { ValidationResult } from "../validation/result.ts";
 import {
   COMMANDARY_IMPORT_EXPORT_BUNDLE_KIND,
   CURRENT_COMMANDARY_IMPORT_EXPORT_BUNDLE_VERSION,
-} from "./bundle.js";
+} from "./bundle.ts";
 import type {
   CommandaryImportExportBundle,
   CommandaryImportExportBundleKind,
   ImportExportBundleVersion,
   ImportExportSourceMetadata,
   ImportExportTargetMetadata,
-} from "./bundle.js";
-import type { ImportExportBundleCompatibility } from "./compatibility.js";
-import type { ImportExportResult } from "./result.js";
+} from "./bundle.ts";
+import type { ImportExportBundleCompatibility } from "./compatibility.ts";
+import type { ImportExportResult } from "./result.ts";
 import {
   partitionImportExportIssues,
-} from "./result.js";
-import type { ImportExportIssue } from "./result.js";
+} from "./result.ts";
+import type { ImportExportIssue } from "./result.ts";
 
 export type ImportExportPlanEntityKind =
   | "library"

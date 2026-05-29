@@ -1,4 +1,4 @@
-import type { CommandLibrary } from "../domain/library.js";
+import type { CommandLibrary } from "../domain/library.ts";
 
 export type StorageSchemaVersion = number;
 

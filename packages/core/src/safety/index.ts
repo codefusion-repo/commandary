@@ -1,4 +1,4 @@
-export { evaluateCommandSafety } from "./evaluate.js";
+export { evaluateCommandSafety } from "./evaluate.ts";
 export type {
   CommandSafetyEvaluationInput,
   SafetyBlockedReason,
@@ -11,4 +11,4 @@ export type {
   SafetyEvidenceKind,
   SafetyRiskSignal,
   SafetyRiskSignalCategory,
-} from "./evaluate.js";
+} from "./evaluate.ts";

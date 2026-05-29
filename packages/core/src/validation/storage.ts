@@ -1,10 +1,10 @@
-import { validationResultFromIssues } from "./result.js";
-import type { ValidationIssue, ValidationResult } from "./result.js";
+import { validationResultFromIssues } from "./result.ts";
+import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   requireRecord,
   validateOptionalStringField,
   validateSupportedStringField,
-} from "./utils.js";
+} from "./utils.ts";
 
 const LOCAL_STORAGE_KINDS = ["local-storage-reference"] as const;
 const LOCAL_STORAGE_OWNERSHIPS = ["local-user-owned"] as const;
