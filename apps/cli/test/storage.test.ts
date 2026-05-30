@@ -208,7 +208,6 @@ describe("cli storage foundation", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ];
 

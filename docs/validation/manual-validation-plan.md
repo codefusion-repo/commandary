@@ -264,7 +264,13 @@ terminal report.
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.
 - Confirm help output advertises only implemented commands and does not
-  advertise unimplemented copy, run, import, export, pack, or secret behavior.
+  advertise unimplemented copy, run, import, export, unsupported pack
+  workflows, or secret behavior.
+- Confirm `pack inspect <pack-json-path>` loads only an explicit command pack
+  JSON file path, prints a safe load/parse/validation summary, delegates parse
+  and validation to shared core, and does not install, add, execute, copy, run,
+  import, export, mutate command-library storage, select a default app data
+  directory, or read an environment-variable pack path.
 - Confirm the CLI foundation does not execute shell commands, access the
   clipboard, implement prompts, choose a default storage path, or read an
   environment-variable storage path.
@@ -351,8 +357,9 @@ Documentation review should also confirm:
 For this validation scope, CLI foundation scenarios cover existing CLI package
 behavior and deferred-command boundaries. Product commands for copy, run,
 import, export, prompts, clipboard access, shell execution, command packs,
-secrets, default storage discovery, and package or release behavior are
-deferred until separately scoped.
+except read-only explicit-path pack inspection, secrets, default storage
+discovery, and package or release behavior are deferred until separately
+scoped.
 
 Shared core safety classification is advisory and does not make arbitrary
 shell commands safe. It must not be described as a sandbox or execution
@@ -366,9 +373,10 @@ No default storage directory is selected by this foundation. Desktop/interface
 implementation, HTTP API behavior, `docs/api/`, and OpenAPI contracts are
 outside this Cycle 1 validation scope unless separately authorized.
 
-Secrets vault behavior, command packs, dynamic selection adapters, clipboard
-integration, shell execution, storage CLI behavior, import/export CLI
-behavior, and product CLI commands remain deferred until separately scoped.
+Secrets vault behavior, command pack add/install/browse/list/apply behavior,
+dynamic selection adapters, clipboard integration, shell execution,
+import/export CLI behavior, and broader product CLI commands remain deferred
+until separately scoped.
 
 ## Failure Handling Guidance
 
