@@ -304,7 +304,6 @@ describe("cli inspect command", () => {
 
   it("keeps deferred product commands unknown after inspect is added", async () => {
     const deferredCommands = [
-      "list",
       "show",
       "search",
       "edit",
