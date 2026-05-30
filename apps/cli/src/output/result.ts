@@ -1,8 +1,14 @@
-export type CliCommandName = "help" | "init" | "version" | "unknown";
+export type CliCommandName =
+  | "help"
+  | "init"
+  | "inspect"
+  | "version"
+  | "unknown";
 
 export type CliSuccessIssueCode =
   | "cli.help.ok"
   | "cli.init.ok"
+  | "cli.inspect.ok"
   | "cli.version.ok";
 
 export type CliFailureIssueCode =
@@ -12,7 +18,13 @@ export type CliFailureIssueCode =
   | "cli.init.storage-path.required"
   | "cli.init.storage-path.blank"
   | "cli.init.storage.exists"
-  | "cli.init.storage.failed";
+  | "cli.init.storage.failed"
+  | "cli.inspect.storage-path.required"
+  | "cli.inspect.storage-path.blank"
+  | "cli.inspect.storage.not-initialized"
+  | "cli.inspect.storage.invalid"
+  | "cli.inspect.storage.migration-required"
+  | "cli.inspect.storage.failed";
 
 export type CliIssueCode = CliSuccessIssueCode | CliFailureIssueCode;
 

@@ -21,8 +21,9 @@ The implementation foundation uses a pnpm workspace with `packages/core`,
 domain, validation, safety, variable, storage, and import/export contracts and
 behavior. The Node storage package provides a JSON file persistence adapter
 behind the shared storage contract. The CLI foundation currently exposes
-help/version behavior, explicit command-library storage initialization, and
-unknown-command failure; broader product commands remain future behavior.
+help/version behavior, explicit command-library storage initialization,
+safe initialized-library inspection, and unknown-command failure; broader
+product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -72,9 +73,9 @@ The following surfaces are excluded unless separately authorized:
 - Mobile application.
 - Package distribution or release process.
 - Implementing product CLI commands beyond explicit command-library storage
-  initialization, shell execution, clipboard integration, dynamic selection
-  adapters, command packs, secrets vault encryption, or desktop/interface
-  behavior in this specification.
+  initialization and inspection, shell execution, clipboard integration,
+  dynamic selection adapters, command packs, secrets vault encryption, or
+  desktop/interface behavior in this specification.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
   adapter contract in this specification.
@@ -224,7 +225,7 @@ framework.
 | Import/export bundle | A portable command-library exchange artifact defined by the shared core import/export contract. Storage JSON is not the import/export format. |
 | Local storage | User-owned storage for the command library. Shared storage contracts and a Node JSON file adapter exist, but no default app data location is selected. |
 | Shared core/domain | Product logic that owns validation, variable resolution, safety, import/export, storage rules, redaction, and copy/run semantics where practical. |
-| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, and unknown-command failure. |
+| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, safe initialized-library inspection, and unknown-command failure. |
 | Future visual desktop/interface adapter | Future visual adapter that consumes shared core/domain behavior and presents command CRUD, filtering, copy, run, prompts, warnings, and confirmations. |
 
 Relationships:
@@ -657,12 +658,16 @@ The current CLI foundation supports:
 - `version` and `--version`.
 - `init <storage-path>` to create an empty command-library storage snapshot at
   an explicit caller-provided file path.
+- `inspect <storage-path>` to read an initialized command-library storage
+  snapshot from an explicit caller-provided file path and print safe summary
+  metadata only.
 - Unknown-command and unexpected-argument failure through structured CLI
   result data.
 
 Current CLI foundation behavior does not execute commands, use the clipboard,
 prompt for variables, select a default storage path, read an environment
-variable for a storage path, or call import/export behavior.
+variable for a storage path, print full command content, or call
+import/export behavior.
 
 Future CLI behavior at product level includes:
 
