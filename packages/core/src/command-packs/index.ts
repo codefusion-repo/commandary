@@ -1,3 +1,4 @@
+export { parseCommandPackJson } from "./parse.ts";
 export { validateCommandPack } from "./validation.ts";
 export {
   COMMANDARY_COMMAND_PACK_KIND,
@@ -13,6 +14,11 @@ export type {
   CommandPackContractVersion,
   CommandPackEnvelope,
   CommandPackExample,
+  CommandPackJsonParseIssue,
+  CommandPackJsonParseIssueCode,
+  CommandPackJsonParseIssueInput,
+  CommandPackJsonParseIssueSeverity,
+  CommandPackJsonParseResult,
   CommandPackKind,
   CommandPackMetadata,
   CommandPackOptionDefinition,
@@ -25,7 +31,9 @@ export type {
   CommandPackValidationIssueInput,
   CommandPackValidationResult,
   CommandPackValidationSeverity,
+  FailedCommandPackJsonParseResult,
   KnownCommandPackCapability,
+  SuccessfulCommandPackJsonParseResult,
   ValidCommandPackValidationResult,
   InvalidCommandPackValidationResult,
 } from "./types.ts";

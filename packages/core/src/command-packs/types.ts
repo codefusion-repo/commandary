@@ -84,6 +84,42 @@ export type CommandPackValidationResult =
   | ValidCommandPackValidationResult
   | InvalidCommandPackValidationResult;
 
+export type CommandPackJsonParseIssueCode =
+  | "command_pack_json_parse.input.type"
+  | "command_pack_json_parse.input.blank"
+  | "command_pack_json_parse.json.malformed";
+
+export type CommandPackJsonParseIssueSeverity = "error";
+
+export interface CommandPackJsonParseIssue {
+  readonly code: CommandPackJsonParseIssueCode;
+  readonly path: string;
+  readonly message: string;
+  readonly severity: CommandPackJsonParseIssueSeverity;
+}
+
+export interface CommandPackJsonParseIssueInput {
+  readonly code: CommandPackJsonParseIssueCode;
+  readonly path: string;
+  readonly message: string;
+}
+
+export interface SuccessfulCommandPackJsonParseResult {
+  readonly ok: true;
+  readonly candidate: unknown;
+  readonly validation: CommandPackValidationResult;
+  readonly issues: readonly CommandPackJsonParseIssue[];
+}
+
+export interface FailedCommandPackJsonParseResult {
+  readonly ok: false;
+  readonly issues: readonly CommandPackJsonParseIssue[];
+}
+
+export type CommandPackJsonParseResult =
+  | SuccessfulCommandPackJsonParseResult
+  | FailedCommandPackJsonParseResult;
+
 export type CommandPackPlainDataValue =
   | null
   | boolean
