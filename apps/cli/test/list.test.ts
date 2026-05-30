@@ -422,7 +422,6 @@ describe("cli list command", () => {
 
   it("keeps deferred product commands unknown after list is added", async () => {
     const deferredCommands = [
-      "search",
       "edit",
       "delete",
       "copy",
@@ -449,9 +448,9 @@ describe("cli list command", () => {
     expect(helpText).toContain("  cmdry list <storage-path>");
     expect(helpText).toContain("  commandary list <storage-path>");
     expect(helpText).toContain("  list       List safe command summaries");
+    expect(helpText).toContain("  search     Search command id and title");
 
     [
-      "search",
       "edit",
       "delete",
       "copy",

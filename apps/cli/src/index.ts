@@ -35,6 +35,11 @@ export {
 } from "./commands/list.ts";
 export type { CreateListResultInput } from "./commands/list.ts";
 export {
+  SEARCH_USAGE_OUTPUT,
+  createSearchResult,
+} from "./commands/search.ts";
+export type { CreateSearchResultInput } from "./commands/search.ts";
+export {
   SHOW_USAGE_OUTPUT,
   createShowResult,
 } from "./commands/show.ts";

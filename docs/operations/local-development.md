@@ -38,8 +38,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   `packages/storage-node`, and `apps/cli`.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
-  command summary listing, minimal command detail show, and unknown-command
-  failure.
+  command summary listing, safe command id/title search, minimal command
+  detail show, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -139,8 +139,8 @@ pnpm --filter @commandary/cli test
 The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
-add, inspect, list, and show commands also require explicit caller-provided
-storage file paths.
+add, inspect, list, search, and show commands also require explicit
+caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -238,6 +238,28 @@ templates, variables, defaults, environment values, secret references, raw
 sensitive values, workspace paths, file contents, storage metadata, or a full
 JSON snapshot.
 
+Search saved command summaries from an initialized command library at an
+explicit storage file path with an explicit query:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry search ./commandary-library.json deploy
+```
+
+The long executable name exposes the same search behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary search ./commandary-library.json deploy
+```
+
+`search` matches command id and title only with a case-insensitive substring
+match. It trims the query for matching, preserves stored command order, and
+prints safe command summaries only: match count plus matching command id/title
+lines. It does not print command templates, variables, defaults, environment
+values, secret references, raw sensitive values, workspace paths, file
+contents, storage metadata, or a full JSON snapshot. It does not copy,
+execute, resolve variables, access the clipboard, or use a default app data
+directory.
+
 Show one saved command from an initialized command library at an explicit
 storage file path and explicit command id:
 
@@ -261,15 +283,15 @@ metadata, or print a full JSON snapshot.
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
-`init`, `add`, `inspect`, `list`, and `show` do not select a default app data
-directory or read an environment variable for the storage path. `init` does not
-overwrite an existing storage file. Search, edit, delete, copy/run,
+`init`, `add`, `inspect`, `list`, `search`, and `show` do not select a default
+app data directory or read an environment variable for the storage path.
+`init` does not overwrite an existing storage file. Edit, delete, copy/run,
 import/export, packs, and secrets are not implemented yet.
 
 No build command is currently defined.
 
 The CLI help output must not advertise unimplemented product commands such as
-search, edit, delete, copy, run, import, export, pack, or secret.
+edit, delete, copy, run, import, export, pack, or secret.
 
 ## Validation Command Expectations
 
@@ -308,6 +330,9 @@ Operational documentation for storage should preserve these boundaries:
 - The current user-facing list workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints safe command summaries
   only.
+- The current user-facing search workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller and prints safe command
+  id/title search summaries only.
 - The current user-facing show workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints one selected command's
   id, title, and command template only.
