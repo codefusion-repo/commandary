@@ -35,6 +35,11 @@ export {
 } from "./commands/list.ts";
 export type { CreateListResultInput } from "./commands/list.ts";
 export {
+  SHOW_USAGE_OUTPUT,
+  createShowResult,
+} from "./commands/show.ts";
+export type { CreateShowResultInput } from "./commands/show.ts";
+export {
   CLI_VERSION,
   VERSION_OUTPUT,
   createVersionResult,
