@@ -95,6 +95,10 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  commandary inspect <storage-path>");
     expect(helpText).toContain("  cmdry list <storage-path>");
     expect(helpText).toContain("  commandary list <storage-path>");
+    expect(helpText).toContain("  cmdry search <storage-path> <query>");
+    expect(helpText).toContain(
+      "  commandary search <storage-path> <query>",
+    );
     expect(helpText).toContain("  cmdry show <storage-path> <command-id>");
     expect(helpText).toContain(
       "  commandary show <storage-path> <command-id>",
@@ -102,7 +106,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Search/edit/delete, copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Edit/delete, copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
@@ -134,7 +138,7 @@ describe("cli foundation", () => {
   });
 
   it("returns a structured unknown command failure", async () => {
-    const result = await runCli(["search"]);
+    const result = await runCli(["edit"]);
 
     expect(result).toEqual({
       success: false,
@@ -142,11 +146,11 @@ describe("cli foundation", () => {
       issueCode: "cli.command.unknown",
       stdout: [],
       stderr: [
-        "Unknown command: search",
+        "Unknown command: edit",
         "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
-      unknownArguments: ["search"],
+      unknownArguments: ["edit"],
     });
   });
 
@@ -212,6 +216,17 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented search command with explicit storage path and query", () => {
+    expect(parseCliArguments(["search", "./library.json", "deploy"])).toEqual({
+      ok: true,
+      commandName: "search",
+      source: "command",
+      rawArguments: ["search", "./library.json", "deploy"],
+      storagePath: "./library.json",
+      query: "deploy",
+    });
+  });
+
   it("parses the implemented show command with one explicit storage path and command id", () => {
     expect(parseCliArguments(["show", "./library.json", "command:deploy"])).toEqual({
       ok: true,
@@ -239,7 +254,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(await runCli(["search"]), processState);
+    applyCliResultExitCode(await runCli(["edit"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -250,12 +265,12 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  inspect    Inspect safe metadata");
     expect(helpText).toContain("  add        Add one minimal command");
     expect(helpText).toContain("  list       List safe command summaries");
+    expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
 
     const unavailableCommands = [
       "edit",
       "delete",
-      "search",
       "copy",
       "run",
       "import",

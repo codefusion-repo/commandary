@@ -207,7 +207,6 @@ describe("cli init command", () => {
 
   it("keeps deferred product commands unknown after init is added", async () => {
     const deferredCommands = [
-      "search",
       "edit",
       "delete",
       "copy",
@@ -233,7 +232,6 @@ describe("cli init command", () => {
 
     expect(helpText).toContain("  init       Initialize an empty command library");
     [
-      "search",
       "edit",
       "delete",
       "copy",
