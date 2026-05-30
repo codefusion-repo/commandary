@@ -24,8 +24,8 @@ behind the shared storage contract. The CLI foundation currently exposes
 help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
 listing, safe command id/title search, minimal command detail show, minimal
-command edit, and unknown-command failure; broader product commands remain
-future behavior.
+command edit, minimal command delete, and unknown-command failure; broader
+product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -683,6 +683,10 @@ The current CLI foundation supports:
   caller-provided file path, replace one selected command's title and command
   template, validate the updated library, save the valid updated snapshot, and
   print the command id and replacement title only.
+- `delete <storage-path> <command-id>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path, remove one
+  selected command by id, validate the updated library, save the valid updated
+  snapshot, and print the deleted command id only.
 - Unknown-command and unexpected-argument failure through structured CLI
   result data.
 
@@ -692,9 +696,9 @@ variable for a storage path, print full command content in inspect output,
 print command templates in normal add success output, print command templates
 or other command detail in list or search output, search command templates or
 metadata beyond command id/title, print variable/default/environment metadata
-in show output, print command templates in normal edit success output, copy or
-run from show output, copy or run from edit output, or call import/export
-behavior.
+in show output, print command templates in normal edit or delete success
+output, copy or run from show output, copy or run from edit output, copy or
+run from delete output, or call import/export behavior.
 
 Future CLI behavior at product level includes:
 
@@ -706,7 +710,8 @@ Future CLI behavior at product level includes:
   positional add foundation.
 - Richer edit/update command behavior beyond the current minimal title and
   command-template replacement foundation.
-- Delete command.
+- Richer delete behavior beyond the current minimal explicit-id delete
+  foundation.
 - Richer search behavior beyond the current minimal id/title search
   foundation.
 - Richer show command details beyond the current minimal id/title/template
