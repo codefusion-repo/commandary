@@ -1,5 +1,6 @@
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
+import { createInspectResult } from "./commands/inspect.ts";
 import { createVersionResult } from "./commands/version.ts";
 import type {
   CliCommandName,
@@ -8,7 +9,7 @@ import type {
 } from "./output/result.ts";
 import { cliFailure } from "./output/result.ts";
 
-export type ParsedCliCommandName = "help" | "init" | "version";
+export type ParsedCliCommandName = "help" | "init" | "inspect" | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
 
 export interface ParsedCliCommand {
@@ -43,7 +44,7 @@ const GLOBAL_FLAGS = {
   version: "--version",
 } as const;
 
-const AVAILABLE_COMMANDS = ["help", "init", "version"] as const;
+const AVAILABLE_COMMANDS = ["help", "init", "inspect", "version"] as const;
 
 export function parseCliArguments(argv: readonly string[]): CliParseResult {
   const rawArguments = Object.freeze([...argv]);
@@ -72,8 +73,12 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   }
 
   if (isAvailableCommand(firstArgument)) {
-    if (firstArgument === "init") {
-      return parseInitCommand(remainingArguments, rawArguments);
+    if (firstArgument === "init" || firstArgument === "inspect") {
+      return parseStoragePathCommand(
+        firstArgument,
+        remainingArguments,
+        rawArguments,
+      );
     }
 
     if (remainingArguments.length === 0) {
@@ -126,12 +131,19 @@ export async function routeCliCommand(
           ? {}
           : { storagePath: parsed.storagePath },
       );
+    case "inspect":
+      return createInspectResult(
+        parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath },
+      );
     case "version":
       return createVersionResult();
   }
 }
 
-function parseInitCommand(
+function parseStoragePathCommand(
+  commandName: "init" | "inspect",
   remainingArguments: readonly string[],
   rawArguments: readonly string[],
 ): CliParseResult {
@@ -139,11 +151,11 @@ function parseInitCommand(
 
   if (storagePath?.startsWith("-") === true) {
     return failedParse({
-      commandName: "init",
+      commandName,
       issueCode: "cli.argument.unknown",
       message:
-        `Flags are not supported for init: ${storagePath}. ` +
-        "Use `cmdry init <storage-path>`.",
+        `Flags are not supported for ${commandName}: ${storagePath}. ` +
+        `Use \`cmdry ${commandName} <storage-path>\`.`,
       rawArguments,
       unknownArguments: remainingArguments,
     });
@@ -151,15 +163,15 @@ function parseInitCommand(
 
   if (unexpectedArgument !== undefined) {
     return failedParse({
-      commandName: "init",
+      commandName,
       issueCode: "cli.argument.unexpected",
-      message: `Unexpected argument for init: ${unexpectedArgument}`,
+      message: `Unexpected argument for ${commandName}: ${unexpectedArgument}`,
       rawArguments,
       unknownArguments: remainingArguments.slice(1),
     });
   }
 
-  return parsedCommand("init", "command", rawArguments, storagePath);
+  return parsedCommand(commandName, "command", rawArguments, storagePath);
 }
 
 function parseGlobalFlag(
