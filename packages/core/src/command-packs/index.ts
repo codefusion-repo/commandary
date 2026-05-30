@@ -1,0 +1,31 @@
+export { validateCommandPack } from "./validation.ts";
+export {
+  COMMANDARY_COMMAND_PACK_KIND,
+  COMMAND_PACK_SOURCE_KINDS,
+  CURRENT_COMMAND_PACK_CONTRACT_VERSION,
+  KNOWN_COMMAND_PACK_CAPABILITIES,
+  SUPPORTED_COMMAND_PACK_CONTRACT_VERSIONS,
+} from "./types.ts";
+export type {
+  CommandPackCapability,
+  CommandPackCommandEntry,
+  CommandPackCompatibilityMetadata,
+  CommandPackContractVersion,
+  CommandPackEnvelope,
+  CommandPackExample,
+  CommandPackKind,
+  CommandPackMetadata,
+  CommandPackOptionDefinition,
+  CommandPackPlainDataValue,
+  CommandPackSecretReferencePlaceholder,
+  CommandPackSourceKind,
+  CommandPackSourceMetadata,
+  CommandPackValidationIssue,
+  CommandPackValidationIssueCode,
+  CommandPackValidationIssueInput,
+  CommandPackValidationResult,
+  CommandPackValidationSeverity,
+  KnownCommandPackCapability,
+  ValidCommandPackValidationResult,
+  InvalidCommandPackValidationResult,
+} from "./types.ts";
