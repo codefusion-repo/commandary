@@ -1,3 +1,4 @@
+import { createAddResult } from "./commands/add.ts";
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
@@ -9,7 +10,12 @@ import type {
 } from "./output/result.ts";
 import { cliFailure } from "./output/result.ts";
 
-export type ParsedCliCommandName = "help" | "init" | "inspect" | "version";
+export type ParsedCliCommandName =
+  | "add"
+  | "help"
+  | "init"
+  | "inspect"
+  | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
 
 export interface ParsedCliCommand {
@@ -18,6 +24,9 @@ export interface ParsedCliCommand {
   readonly source: ParsedCliCommandSource;
   readonly rawArguments: readonly string[];
   readonly storagePath?: string;
+  readonly commandId?: string;
+  readonly title?: string;
+  readonly commandTemplate?: string;
 }
 
 export interface FailedCliParse {
@@ -44,7 +53,13 @@ const GLOBAL_FLAGS = {
   version: "--version",
 } as const;
 
-const AVAILABLE_COMMANDS = ["help", "init", "inspect", "version"] as const;
+const AVAILABLE_COMMANDS = [
+  "add",
+  "help",
+  "init",
+  "inspect",
+  "version",
+] as const;
 
 export function parseCliArguments(argv: readonly string[]): CliParseResult {
   const rawArguments = Object.freeze([...argv]);
@@ -73,6 +88,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   }
 
   if (isAvailableCommand(firstArgument)) {
+    if (firstArgument === "add") {
+      return parseAddCommand(remainingArguments, rawArguments);
+    }
+
     if (firstArgument === "init" || firstArgument === "inspect") {
       return parseStoragePathCommand(
         firstArgument,
@@ -123,6 +142,19 @@ export async function routeCliCommand(
   }
 
   switch (parsed.commandName) {
+    case "add":
+      return createAddResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandId === undefined
+          ? {}
+          : { commandId: parsed.commandId }),
+        ...(parsed.title === undefined ? {} : { title: parsed.title }),
+        ...(parsed.commandTemplate === undefined
+          ? {}
+          : { commandTemplate: parsed.commandTemplate }),
+      });
     case "help":
       return createHelpResult();
     case "init":
@@ -140,6 +172,51 @@ export async function routeCliCommand(
     case "version":
       return createVersionResult();
   }
+}
+
+function parseAddCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [
+    storagePath,
+    commandId,
+    title,
+    commandTemplate,
+    unexpectedArgument,
+  ] = remainingArguments;
+
+  if (storagePath?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "add",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for add: ${storagePath}. ` +
+        "Use `cmdry add <storage-path> <command-id> <title> <command-template>`.",
+      rawArguments,
+      unknownArguments: [storagePath],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "add",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for add.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "add",
+    "command",
+    rawArguments,
+    storagePath,
+    commandId,
+    title,
+    commandTemplate,
+  );
 }
 
 function parseStoragePathCommand(
@@ -197,6 +274,9 @@ function parsedCommand(
   source: ParsedCliCommandSource,
   rawArguments: readonly string[],
   storagePath?: string,
+  commandId?: string,
+  title?: string,
+  commandTemplate?: string,
 ): ParsedCliCommand {
   return Object.freeze({
     ok: true,
@@ -204,6 +284,9 @@ function parsedCommand(
     source,
     rawArguments: Object.freeze([...rawArguments]),
     ...(storagePath === undefined ? {} : { storagePath }),
+    ...(commandId === undefined ? {} : { commandId }),
+    ...(title === undefined ? {} : { title }),
+    ...(commandTemplate === undefined ? {} : { commandTemplate }),
   });
 }
 
