@@ -1,4 +1,5 @@
 import { createAddResult } from "./commands/add.ts";
+import { createEditResult } from "./commands/edit.ts";
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
@@ -15,6 +16,7 @@ import { cliFailure } from "./output/result.ts";
 
 export type ParsedCliCommandName =
   | "add"
+  | "edit"
   | "help"
   | "init"
   | "inspect"
@@ -62,6 +64,7 @@ const GLOBAL_FLAGS = {
 
 const AVAILABLE_COMMANDS = [
   "add",
+  "edit",
   "help",
   "init",
   "inspect",
@@ -100,6 +103,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   if (isAvailableCommand(firstArgument)) {
     if (firstArgument === "add") {
       return parseAddCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "edit") {
+      return parseEditCommand(remainingArguments, rawArguments);
     }
 
     if (firstArgument === "show") {
@@ -166,6 +173,19 @@ export async function routeCliCommand(
   switch (parsed.commandName) {
     case "add":
       return createAddResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandId === undefined
+          ? {}
+          : { commandId: parsed.commandId }),
+        ...(parsed.title === undefined ? {} : { title: parsed.title }),
+        ...(parsed.commandTemplate === undefined
+          ? {}
+          : { commandTemplate: parsed.commandTemplate }),
+      });
+    case "edit":
+      return createEditResult({
         ...(parsed.storagePath === undefined
           ? {}
           : { storagePath: parsed.storagePath }),
@@ -254,6 +274,63 @@ function parseAddCommand(
 
   return parsedCommand(
     "add",
+    "command",
+    rawArguments,
+    storagePath,
+    commandId,
+    title,
+    commandTemplate,
+  );
+}
+
+function parseEditCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [
+    storagePath,
+    commandId,
+    title,
+    commandTemplate,
+    unexpectedArgument,
+  ] = remainingArguments;
+
+  if (storagePath?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "edit",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for edit: ${storagePath}. ` +
+        "Use `cmdry edit <storage-path> <command-id> <title> <command-template>`.",
+      rawArguments,
+      unknownArguments: [storagePath],
+    });
+  }
+
+  if (commandId?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "edit",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for edit command id: ${commandId}. ` +
+        "Use `cmdry edit <storage-path> <command-id> <title> <command-template>`.",
+      rawArguments,
+      unknownArguments: [commandId],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "edit",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for edit.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "edit",
     "command",
     rawArguments,
     storagePath,

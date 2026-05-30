@@ -422,7 +422,6 @@ describe("cli list command", () => {
 
   it("keeps deferred product commands unknown after list is added", async () => {
     const deferredCommands = [
-      "edit",
       "delete",
       "copy",
       "run",
@@ -451,7 +450,6 @@ describe("cli list command", () => {
     expect(helpText).toContain("  search     Search command id and title");
 
     [
-      "edit",
       "delete",
       "copy",
       "run",

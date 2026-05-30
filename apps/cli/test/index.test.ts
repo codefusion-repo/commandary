@@ -91,6 +91,12 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary add <storage-path> <command-id> <title> <command-template>",
     );
+    expect(helpText).toContain(
+      "  cmdry edit <storage-path> <command-id> <title> <command-template>",
+    );
+    expect(helpText).toContain(
+      "  commandary edit <storage-path> <command-id> <title> <command-template>",
+    );
     expect(helpText).toContain("  cmdry inspect <storage-path>");
     expect(helpText).toContain("  commandary inspect <storage-path>");
     expect(helpText).toContain("  cmdry list <storage-path>");
@@ -106,7 +112,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Edit/delete, copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Delete, copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
@@ -138,7 +144,7 @@ describe("cli foundation", () => {
   });
 
   it("returns a structured unknown command failure", async () => {
-    const result = await runCli(["edit"]);
+    const result = await runCli(["delete"]);
 
     expect(result).toEqual({
       success: false,
@@ -146,11 +152,11 @@ describe("cli foundation", () => {
       issueCode: "cli.command.unknown",
       stdout: [],
       stderr: [
-        "Unknown command: edit",
+        "Unknown command: delete",
         "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
-      unknownArguments: ["edit"],
+      unknownArguments: ["delete"],
     });
   });
 
@@ -238,6 +244,33 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented edit command with explicit storage path and command data", () => {
+    expect(
+      parseCliArguments([
+        "edit",
+        "./library.json",
+        "command:deploy",
+        "Deploy production",
+        "pnpm deploy production",
+      ]),
+    ).toEqual({
+      ok: true,
+      commandName: "edit",
+      source: "command",
+      rawArguments: [
+        "edit",
+        "./library.json",
+        "command:deploy",
+        "Deploy production",
+        "pnpm deploy production",
+      ],
+      storagePath: "./library.json",
+      commandId: "command:deploy",
+      title: "Deploy production",
+      commandTemplate: "pnpm deploy production",
+    });
+  });
+
   it("maps structured results to output streams and exit code without exiting", async () => {
     const result = await runCli(["--version"]);
     const stdout: string[] = [];
@@ -254,7 +287,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(await runCli(["edit"]), processState);
+    applyCliResultExitCode(await runCli(["delete"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -264,12 +297,12 @@ describe("cli foundation", () => {
 
     expect(helpText).toContain("  inspect    Inspect safe metadata");
     expect(helpText).toContain("  add        Add one minimal command");
+    expect(helpText).toContain("  edit       Replace one command's title");
     expect(helpText).toContain("  list       List safe command summaries");
     expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
 
     const unavailableCommands = [
-      "edit",
       "delete",
       "copy",
       "run",
