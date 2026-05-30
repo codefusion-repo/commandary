@@ -541,7 +541,6 @@ describe("cli add command", () => {
 
   it("keeps deferred product commands unknown after add is added", async () => {
     const deferredCommands = [
-      "edit",
       "delete",
       "copy",
       "run",
@@ -575,7 +574,6 @@ describe("cli add command", () => {
     );
 
     [
-      "edit",
       "delete",
       "copy",
       "run",
