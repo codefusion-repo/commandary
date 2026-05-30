@@ -4,6 +4,7 @@ export type CliCommandName =
   | "init"
   | "inspect"
   | "list"
+  | "search"
   | "show"
   | "version"
   | "unknown";
@@ -14,6 +15,7 @@ export type CliSuccessIssueCode =
   | "cli.init.ok"
   | "cli.inspect.ok"
   | "cli.list.ok"
+  | "cli.search.ok"
   | "cli.show.ok"
   | "cli.version.ok";
 
@@ -51,6 +53,14 @@ export type CliFailureIssueCode =
   | "cli.list.storage.invalid"
   | "cli.list.storage.migration-required"
   | "cli.list.storage.failed"
+  | "cli.search.query.blank"
+  | "cli.search.query.required"
+  | "cli.search.storage-path.blank"
+  | "cli.search.storage-path.required"
+  | "cli.search.storage.failed"
+  | "cli.search.storage.invalid"
+  | "cli.search.storage.migration-required"
+  | "cli.search.storage.not-initialized"
   | "cli.show.command-id.blank"
   | "cli.show.command-id.required"
   | "cli.show.command.not-found"

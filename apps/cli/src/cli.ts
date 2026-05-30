@@ -3,6 +3,7 @@ import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
 import { createListResult } from "./commands/list.ts";
+import { createSearchResult } from "./commands/search.ts";
 import { createShowResult } from "./commands/show.ts";
 import { createVersionResult } from "./commands/version.ts";
 import type {
@@ -18,6 +19,7 @@ export type ParsedCliCommandName =
   | "init"
   | "inspect"
   | "list"
+  | "search"
   | "show"
   | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
@@ -31,6 +33,7 @@ export interface ParsedCliCommand {
   readonly commandId?: string;
   readonly title?: string;
   readonly commandTemplate?: string;
+  readonly query?: string;
 }
 
 export interface FailedCliParse {
@@ -63,6 +66,7 @@ const AVAILABLE_COMMANDS = [
   "init",
   "inspect",
   "list",
+  "search",
   "show",
   "version",
 ] as const;
@@ -100,6 +104,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
 
     if (firstArgument === "show") {
       return parseShowCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "search") {
+      return parseSearchCommand(remainingArguments, rawArguments);
     }
 
     if (
@@ -189,6 +197,13 @@ export async function routeCliCommand(
           ? {}
           : { storagePath: parsed.storagePath },
       );
+    case "search":
+      return createSearchResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.query === undefined ? {} : { query: parsed.query }),
+      });
     case "show":
       return createShowResult({
         ...(parsed.storagePath === undefined
@@ -245,6 +260,58 @@ function parseAddCommand(
     commandId,
     title,
     commandTemplate,
+  );
+}
+
+function parseSearchCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [storagePath, query, unexpectedArgument] = remainingArguments;
+
+  if (storagePath?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "search",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for search: ${storagePath}. ` +
+        "Use `cmdry search <storage-path> <query>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
+  if (query?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "search",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for search query: ${query}. ` +
+        "Use `cmdry search <storage-path> <query>`.",
+      rawArguments,
+      unknownArguments: [query],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "search",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for search.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "search",
+    "command",
+    rawArguments,
+    storagePath,
+    undefined,
+    undefined,
+    undefined,
+    query,
   );
 }
 
@@ -365,6 +432,7 @@ function parsedCommand(
   commandId?: string,
   title?: string,
   commandTemplate?: string,
+  query?: string,
 ): ParsedCliCommand {
   return Object.freeze({
     ok: true,
@@ -375,6 +443,7 @@ function parsedCommand(
     ...(commandId === undefined ? {} : { commandId }),
     ...(title === undefined ? {} : { title }),
     ...(commandTemplate === undefined ? {} : { commandTemplate }),
+    ...(query === undefined ? {} : { query }),
   });
 }
 
