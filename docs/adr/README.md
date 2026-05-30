@@ -93,6 +93,7 @@ release readiness, or approval history.
 | [0014](0014-command-packs-model.md) | Accepted | Command packs as reviewable template packs. |
 | [0015](0015-cli-command-naming-and-executable-strategy.md) | Accepted | CLI command naming and executable strategy. |
 | [0016](0016-command-packs-contract.md) | Accepted | Command packs data-artifact contract. |
+| [0017](0017-cli-metadata-ux.md) | Accepted | CLI workspace, tag, and environment metadata UX. |
 
 ## Future ADR Candidates
 
