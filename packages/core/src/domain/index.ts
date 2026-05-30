@@ -1,13 +1,32 @@
 export {
   associateWorkspace,
+  createWorkspaceSummary,
   defineWorkspace,
+  normalizeWorkspace,
+  normalizeWorkspaceAssociation,
+  validateWorkspaceAssociationInput,
+  validateWorkspaceInput,
+  WORKSPACE_CONTEXT_MAX_LENGTH,
+  WORKSPACE_DESCRIPTION_MAX_LENGTH,
 } from "./workspace.ts";
 export type {
+  InvalidWorkspaceAssociationNormalizationResult,
+  InvalidWorkspaceNormalizationResult,
+  ValidWorkspaceAssociationNormalizationResult,
+  ValidWorkspaceNormalizationResult,
   Workspace,
   WorkspaceAssociation,
   WorkspaceAssociationInput,
+  WorkspaceAssociationNormalizationResult,
+  WorkspaceAssociationValidationResult,
   WorkspaceId,
   WorkspaceInput,
+  WorkspaceIssue,
+  WorkspaceIssueCode,
+  WorkspaceIssueField,
+  WorkspaceNormalizationResult,
+  WorkspaceSummary,
+  WorkspaceValidationResult,
 } from "./workspace.ts";
 
 export { defineTag } from "./tag.ts";

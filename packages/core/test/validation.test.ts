@@ -178,9 +178,9 @@ describe("core validation model", () => {
     expect(merged.issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          code: "workspace.id.required",
+          code: "workspace.id.invalid",
           path: "$.id",
-          message: expect.stringContaining("non-empty"),
+          message: expect.stringContaining("valid workspace metadata id"),
           severity: "error",
         }),
         expect.objectContaining({
@@ -252,7 +252,7 @@ describe("core validation model", () => {
           path: "$.commandTemplate",
         }),
         expect.objectContaining({
-          code: "workspace_association.workspaceId.required",
+          code: "workspace.association.workspace_id.invalid",
           path: "$.workspace.workspaceId",
         }),
         expect.objectContaining({
@@ -458,9 +458,9 @@ describe("core validation model", () => {
     const validResult = validValidationResult();
     const invalidResult = validationResultFromIssues([
       {
-        code: "workspace.id.required",
+        code: "workspace.id.invalid",
         path: "$.id",
-        message: "Workspace id must be a non-empty string.",
+        message: "Workspace id must be a valid workspace metadata id.",
       },
     ]);
 
@@ -472,7 +472,7 @@ describe("core validation model", () => {
     expect(invalidResult.valid).toBe(false);
     expect(invalidResult.issues[0]).toEqual(
       expect.objectContaining({
-        code: "workspace.id.required",
+        code: "workspace.id.invalid",
         path: "$.id",
         severity: "error",
       }),
