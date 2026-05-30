@@ -105,6 +105,10 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  commandary inspect <storage-path>");
     expect(helpText).toContain("  cmdry list <storage-path>");
     expect(helpText).toContain("  commandary list <storage-path>");
+    expect(helpText).toContain("  cmdry pack inspect <pack-json-path>");
+    expect(helpText).toContain(
+      "  commandary pack inspect <pack-json-path>",
+    );
     expect(helpText).toContain("  cmdry search <storage-path> <query>");
     expect(helpText).toContain(
       "  commandary search <storage-path> <query>",
@@ -116,7 +120,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Other pack workflows, copy/run, import/export, and secrets are not implemented yet.",
     );
   });
 
@@ -226,6 +230,17 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented pack inspect command with one explicit pack path", () => {
+    expect(parseCliArguments(["pack", "inspect", "./pack.json"])).toEqual({
+      ok: true,
+      commandName: "pack",
+      source: "command",
+      rawArguments: ["pack", "inspect", "./pack.json"],
+      packSubcommand: "inspect",
+      packPath: "./pack.json",
+    });
+  });
+
   it("parses the implemented search command with explicit storage path and query", () => {
     expect(parseCliArguments(["search", "./library.json", "deploy"])).toEqual({
       ok: true,
@@ -315,6 +330,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  delete     Delete one command");
     expect(helpText).toContain("  edit       Replace one command's title");
     expect(helpText).toContain("  list       List safe command summaries");
+    expect(helpText).toContain("  pack       Inspect command pack JSON files");
     expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
 
@@ -323,7 +339,6 @@ describe("cli foundation", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ];
 

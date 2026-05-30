@@ -45,6 +45,11 @@ export {
 } from "./commands/list.ts";
 export type { CreateListResultInput } from "./commands/list.ts";
 export {
+  PACK_INSPECT_USAGE_OUTPUT,
+  createPackResult,
+} from "./commands/pack.ts";
+export type { CreatePackResultInput } from "./commands/pack.ts";
+export {
   SEARCH_USAGE_OUTPUT,
   createSearchResult,
 } from "./commands/search.ts";

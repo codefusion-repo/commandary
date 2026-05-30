@@ -39,8 +39,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
   command summary listing, safe command id/title search, minimal command
-  detail show, minimal command edit, minimal command delete, and
-  unknown-command failure.
+  detail show, minimal command edit, minimal command delete, read-only command
+  pack JSON inspection, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -321,6 +321,28 @@ clipboard, print unrelated commands, print variable/default/environment
 metadata, print secret references, print raw sensitive values, print storage
 metadata, or print a full JSON snapshot.
 
+Inspect one command pack JSON file from an explicit pack path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry pack inspect ./commandary-pack.json
+```
+
+The long executable name exposes the same pack inspect behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary pack inspect ./commandary-pack.json
+```
+
+`pack inspect` loads only the explicit command pack JSON file path and prints a
+safe load, parse, and validation summary. It delegates file loading to the Node
+storage adapter and command pack parsing/validation to shared core. It does not
+print raw file contents, raw JSON, command templates, variable defaults,
+environment values, secret references, raw sensitive values, storage metadata,
+or full validation objects. It does not install, add, copy, run, import,
+export, execute, mutate command pack files, mutate command-library storage,
+select a default app data directory, or read an environment variable for pack
+path discovery.
+
 `add` requires an initialized storage file and currently supports minimal
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
@@ -328,13 +350,13 @@ prints the command id and title, not the command template.
 `init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, and `show` do
 not select a default app data directory or read an environment variable for
 the storage path.
-`init` does not overwrite an existing storage file. Copy/run, import/export,
-packs, and secrets are not implemented yet.
+`init` does not overwrite an existing storage file. Other pack workflows,
+copy/run, import/export, and secrets are not implemented yet.
 
 No build command is currently defined.
 
 The CLI help output must not advertise unimplemented product commands such as
-copy, run, import, export, pack, or secret.
+copy, run, import, export, unsupported pack workflows, or secret.
 
 ## Validation Command Expectations
 

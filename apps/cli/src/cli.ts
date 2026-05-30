@@ -5,6 +5,7 @@ import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
 import { createListResult } from "./commands/list.ts";
+import { createPackResult } from "./commands/pack.ts";
 import { createSearchResult } from "./commands/search.ts";
 import { createShowResult } from "./commands/show.ts";
 import { createVersionResult } from "./commands/version.ts";
@@ -23,6 +24,7 @@ export type ParsedCliCommandName =
   | "init"
   | "inspect"
   | "list"
+  | "pack"
   | "search"
   | "show"
   | "version";
@@ -38,6 +40,8 @@ export interface ParsedCliCommand {
   readonly title?: string;
   readonly commandTemplate?: string;
   readonly query?: string;
+  readonly packSubcommand?: string;
+  readonly packPath?: string;
 }
 
 export interface FailedCliParse {
@@ -72,6 +76,7 @@ const AVAILABLE_COMMANDS = [
   "init",
   "inspect",
   "list",
+  "pack",
   "search",
   "show",
   "version",
@@ -114,6 +119,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
 
     if (firstArgument === "edit") {
       return parseEditCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "pack") {
+      return parsePackCommand(remainingArguments, rawArguments);
     }
 
     if (firstArgument === "show") {
@@ -233,6 +242,13 @@ export async function routeCliCommand(
           ? {}
           : { storagePath: parsed.storagePath },
       );
+    case "pack":
+      return createPackResult({
+        ...(parsed.packSubcommand === undefined
+          ? {}
+          : { subcommand: parsed.packSubcommand }),
+        ...(parsed.packPath === undefined ? {} : { packPath: parsed.packPath }),
+      });
     case "search":
       return createSearchResult({
         ...(parsed.storagePath === undefined
@@ -252,6 +268,53 @@ export async function routeCliCommand(
     case "version":
       return createVersionResult();
   }
+}
+
+function parsePackCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [subcommand, packPath, unexpectedArgument] = remainingArguments;
+
+  if (subcommand?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "pack",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for pack: ${subcommand}. ` +
+        "Use `cmdry pack inspect <pack-json-path>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
+  if (subcommand !== "inspect") {
+    return parsedPackCommand(rawArguments, subcommand, packPath);
+  }
+
+  if (packPath?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "pack",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for pack inspect: ${packPath}. ` +
+        "Use `cmdry pack inspect <pack-json-path>`.",
+      rawArguments,
+      unknownArguments: remainingArguments.slice(1),
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "pack",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for pack inspect.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedPackCommand(rawArguments, subcommand, packPath);
 }
 
 function parseDeleteCommand(
@@ -586,6 +649,21 @@ function parsedCommand(
     ...(title === undefined ? {} : { title }),
     ...(commandTemplate === undefined ? {} : { commandTemplate }),
     ...(query === undefined ? {} : { query }),
+  });
+}
+
+function parsedPackCommand(
+  rawArguments: readonly string[],
+  packSubcommand?: string,
+  packPath?: string,
+): ParsedCliCommand {
+  return Object.freeze({
+    ok: true,
+    commandName: "pack",
+    source: "command",
+    rawArguments: Object.freeze([...rawArguments]),
+    ...(packSubcommand === undefined ? {} : { packSubcommand }),
+    ...(packPath === undefined ? {} : { packPath }),
   });
 }
 
