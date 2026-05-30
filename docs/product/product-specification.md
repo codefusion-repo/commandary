@@ -24,8 +24,8 @@ behind the shared storage contract. The CLI foundation currently exposes
 help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
 listing, safe command id/title search, minimal command detail show, minimal
-command edit, minimal command delete, and unknown-command failure; broader
-product commands remain future behavior.
+command edit, minimal command delete, read-only command pack JSON inspection,
+and unknown-command failure; broader product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -494,9 +494,13 @@ Initial desired pack families may include git, github, python, django,
 postgres, php, java, javascript, typescript, react, next, tailwind, flutter,
 expo, docker, docker compose, cloud, and terminal/system.
 
-This specification does not implement command pack parsing, validation,
-installation, CLI pack commands, built-in pack files, a pack registry, or
-marketplace/plugin/backend/API/sync behavior.
+The current implementation foundation includes shared core command pack
+validation, shared core command pack JSON parsing, Node explicit-path command
+pack JSON file loading, and a read-only CLI `pack inspect` workflow that prints
+a safe load, parse, and validation summary. This specification does not
+implement command pack installation, add/apply behavior, built-in pack files, a
+pack registry, marketplace/plugin/backend/API/sync behavior, or command pack
+copy/run behavior.
 
 ## 14. Assisted Copy and Run Behavior
 
@@ -694,6 +698,11 @@ The current CLI foundation supports:
   storage snapshot from an explicit caller-provided file path, remove one
   selected command by id, validate the updated library, save the valid updated
   snapshot, and print the deleted command id only.
+- `pack inspect <pack-json-path>` to load one explicit command pack JSON file
+  through the Node adapter, delegate parse and validation behavior to shared
+  core, and print a safe deterministic load, parse, and validation summary
+  without installing, adding, copying, running, importing, exporting, executing,
+  or mutating command pack or command-library storage data.
 - Unknown-command and unexpected-argument failure through structured CLI
   result data.
 
@@ -705,7 +714,9 @@ or other command detail in list or search output, search command templates or
 metadata beyond command id/title, print variable/default/environment metadata
 in show output, print command templates in normal edit or delete success
 output, copy or run from show output, copy or run from edit output, copy or
-run from delete output, or call import/export behavior.
+run from delete output, call import/export behavior, install command packs,
+add/apply command packs, select a default pack path, or read an environment
+variable for pack path discovery.
 
 Future CLI behavior at product level includes:
 

@@ -211,7 +211,6 @@ describe("cli init command", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ];
 
@@ -234,7 +233,6 @@ describe("cli init command", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ].forEach((command) => {
       expect(helpText).not.toMatch(new RegExp(`^\\s+${command}\\s`, "m"));

@@ -759,7 +759,6 @@ describe("cli edit command", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ];
 
@@ -791,7 +790,6 @@ describe("cli edit command", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ].forEach((command) => {
       expect(helpText).not.toMatch(new RegExp(`^\\s+${command}\\s`, "m"));

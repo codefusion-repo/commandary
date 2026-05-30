@@ -308,7 +308,6 @@ describe("cli inspect command", () => {
       "run",
       "import",
       "export",
-      "pack",
       "secret",
     ];
 
