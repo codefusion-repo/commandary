@@ -483,12 +483,19 @@ Packs should be validated and reviewed before use. Installing or adding a pack
 must not execute anything. Imported pack templates are untrusted until
 validated, normalized, and reviewed.
 
+The durable command pack contract is a data-artifact contract. It defines the
+pack envelope, pack metadata, command entry semantics, variables, options,
+defaults, sensitive markers, secret-reference placeholders, safety metadata,
+examples policy, source/trust model, versioning, compatibility, future
+validation expectations, and review-before-use expectations. Command packs are
+not local storage JSON and are not import/export bundles.
+
 Initial desired pack families may include git, github, python, django,
 postgres, php, java, javascript, typescript, react, next, tailwind, flutter,
 expo, docker, docker compose, cloud, and terminal/system.
 
-This specification does not implement command packs, define the final pack
-file format, add built-in pack files, create a pack registry, or introduce
+This specification does not implement command pack parsing, validation,
+installation, CLI pack commands, built-in pack files, a pack registry, or
 marketplace/plugin/backend/API/sync behavior.
 
 ## 14. Assisted Copy and Run Behavior
@@ -973,7 +980,7 @@ Product-level acceptance criteria:
 | Import/export file serialization and adapter UX | Portable bundle contract, parser safety, user warning UX, CLI command syntax, desktop file picker behavior, and compatibility needs. |
 | Secrets vault encryption and unlock model | Threat model, local storage constraints, key derivation, recovery expectations, platform support, redaction rules, export exclusion, and explicit unlock behavior. |
 | Full-library encryption | Threat model, user recovery expectations, storage adapter impact, migration behavior, and relationship to the separate secrets vault model. |
-| Command pack contract and source model | Pack schema, validation behavior, source/trust model, compatibility, versioning, examples without secrets, review flow, and relationship to import/export. |
+| Command pack validation implementation and adapter UX | Shared validator behavior, parser safety, size limits, CLI and future visual review flows, built-in pack ownership, and failure-safe add behavior. |
 | Dynamic selection adapters | Explicit workspace inspection scope, permitted files or tool outputs, failure modes, redaction, no hidden environment reads, and adapter ownership. |
 | Advanced CLI automation flags | Product need, non-interactive safety model, secret handling, confirmation alternatives, and documentation that keeps normal flows no-flags-first. |
 | Shell execution adapter | Safety engine contract, shell compatibility, structured process invocation options, preview/execution payload identity requirements, working-directory handling, environment handling, and redaction constraints. |
@@ -1003,7 +1010,7 @@ Product-level acceptance criteria:
 | Assisted command UX and no-flags-first normal CLI flows | ADR 0012; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; roadmap analysis; umbrella roadmap issue |
 | Variables, options, defaults, dynamic selections, and sensitive prompted values | ADR 0002; ADR 0003; ADR 0012; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/architecture/arc42/index.md`; roadmap analysis |
 | Secrets vault, secret references, and sensitive defaults | ADR 0013; ADR 0003; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; `docs/architecture/arc42/index.md`; umbrella roadmap issue |
-| Command packs as reviewable template packs | ADR 0014; ADR 0011; ADR 0012; ADR 0013; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; roadmap analysis; umbrella roadmap issue |
+| Command packs as reviewable template packs | ADR 0014; ADR 0016; ADR 0011; ADR 0012; ADR 0013; `docs/security/technical-security-requirements.md`; `docs/security/command-execution-safety.md`; roadmap analysis; umbrella roadmap issue |
 | CLI executable naming strategy for `cmdry` and `commandary` | ADR 0015; ADR 0012; `docs/operations/local-development.md`; roadmap analysis |
 | Local storage ownership, shared storage contracts, and Node JSON adapter boundary | ADR 0001; ADR 0009; ADR 0010; `docs/architecture/arc42/index.md`; `docs/architecture/c4/container.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
 | Import/export portability and untrusted import handling | ADR 0001; ADR 0002; ADR 0003; `docs/security/command-execution-safety.md`; `docs/security/technical-security-requirements.md`; `docs/operations/local-development.md`; roadmap analysis |
