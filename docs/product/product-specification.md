@@ -23,8 +23,8 @@ behavior. The Node storage package provides a JSON file persistence adapter
 behind the shared storage contract. The CLI foundation currently exposes
 help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
-listing, and unknown-command failure; broader product commands remain future
-behavior.
+listing, minimal command detail show, and unknown-command failure; broader
+product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -75,8 +75,9 @@ The following surfaces are excluded unless separately authorized:
 - Package distribution or release process.
 - Implementing product CLI commands beyond explicit command-library storage
   initialization, minimal command add, inspection, and command summary listing,
-  shell execution, clipboard integration, dynamic selection adapters, command
-  packs, secrets vault encryption, or desktop/interface behavior in this
+  minimal command detail show, shell execution, clipboard integration, dynamic
+  selection adapters, command packs, secrets vault encryption, or
+  desktop/interface behavior in this
   specification.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
@@ -227,7 +228,7 @@ framework.
 | Import/export bundle | A portable command-library exchange artifact defined by the shared core import/export contract. Storage JSON is not the import/export format. |
 | Local storage | User-owned storage for the command library. Shared storage contracts and a Node JSON file adapter exist, but no default app data location is selected. |
 | Shared core/domain | Product logic that owns validation, variable resolution, safety, import/export, storage rules, redaction, and copy/run semantics where practical. |
-| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add, safe initialized-library inspection, safe command summary listing, and unknown-command failure. |
+| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add, safe initialized-library inspection, safe command summary listing, minimal command detail show, and unknown-command failure. |
 | Future visual desktop/interface adapter | Future visual adapter that consumes shared core/domain behavior and presents command CRUD, filtering, copy, run, prompts, warnings, and confirmations. |
 
 Relationships:
@@ -669,6 +670,9 @@ The current CLI foundation supports:
 - `list <storage-path>` to read an initialized command-library storage
   snapshot from an explicit caller-provided file path and print safe command
   summaries with command id and title only.
+- `show <storage-path> <command-id>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path and print one
+  selected command's id, title, and command template only.
 - Unknown-command and unexpected-argument failure through structured CLI
   result data.
 
@@ -676,7 +680,9 @@ Current CLI foundation behavior does not execute commands, use the clipboard,
 prompt for variables, select a default storage path, read an environment
 variable for a storage path, print full command content in inspect output,
 print command templates in normal add success output, print command templates
-or other command detail in list output, or call import/export behavior.
+or other command detail in list output, print variable/default/environment
+metadata in show output, copy or run from show output, or call import/export
+behavior.
 
 Future CLI behavior at product level includes:
 
@@ -689,7 +695,8 @@ Future CLI behavior at product level includes:
 - Edit/update command.
 - Delete command.
 - Search commands.
-- Show command details.
+- Richer show command details beyond the current minimal id/title/template
+  output.
 - Guided variable and option prompts.
 - Non-sensitive default selection and override.
 - Sensitive hidden prompts and future secret-reference resolution.

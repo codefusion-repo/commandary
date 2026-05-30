@@ -38,7 +38,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   `packages/storage-node`, and `apps/cli`.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
-  command summary listing, and unknown-command failure.
+  command summary listing, minimal command detail show, and unknown-command
+  failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -138,8 +139,8 @@ pnpm --filter @commandary/cli test
 The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
-add, inspect, and list commands also require explicit caller-provided storage
-file paths.
+add, inspect, list, and show commands also require explicit caller-provided
+storage file paths.
 
 Run shared core package tests:
 
@@ -237,19 +238,38 @@ templates, variables, defaults, environment values, secret references, raw
 sensitive values, workspace paths, file contents, storage metadata, or a full
 JSON snapshot.
 
+Show one saved command from an initialized command library at an explicit
+storage file path and explicit command id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry show ./commandary-library.json command:deploy
+```
+
+The long executable name exposes the same show behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary show ./commandary-library.json command:deploy
+```
+
+`show` prints one selected command only. It includes the command id, title, and
+command template. It does not copy, execute, resolve variables, access the
+clipboard, print unrelated commands, print variable/default/environment
+metadata, print secret references, print raw sensitive values, print storage
+metadata, or print a full JSON snapshot.
+
 `add` requires an initialized storage file and currently supports minimal
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
-`init`, `add`, `inspect`, and `list` do not select a default app data directory
-or read an environment variable for the storage path. `init` does not overwrite
-an existing storage file. Show, search, edit, delete, copy/run, import/export,
-packs, and secrets are not implemented yet.
+`init`, `add`, `inspect`, `list`, and `show` do not select a default app data
+directory or read an environment variable for the storage path. `init` does not
+overwrite an existing storage file. Search, edit, delete, copy/run,
+import/export, packs, and secrets are not implemented yet.
 
 No build command is currently defined.
 
 The CLI help output must not advertise unimplemented product commands such as
-show, search, edit, delete, copy, run, import, export, pack, or secret.
+search, edit, delete, copy, run, import, export, pack, or secret.
 
 ## Validation Command Expectations
 
@@ -288,6 +308,9 @@ Operational documentation for storage should preserve these boundaries:
 - The current user-facing list workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints safe command summaries
   only.
+- The current user-facing show workflow reads an initialized snapshot from the
+  explicit file path supplied by the caller and prints one selected command's
+  id, title, and command template only.
 - File permissions or access expectations should be expanded when additional
   user-facing storage workflows exist.
 - Migration procedures should be documented when real migrations exist.

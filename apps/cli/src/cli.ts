@@ -3,6 +3,7 @@ import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
 import { createListResult } from "./commands/list.ts";
+import { createShowResult } from "./commands/show.ts";
 import { createVersionResult } from "./commands/version.ts";
 import type {
   CliCommandName,
@@ -17,6 +18,7 @@ export type ParsedCliCommandName =
   | "init"
   | "inspect"
   | "list"
+  | "show"
   | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
 
@@ -61,6 +63,7 @@ const AVAILABLE_COMMANDS = [
   "init",
   "inspect",
   "list",
+  "show",
   "version",
 ] as const;
 
@@ -93,6 +96,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   if (isAvailableCommand(firstArgument)) {
     if (firstArgument === "add") {
       return parseAddCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "show") {
+      return parseShowCommand(remainingArguments, rawArguments);
     }
 
     if (
@@ -182,6 +189,15 @@ export async function routeCliCommand(
           ? {}
           : { storagePath: parsed.storagePath },
       );
+    case "show":
+      return createShowResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandId === undefined
+          ? {}
+          : { commandId: parsed.commandId }),
+      });
     case "version":
       return createVersionResult();
   }
@@ -229,6 +245,55 @@ function parseAddCommand(
     commandId,
     title,
     commandTemplate,
+  );
+}
+
+function parseShowCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [storagePath, commandId, unexpectedArgument] = remainingArguments;
+
+  if (storagePath?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "show",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for show: ${storagePath}. ` +
+        "Use `cmdry show <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
+  if (commandId?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "show",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for show command id: ${commandId}. ` +
+        "Use `cmdry show <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: [commandId],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "show",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for show.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "show",
+    "command",
+    rawArguments,
+    storagePath,
+    commandId,
   );
 }
 
