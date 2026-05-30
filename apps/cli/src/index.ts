@@ -18,6 +18,11 @@ export {
   createAddResult,
 } from "./commands/add.ts";
 export type { CreateAddResultInput } from "./commands/add.ts";
+export {
+  EDIT_USAGE_OUTPUT,
+  createEditResult,
+} from "./commands/edit.ts";
+export type { CreateEditResultInput } from "./commands/edit.ts";
 export { HELP_LINES, createHelpResult } from "./commands/help.ts";
 export {
   INIT_SUCCESS_OUTPUT,

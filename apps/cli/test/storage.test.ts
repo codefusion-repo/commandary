@@ -204,7 +204,6 @@ describe("cli storage foundation", () => {
 
   it("keeps deferred product commands out of the storage foundation", async () => {
     const productCommands = [
-      "edit",
       "delete",
       "copy",
       "run",

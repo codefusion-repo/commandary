@@ -12,6 +12,8 @@ export const HELP_LINES = [
   "  commandary init <storage-path>",
   "  cmdry add <storage-path> <command-id> <title> <command-template>",
   "  commandary add <storage-path> <command-id> <title> <command-template>",
+  "  cmdry edit <storage-path> <command-id> <title> <command-template>",
+  "  commandary edit <storage-path> <command-id> <title> <command-template>",
   "  cmdry inspect <storage-path>",
   "  commandary inspect <storage-path>",
   "  cmdry list <storage-path>",
@@ -29,6 +31,7 @@ export const HELP_LINES = [
   "",
   "Available commands:",
   "  add        Add one minimal command to an initialized library.",
+  "  edit       Replace one command's title and command template.",
   "  help       Show help information.",
   "  init       Initialize an empty command library at an explicit storage path.",
   "  inspect    Inspect safe metadata for an initialized command library.",
@@ -41,7 +44,7 @@ export const HELP_LINES = [
   "  --help     Show help information.",
   "  --version  Show the CLI version.",
   "",
-  "Edit/delete, copy/run, import/export, packs, and secrets are not implemented yet.",
+  "Delete, copy/run, import/export, packs, and secrets are not implemented yet.",
 ] as const;
 
 export function createHelpResult(): CliResult {
