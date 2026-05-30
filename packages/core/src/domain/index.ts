@@ -29,8 +29,26 @@ export type {
   WorkspaceValidationResult,
 } from "./workspace.ts";
 
-export { defineTag } from "./tag.ts";
-export type { Tag, TagId, TagInput } from "./tag.ts";
+export {
+  createTagSummary,
+  defineTag,
+  normalizeTag,
+  TAG_DESCRIPTION_MAX_LENGTH,
+  validateTagInput,
+} from "./tag.ts";
+export type {
+  InvalidTagNormalizationResult,
+  Tag,
+  TagId,
+  TagInput,
+  TagIssue,
+  TagIssueCode,
+  TagIssueField,
+  TagNormalizationResult,
+  TagSummary,
+  TagValidationResult,
+  ValidTagNormalizationResult,
+} from "./tag.ts";
 
 export {
   defineBaselineEnvironment,
