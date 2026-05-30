@@ -30,6 +30,28 @@ export type {
 } from "./environment.ts";
 
 export {
+  BASELINE_ENVIRONMENT_METADATA_IDS,
+  detectMetadataIdCollisions,
+  normalizeMetadataId,
+  validateMetadataId,
+} from "./metadata-id.ts";
+export type {
+  EnvironmentMetadataIdMode,
+  InvalidMetadataIdCollisionResult,
+  InvalidMetadataIdNormalizationResult,
+  MetadataIdCollision,
+  MetadataIdCollisionResult,
+  MetadataIdInput,
+  MetadataIdIssue,
+  MetadataIdIssueCode,
+  MetadataIdKind,
+  MetadataIdNormalizationResult,
+  MetadataIdValidationResult,
+  ValidMetadataIdCollisionResult,
+  ValidMetadataIdNormalizationResult,
+} from "./metadata-id.ts";
+
+export {
   defineVariable,
   literalVariableDefault,
   noVariableDefault,
