@@ -91,6 +91,10 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary add <storage-path> <command-id> <title> <command-template>",
     );
+    expect(helpText).toContain("  cmdry delete <storage-path> <command-id>");
+    expect(helpText).toContain(
+      "  commandary delete <storage-path> <command-id>",
+    );
     expect(helpText).toContain(
       "  cmdry edit <storage-path> <command-id> <title> <command-template>",
     );
@@ -112,7 +116,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Delete, copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
@@ -144,7 +148,7 @@ describe("cli foundation", () => {
   });
 
   it("returns a structured unknown command failure", async () => {
-    const result = await runCli(["delete"]);
+    const result = await runCli(["copy"]);
 
     expect(result).toEqual({
       success: false,
@@ -152,11 +156,11 @@ describe("cli foundation", () => {
       issueCode: "cli.command.unknown",
       stdout: [],
       stderr: [
-        "Unknown command: delete",
+        "Unknown command: copy",
         "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
-      unknownArguments: ["delete"],
+      unknownArguments: ["copy"],
     });
   });
 
@@ -244,6 +248,17 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented delete command with one explicit storage path and command id", () => {
+    expect(parseCliArguments(["delete", "./library.json", "command:deploy"])).toEqual({
+      ok: true,
+      commandName: "delete",
+      source: "command",
+      rawArguments: ["delete", "./library.json", "command:deploy"],
+      storagePath: "./library.json",
+      commandId: "command:deploy",
+    });
+  });
+
   it("parses the implemented edit command with explicit storage path and command data", () => {
     expect(
       parseCliArguments([
@@ -287,7 +302,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(await runCli(["delete"]), processState);
+    applyCliResultExitCode(await runCli(["copy"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -297,13 +312,13 @@ describe("cli foundation", () => {
 
     expect(helpText).toContain("  inspect    Inspect safe metadata");
     expect(helpText).toContain("  add        Add one minimal command");
+    expect(helpText).toContain("  delete     Delete one command");
     expect(helpText).toContain("  edit       Replace one command's title");
     expect(helpText).toContain("  list       List safe command summaries");
     expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
 
     const unavailableCommands = [
-      "delete",
       "copy",
       "run",
       "import",

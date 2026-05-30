@@ -19,6 +19,11 @@ export {
 } from "./commands/add.ts";
 export type { CreateAddResultInput } from "./commands/add.ts";
 export {
+  DELETE_USAGE_OUTPUT,
+  createDeleteResult,
+} from "./commands/delete.ts";
+export type { CreateDeleteResultInput } from "./commands/delete.ts";
+export {
   EDIT_USAGE_OUTPUT,
   createEditResult,
 } from "./commands/edit.ts";
