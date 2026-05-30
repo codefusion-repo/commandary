@@ -1,4 +1,5 @@
 import { createAddResult } from "./commands/add.ts";
+import { createDeleteResult } from "./commands/delete.ts";
 import { createEditResult } from "./commands/edit.ts";
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
@@ -16,6 +17,7 @@ import { cliFailure } from "./output/result.ts";
 
 export type ParsedCliCommandName =
   | "add"
+  | "delete"
   | "edit"
   | "help"
   | "init"
@@ -64,6 +66,7 @@ const GLOBAL_FLAGS = {
 
 const AVAILABLE_COMMANDS = [
   "add",
+  "delete",
   "edit",
   "help",
   "init",
@@ -103,6 +106,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   if (isAvailableCommand(firstArgument)) {
     if (firstArgument === "add") {
       return parseAddCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "delete") {
+      return parseDeleteCommand(remainingArguments, rawArguments);
     }
 
     if (firstArgument === "edit") {
@@ -184,6 +191,15 @@ export async function routeCliCommand(
           ? {}
           : { commandTemplate: parsed.commandTemplate }),
       });
+    case "delete":
+      return createDeleteResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandId === undefined
+          ? {}
+          : { commandId: parsed.commandId }),
+      });
     case "edit":
       return createEditResult({
         ...(parsed.storagePath === undefined
@@ -236,6 +252,55 @@ export async function routeCliCommand(
     case "version":
       return createVersionResult();
   }
+}
+
+function parseDeleteCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [storagePath, commandId, unexpectedArgument] = remainingArguments;
+
+  if (storagePath?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "delete",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for delete: ${storagePath}. ` +
+        "Use `cmdry delete <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: [storagePath],
+    });
+  }
+
+  if (commandId?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "delete",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for delete command id: ${commandId}. ` +
+        "Use `cmdry delete <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: [commandId],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "delete",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for delete.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "delete",
+    "command",
+    rawArguments,
+    storagePath,
+    commandId,
+  );
 }
 
 function parseAddCommand(

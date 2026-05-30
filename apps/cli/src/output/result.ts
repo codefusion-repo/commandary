@@ -1,5 +1,6 @@
 export type CliCommandName =
   | "add"
+  | "delete"
   | "edit"
   | "help"
   | "init"
@@ -12,6 +13,7 @@ export type CliCommandName =
 
 export type CliSuccessIssueCode =
   | "cli.add.ok"
+  | "cli.delete.ok"
   | "cli.edit.ok"
   | "cli.help.ok"
   | "cli.init.ok"
@@ -39,6 +41,16 @@ export type CliFailureIssueCode =
   | "cli.add.title.blank"
   | "cli.add.title.required"
   | "cli.command.unknown"
+  | "cli.delete.command-id.blank"
+  | "cli.delete.command-id.required"
+  | "cli.delete.command.not-found"
+  | "cli.delete.library.invalid"
+  | "cli.delete.storage-path.blank"
+  | "cli.delete.storage-path.required"
+  | "cli.delete.storage.failed"
+  | "cli.delete.storage.invalid"
+  | "cli.delete.storage.migration-required"
+  | "cli.delete.storage.not-initialized"
   | "cli.edit.command-id.blank"
   | "cli.edit.command-id.required"
   | "cli.edit.command-template.blank"

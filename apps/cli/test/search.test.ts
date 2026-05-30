@@ -571,7 +571,6 @@ describe("cli search command", () => {
 
   it("keeps deferred product commands unknown after search is added", async () => {
     const deferredCommands = [
-      "delete",
       "copy",
       "run",
       "import",
@@ -602,7 +601,6 @@ describe("cli search command", () => {
     );
 
     [
-      "delete",
       "copy",
       "run",
       "import",
