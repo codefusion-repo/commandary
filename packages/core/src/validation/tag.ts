@@ -1,29 +1,19 @@
-import { validationResultFromIssues } from "./result.ts";
+import { normalizeTag } from "../domain/tag.ts";
+import { createValidationIssue, validationResultFromIssues } from "./result.ts";
+import type { TagIssue } from "../domain/tag.ts";
 import type { ValidationIssue, ValidationResult } from "./result.ts";
-import {
-  requireNonEmptyStringField,
-  requireRecord,
-  validateOptionalStringField,
-} from "./utils.ts";
+import { fieldPath } from "./utils.ts";
 
 export function validateTag(tag: unknown, path = "$"): ValidationResult {
-  const issues: ValidationIssue[] = [];
-  const record = requireRecord(tag, path, "tag.type", "Tag", issues);
-
-  if (record === undefined) {
-    return validationResultFromIssues(issues);
-  }
-
-  requireNonEmptyStringField(record, "id", path, "tag", "Tag id", issues);
-  requireNonEmptyStringField(record, "label", path, "tag", "Tag label", issues);
-  validateOptionalStringField(
-    record,
-    "description",
-    path,
-    "tag",
-    "Tag description",
-    issues,
+  return validationResultFromIssues(
+    normalizeTag(tag).issues.map((issue) => tagValidationIssue(issue, path)),
   );
+}
 
-  return validationResultFromIssues(issues);
+function tagValidationIssue(issue: TagIssue, path: string): ValidationIssue {
+  return createValidationIssue({
+    code: issue.code,
+    path: issue.field === undefined ? path : fieldPath(path, issue.field),
+    message: issue.message,
+  });
 }

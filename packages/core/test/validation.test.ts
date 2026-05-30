@@ -184,7 +184,13 @@ describe("core validation model", () => {
           severity: "error",
         }),
         expect.objectContaining({
-          code: "tag.label.required",
+          code: "tag.id.invalid",
+          path: "$.id",
+          message: expect.stringContaining("valid tag metadata id"),
+          severity: "error",
+        }),
+        expect.objectContaining({
+          code: "tag.label.blank",
           path: "$.label",
         }),
         expect.objectContaining({
