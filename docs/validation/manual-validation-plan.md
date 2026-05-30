@@ -38,6 +38,7 @@ implementation surfaces that define this foundation:
 - `docs/adr/0012-assisted-command-ux-and-no-flags-cli.md`
 - `docs/adr/0013-encrypted-secrets-vault-and-sensitive-defaults.md`
 - `docs/adr/0014-command-packs-model.md`
+- `docs/adr/0016-command-packs-contract.md`
 - `docs/security/technical-security-requirements.md`
 - `docs/security/command-execution-safety.md`
 - `docs/operations/local-development.md`
@@ -235,6 +236,26 @@ terminal report.
 - Confirm import/export behavior does not depend on `@commandary/storage-node`.
 - Confirm storage JSON is not treated as the import/export format.
 
+### Command Pack Contract
+
+- Confirm command packs are defined as reviewable data artifacts, not
+  executable installers, plugin packages, storage snapshots, import/export
+  bundles, marketplace artifacts, backend/API/sync payloads, or OpenAPI
+  contracts.
+- Confirm command pack contract docs define pack envelope metadata, command
+  entry semantics, variables, options, defaults, sensitive markers,
+  secret-reference placeholders, safety metadata, tags, workspace metadata,
+  environment metadata, examples, source/trust, versioning, compatibility,
+  future validation, and review-before-use expectations.
+- Confirm pack validation expectations fail closed before adding pack content
+  to a user library: no storage mutation, shell execution, clipboard access,
+  hidden source reads, or command materialization occurs for invalid packs.
+- Confirm command packs are distinguished from local storage JSON and from
+  import/export bundles.
+- Confirm future CLI and visual pack flows must consume shared contract and
+  validation behavior instead of duplicating validation, redaction, safety,
+  import/export, storage, or secret-reference rules.
+
 ### CLI Foundation
 
 - Confirm help output works through the existing CLI package script.
@@ -242,10 +263,11 @@ terminal report.
 - Confirm a deliberately unsupported product command argument returns a
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.
-- Confirm help output does not advertise unimplemented product commands such
-  as add, edit, delete, list, search, show, copy, run, import, or export.
-- Confirm the CLI foundation does not execute shell commands, call storage,
-  access the clipboard, or implement prompts.
+- Confirm help output advertises only implemented commands and does not
+  advertise unimplemented copy, run, import, export, pack, or secret behavior.
+- Confirm the CLI foundation does not execute shell commands, access the
+  clipboard, implement prompts, choose a default storage path, or read an
+  environment-variable storage path.
 
 ## Expected Evidence For Future Reviews
 
@@ -326,10 +348,11 @@ Documentation review should also confirm:
 
 ## Known Boundaries And Deferred Behavior
 
-For this validation scope, CLI foundation scenarios cover only foundation help
-and version behavior. Product commands for command CRUD, listing, search,
-copy, run, storage, import, export, prompts, clipboard access, and shell
-execution are deferred until separately scoped.
+For this validation scope, CLI foundation scenarios cover existing CLI package
+behavior and deferred-command boundaries. Product commands for copy, run,
+import, export, prompts, clipboard access, shell execution, command packs,
+secrets, default storage discovery, and package or release behavior are
+deferred until separately scoped.
 
 Shared core safety classification is advisory and does not make arbitrary
 shell commands safe. It must not be described as a sandbox or execution
