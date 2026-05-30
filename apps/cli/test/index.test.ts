@@ -93,10 +93,12 @@ describe("cli foundation", () => {
     );
     expect(helpText).toContain("  cmdry inspect <storage-path>");
     expect(helpText).toContain("  commandary inspect <storage-path>");
+    expect(helpText).toContain("  cmdry list <storage-path>");
+    expect(helpText).toContain("  commandary list <storage-path>");
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Other command CRUD, copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Show/search/edit/delete, copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
@@ -128,7 +130,7 @@ describe("cli foundation", () => {
   });
 
   it("returns a structured unknown command failure", async () => {
-    const result = await runCli(["list"]);
+    const result = await runCli(["show"]);
 
     expect(result).toEqual({
       success: false,
@@ -136,11 +138,11 @@ describe("cli foundation", () => {
       issueCode: "cli.command.unknown",
       stdout: [],
       stderr: [
-        "Unknown command: list",
+        "Unknown command: show",
         "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
-      unknownArguments: ["list"],
+      unknownArguments: ["show"],
     });
   });
 
@@ -196,6 +198,16 @@ describe("cli foundation", () => {
     });
   });
 
+  it("parses the implemented list command with one explicit storage path", () => {
+    expect(parseCliArguments(["list", "./library.json"])).toEqual({
+      ok: true,
+      commandName: "list",
+      source: "command",
+      rawArguments: ["list", "./library.json"],
+      storagePath: "./library.json",
+    });
+  });
+
   it("maps structured results to output streams and exit code without exiting", async () => {
     const result = await runCli(["--version"]);
     const stdout: string[] = [];
@@ -212,7 +224,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(await runCli(["list"]), processState);
+    applyCliResultExitCode(await runCli(["show"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -222,11 +234,11 @@ describe("cli foundation", () => {
 
     expect(helpText).toContain("  inspect    Inspect safe metadata");
     expect(helpText).toContain("  add        Add one minimal command");
+    expect(helpText).toContain("  list       List safe command summaries");
 
     const unavailableCommands = [
       "edit",
       "delete",
-      "list",
       "search",
       "show",
       "copy",

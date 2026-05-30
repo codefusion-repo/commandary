@@ -30,6 +30,11 @@ export {
 } from "./commands/inspect.ts";
 export type { CreateInspectResultInput } from "./commands/inspect.ts";
 export {
+  LIST_USAGE_OUTPUT,
+  createListResult,
+} from "./commands/list.ts";
+export type { CreateListResultInput } from "./commands/list.ts";
+export {
   CLI_VERSION,
   VERSION_OUTPUT,
   createVersionResult,
