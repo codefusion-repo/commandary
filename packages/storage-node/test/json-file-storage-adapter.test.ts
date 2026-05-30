@@ -220,6 +220,7 @@ describe("json file command library storage adapter", () => {
 
     expect(Object.keys(storageNode).sort()).toEqual([
       "createJsonFileCommandLibraryStorageAdapter",
+      "loadCommandPackJsonFile",
     ]);
     expect("importSnapshot" in adapter).toBe(false);
     expect("exportSnapshot" in adapter).toBe(false);
