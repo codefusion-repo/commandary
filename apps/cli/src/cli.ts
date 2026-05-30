@@ -2,6 +2,7 @@ import { createAddResult } from "./commands/add.ts";
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
+import { createListResult } from "./commands/list.ts";
 import { createVersionResult } from "./commands/version.ts";
 import type {
   CliCommandName,
@@ -15,6 +16,7 @@ export type ParsedCliCommandName =
   | "help"
   | "init"
   | "inspect"
+  | "list"
   | "version";
 export type ParsedCliCommandSource = "command" | "default" | "global-flag";
 
@@ -58,6 +60,7 @@ const AVAILABLE_COMMANDS = [
   "help",
   "init",
   "inspect",
+  "list",
   "version",
 ] as const;
 
@@ -92,7 +95,11 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
       return parseAddCommand(remainingArguments, rawArguments);
     }
 
-    if (firstArgument === "init" || firstArgument === "inspect") {
+    if (
+      firstArgument === "init" ||
+      firstArgument === "inspect" ||
+      firstArgument === "list"
+    ) {
       return parseStoragePathCommand(
         firstArgument,
         remainingArguments,
@@ -169,6 +176,12 @@ export async function routeCliCommand(
           ? {}
           : { storagePath: parsed.storagePath },
       );
+    case "list":
+      return createListResult(
+        parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath },
+      );
     case "version":
       return createVersionResult();
   }
@@ -220,7 +233,7 @@ function parseAddCommand(
 }
 
 function parseStoragePathCommand(
-  commandName: "init" | "inspect",
+  commandName: "init" | "inspect" | "list",
   remainingArguments: readonly string[],
   rawArguments: readonly string[],
 ): CliParseResult {
@@ -239,6 +252,16 @@ function parseStoragePathCommand(
   }
 
   if (unexpectedArgument !== undefined) {
+    if (commandName === "list") {
+      return failedParse({
+        commandName,
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for list.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
     return failedParse({
       commandName,
       issueCode: "cli.argument.unexpected",
