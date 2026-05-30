@@ -1,4 +1,5 @@
 export type CliCommandName =
+  | "add"
   | "help"
   | "init"
   | "inspect"
@@ -6,6 +7,7 @@ export type CliCommandName =
   | "unknown";
 
 export type CliSuccessIssueCode =
+  | "cli.add.ok"
   | "cli.help.ok"
   | "cli.init.ok"
   | "cli.inspect.ok"
@@ -14,6 +16,20 @@ export type CliSuccessIssueCode =
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
   | "cli.argument.unknown"
+  | "cli.add.command-id.blank"
+  | "cli.add.command-id.duplicate"
+  | "cli.add.command-id.required"
+  | "cli.add.command-template.blank"
+  | "cli.add.command-template.required"
+  | "cli.add.library.invalid"
+  | "cli.add.storage-path.blank"
+  | "cli.add.storage-path.required"
+  | "cli.add.storage.failed"
+  | "cli.add.storage.invalid"
+  | "cli.add.storage.migration-required"
+  | "cli.add.storage.not-initialized"
+  | "cli.add.title.blank"
+  | "cli.add.title.required"
   | "cli.command.unknown"
   | "cli.init.storage-path.required"
   | "cli.init.storage-path.blank"

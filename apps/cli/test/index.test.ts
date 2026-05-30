@@ -85,12 +85,18 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  commandary <command>");
     expect(helpText).toContain("  cmdry init <storage-path>");
     expect(helpText).toContain("  commandary init <storage-path>");
+    expect(helpText).toContain(
+      "  cmdry add <storage-path> <command-id> <title> <command-template>",
+    );
+    expect(helpText).toContain(
+      "  commandary add <storage-path> <command-id> <title> <command-template>",
+    );
     expect(helpText).toContain("  cmdry inspect <storage-path>");
     expect(helpText).toContain("  commandary inspect <storage-path>");
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
-      "Command CRUD, copy/run, import/export, packs, and secrets are not implemented yet.",
+      "Other command CRUD, copy/run, import/export, packs, and secrets are not implemented yet.",
     );
   });
 
@@ -122,7 +128,7 @@ describe("cli foundation", () => {
   });
 
   it("returns a structured unknown command failure", async () => {
-    const result = await runCli(["add"]);
+    const result = await runCli(["list"]);
 
     expect(result).toEqual({
       success: false,
@@ -130,11 +136,11 @@ describe("cli foundation", () => {
       issueCode: "cli.command.unknown",
       stdout: [],
       stderr: [
-        "Unknown command: add",
+        "Unknown command: list",
         "Run `cmdry --help` or `commandary --help` for available commands.",
       ],
       exitCode: 1,
-      unknownArguments: ["add"],
+      unknownArguments: ["list"],
     });
   });
 
@@ -206,7 +212,7 @@ describe("cli foundation", () => {
     expect(stderr).toEqual([]);
     expect(processState.exitCode).toBe(0);
 
-    applyCliResultExitCode(await runCli(["add"]), processState);
+    applyCliResultExitCode(await runCli(["list"]), processState);
 
     expect(processState.exitCode).toBe(1);
   });
@@ -215,9 +221,9 @@ describe("cli foundation", () => {
     const helpText = HELP_LINES.join("\n");
 
     expect(helpText).toContain("  inspect    Inspect safe metadata");
+    expect(helpText).toContain("  add        Add one minimal command");
 
     const unavailableCommands = [
-      "add",
       "edit",
       "delete",
       "list",

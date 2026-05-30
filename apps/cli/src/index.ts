@@ -13,6 +13,11 @@ export type {
   ParsedCliCommandSource,
 } from "./cli.ts";
 
+export {
+  ADD_USAGE_OUTPUT,
+  createAddResult,
+} from "./commands/add.ts";
+export type { CreateAddResultInput } from "./commands/add.ts";
 export { HELP_LINES, createHelpResult } from "./commands/help.ts";
 export {
   INIT_SUCCESS_OUTPUT,
