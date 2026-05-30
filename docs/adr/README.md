@@ -92,6 +92,7 @@ release readiness, or approval history.
 | [0013](0013-encrypted-secrets-vault-and-sensitive-defaults.md) | Accepted | Encrypted secrets vault model and sensitive defaults through secret references. |
 | [0014](0014-command-packs-model.md) | Accepted | Command packs as reviewable template packs. |
 | [0015](0015-cli-command-naming-and-executable-strategy.md) | Accepted | CLI command naming and executable strategy. |
+| [0016](0016-command-packs-contract.md) | Accepted | Command packs data-artifact contract. |
 
 ## Future ADR Candidates
 
@@ -100,8 +101,8 @@ Potential future ADRs, if and when the decisions are made:
 - Shell execution adapter and process invocation strategy.
 - Default storage location, storage UX, backup, recovery, full-library
   encryption, vault encryption implementation, or keychain strategy.
-- Command pack file contract, source/trust model, versioning, compatibility,
-  and validation implementation.
+- Command pack validation implementation, built-in pack ownership, or adapter
+  UX if architecture-significant.
 - Dynamic selection adapter boundaries for workspace inspection.
 - Advanced CLI automation mode if product workflows later need flag-based
   non-interactive behavior.
