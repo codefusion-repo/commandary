@@ -60,6 +60,19 @@ export {
 } from "./commands/show.ts";
 export type { CreateShowResultInput } from "./commands/show.ts";
 export {
+  WORKSPACE_CREATE_USAGE_OUTPUT,
+  WORKSPACE_DELETE_USAGE_OUTPUT,
+  WORKSPACE_EDIT_USAGE_OUTPUT,
+  WORKSPACE_LIST_USAGE_OUTPUT,
+  WORKSPACE_SHOW_USAGE_OUTPUT,
+  WORKSPACE_USAGE_OUTPUT,
+  createWorkspaceResult,
+} from "./commands/workspace.ts";
+export type {
+  CreateWorkspaceResultInput,
+  WorkspaceSubcommand,
+} from "./commands/workspace.ts";
+export {
   CLI_VERSION,
   VERSION_OUTPUT,
   createVersionResult,
