@@ -51,19 +51,40 @@ export type {
 } from "./tag.ts";
 
 export {
+  createEnvironmentMetadataSummary,
   defineBaselineEnvironment,
   defineCustomEnvironment,
   defineEnvironmentSource,
+  detectProductionLikeEnvironmentMetadata,
+  ENVIRONMENT_DESCRIPTION_MAX_LENGTH,
+  normalizeEnvironmentMetadata,
+  validateEnvironmentMetadataInput,
 } from "./environment.ts";
 export type {
   BaselineEnvironmentMetadata,
   BaselineEnvironmentName,
   CustomEnvironmentMetadata,
+  EnvironmentId,
+  EnvironmentIssue,
+  EnvironmentIssueCode,
+  EnvironmentIssueField,
+  EnvironmentMetadataNormalizationResult,
   EnvironmentMetadata,
   EnvironmentMetadataOptions,
+  EnvironmentMetadataSummary,
+  EnvironmentMetadataValidationResult,
   EnvironmentSource,
   EnvironmentSourceInput,
   EnvironmentSourceKind,
+  InvalidEnvironmentMetadataNormalizationResult,
+  NormalizedBaselineEnvironmentMetadata,
+  NormalizedCustomEnvironmentMetadata,
+  NormalizedEnvironmentMetadata,
+  ProductionLikeEnvironmentResult,
+  ProductionLikeEnvironmentSignal,
+  ProductionLikeEnvironmentSignalCode,
+  ProductionLikeEnvironmentSignalSource,
+  ValidEnvironmentMetadataNormalizationResult,
 } from "./environment.ts";
 
 export {
