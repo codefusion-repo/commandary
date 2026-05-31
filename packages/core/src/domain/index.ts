@@ -125,6 +125,34 @@ export type {
 } from "./metadata-id.ts";
 
 export {
+  planCommandMetadataAssociation,
+  validateCommandMetadataAssociationPlan,
+} from "./command-metadata-association.ts";
+export type {
+  CommandMetadataAssociationChange,
+  CommandMetadataAssociationIntent,
+  CommandMetadataAssociationIntentKind,
+  CommandMetadataAssociationIssue,
+  CommandMetadataAssociationIssueCode,
+  CommandMetadataAssociationIssueSeverity,
+  CommandMetadataAssociationPatch,
+  CommandMetadataAssociationPlan,
+  CommandMetadataAssociationPlanInput,
+  CommandMetadataAssociationPlanResult,
+  CommandMetadataAssociationTargetKind,
+  EnvironmentClearAssociationIntent,
+  EnvironmentSetAssociationIntent,
+  EnvironmentSourceClearAssociationIntent,
+  EnvironmentSourceSetAssociationIntent,
+  TagsAddAssociationIntent,
+  TagsClearAssociationIntent,
+  TagsRemoveAssociationIntent,
+  TagsSetAssociationIntent,
+  WorkspaceClearAssociationIntent,
+  WorkspaceSetAssociationIntent,
+} from "./command-metadata-association.ts";
+
+export {
   createMetadataReferenceIndex,
   findMetadataDeleteBlockers,
   validateMetadataReferentialIntegrity,
