@@ -153,6 +153,42 @@ export type {
 } from "./command-metadata-association.ts";
 
 export {
+  createCommandLibraryMetadataInventorySummary,
+  createCommandMetadataDetail,
+  createCommandMetadataSummary,
+  createEnvironmentMetadataView,
+  createEnvironmentSourceMetadataView,
+  createTagMetadataView,
+  createWorkspaceMetadataView,
+} from "./metadata-view.ts";
+export type {
+  CommandEnvironmentSourceMetadataSummary,
+  CommandLibraryMetadataCounts,
+  CommandLibraryMetadataInventorySummary,
+  CommandMetadataDetail,
+  CommandMetadataSummary,
+  CommandWorkspaceMetadataReference,
+  EnvironmentMetadataDetail,
+  EnvironmentMetadataView,
+  EnvironmentSourceMetadataDetail,
+  EnvironmentSourceMetadataView,
+  EnvironmentSourceMetadataSummary,
+  InvalidMetadataViewResult,
+  MetadataViewIssue,
+  MetadataViewIssueCode,
+  MetadataViewIssueSeverity,
+  MetadataViewResult,
+  ProductionLikeAdvisory,
+  TagMetadataDetail,
+  TagMetadataSummary,
+  TagMetadataView,
+  ValidMetadataViewResult,
+  WorkspaceMetadataDetail,
+  WorkspaceMetadataSummary,
+  WorkspaceMetadataView,
+} from "./metadata-view.ts";
+
+export {
   createMetadataReferenceIndex,
   findMetadataDeleteBlockers,
   validateMetadataReferentialIntegrity,
