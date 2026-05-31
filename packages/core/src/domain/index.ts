@@ -189,6 +189,29 @@ export type {
 } from "./metadata-view.ts";
 
 export {
+  filterCommandMetadataSummaries,
+  filterCommandsByMetadata,
+  matchesCommandMetadataFilter,
+} from "./command-metadata-filtering.ts";
+export type {
+  CommandMetadataFilter,
+  CommandMetadataFilterInput,
+  CommandMetadataFilterIssue,
+  CommandMetadataFilterIssueCode,
+  CommandMetadataFilterIssueSeverity,
+  CommandMetadataFilterKind,
+  CommandMetadataFilterMetadataIndex,
+  CommandMetadataFilterResult,
+  EnvironmentCommandMetadataFilter,
+  NormalizedCommandMetadataFilter,
+  NormalizedEnvironmentCommandMetadataFilter,
+  NormalizedTagCommandMetadataFilter,
+  NormalizedWorkspaceCommandMetadataFilter,
+  TagCommandMetadataFilter,
+  WorkspaceCommandMetadataFilter,
+} from "./command-metadata-filtering.ts";
+
+export {
   createMetadataReferenceIndex,
   findMetadataDeleteBlockers,
   validateMetadataReferentialIntegrity,
