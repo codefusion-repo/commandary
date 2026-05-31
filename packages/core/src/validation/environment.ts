@@ -1,24 +1,16 @@
 import type {
-  BaselineEnvironmentName,
+  EnvironmentIssue,
   EnvironmentSourceKind,
 } from "../domain/environment.ts";
+import { normalizeEnvironmentMetadata } from "../domain/environment.ts";
 import { createValidationIssue, validationResultFromIssues } from "./result.ts";
 import type { ValidationIssue, ValidationResult } from "./result.ts";
 import {
   fieldPath,
-  requireNonEmptyStringField,
   requireRecord,
   validateOptionalStringField,
   validateSupportedStringField,
 } from "./utils.ts";
-
-const BASELINE_ENVIRONMENT_NAMES = [
-  "local",
-  "development",
-  "staging",
-  "production",
-  "test",
-] as const satisfies readonly BaselineEnvironmentName[];
 
 const ENVIRONMENT_SOURCE_KINDS = [
   "unspecified",
@@ -32,60 +24,11 @@ export function validateEnvironmentMetadata(
   environment: unknown,
   path = "$",
 ): ValidationResult {
-  const issues: ValidationIssue[] = [];
-  const record = requireRecord(
-    environment,
-    path,
-    "environment.type",
-    "Environment metadata",
-    issues,
+  return validationResultFromIssues(
+    normalizeEnvironmentMetadata(environment).issues.map((issue) =>
+      environmentValidationIssue(issue, path),
+    ),
   );
-
-  if (record === undefined) {
-    return validationResultFromIssues(issues);
-  }
-
-  const kind = record["kind"];
-
-  if (kind === "baseline") {
-    validateSupportedStringField(
-      record,
-      "name",
-      path,
-      "environment.name.unsupported",
-      "Baseline environment name",
-      BASELINE_ENVIRONMENT_NAMES,
-      issues,
-    );
-  } else if (kind === "custom") {
-    requireNonEmptyStringField(
-      record,
-      "name",
-      path,
-      "environment",
-      "Custom environment name",
-      issues,
-    );
-  } else {
-    issues.push(
-      createValidationIssue({
-        code: "environment.kind.unsupported",
-        path: fieldPath(path, "kind"),
-        message: "Environment kind must be either baseline or custom.",
-      }),
-    );
-  }
-
-  validateOptionalStringField(
-    record,
-    "description",
-    path,
-    "environment",
-    "Environment description",
-    issues,
-  );
-
-  return validationResultFromIssues(issues);
 }
 
 export function validateEnvironmentSource(
@@ -132,4 +75,15 @@ export function validateEnvironmentSource(
   );
 
   return validationResultFromIssues(issues);
+}
+
+function environmentValidationIssue(
+  issue: EnvironmentIssue,
+  path: string,
+): ValidationIssue {
+  return createValidationIssue({
+    code: issue.code,
+    path: issue.field === undefined ? path : fieldPath(path, issue.field),
+    message: issue.message,
+  });
 }
