@@ -58,6 +58,12 @@ export interface EnvironmentSource {
   readonly description?: string;
 }
 
+export interface NormalizedEnvironmentSource {
+  readonly kind: EnvironmentSourceKind;
+  readonly label?: string;
+  readonly description?: string;
+}
+
 export interface EnvironmentMetadataOptions {
   readonly id?: EnvironmentId;
   readonly description?: string;
@@ -68,6 +74,44 @@ export interface EnvironmentSourceInput {
   readonly label?: string;
   readonly description?: string;
 }
+
+export type EnvironmentSourceIssueCode =
+  | "environment_source.input.not_object"
+  | "environment_source.kind.unsupported"
+  | "environment_source.label.not_string"
+  | "environment_source.label.control_character"
+  | "environment_source.label.json_like"
+  | "environment_source.label.too_long"
+  | "environment_source.description.not_string"
+  | "environment_source.description.control_character"
+  | "environment_source.description.json_like"
+  | "environment_source.description.too_long";
+
+export type EnvironmentSourceIssueField = "kind" | "label" | "description";
+
+export interface EnvironmentSourceIssue {
+  readonly code: EnvironmentSourceIssueCode;
+  readonly message: string;
+  readonly field?: EnvironmentSourceIssueField;
+}
+
+export interface ValidEnvironmentSourceNormalizationResult {
+  readonly valid: true;
+  readonly environmentSource: NormalizedEnvironmentSource;
+  readonly issues: readonly EnvironmentSourceIssue[];
+}
+
+export interface InvalidEnvironmentSourceNormalizationResult {
+  readonly valid: false;
+  readonly issues: readonly EnvironmentSourceIssue[];
+}
+
+export type EnvironmentSourceNormalizationResult =
+  | ValidEnvironmentSourceNormalizationResult
+  | InvalidEnvironmentSourceNormalizationResult;
+
+export type EnvironmentSourceValidationResult =
+  EnvironmentSourceNormalizationResult;
 
 export type EnvironmentIssueCode =
   | "environment.input.not_object"
@@ -142,7 +186,15 @@ export interface EnvironmentMetadataSummary {
   readonly productionLike: boolean;
 }
 
+export interface EnvironmentSourceSummary {
+  readonly kind: EnvironmentSourceKind;
+  readonly label?: string;
+  readonly description?: string;
+}
+
 export const ENVIRONMENT_DESCRIPTION_MAX_LENGTH = 500;
+export const ENVIRONMENT_SOURCE_LABEL_MAX_LENGTH = 120;
+export const ENVIRONMENT_SOURCE_DESCRIPTION_MAX_LENGTH = 500;
 
 const BASELINE_ENVIRONMENT_NAMES = [
   "local",
@@ -152,7 +204,17 @@ const BASELINE_ENVIRONMENT_NAMES = [
   "test",
 ] as const satisfies readonly BaselineEnvironmentName[];
 
+const ENVIRONMENT_SOURCE_KINDS = [
+  "unspecified",
+  "user-provided",
+  "local-environment",
+  "environment-file",
+  "custom",
+] as const satisfies readonly EnvironmentSourceKind[];
+
 const EMPTY_ENVIRONMENT_ISSUES: readonly EnvironmentIssue[] = Object.freeze([]);
+const EMPTY_ENVIRONMENT_SOURCE_ISSUES: readonly EnvironmentSourceIssue[] =
+  Object.freeze([]);
 const EMPTY_PRODUCTION_LIKE_SIGNALS: readonly ProductionLikeEnvironmentSignal[] =
   Object.freeze([]);
 
@@ -200,6 +262,70 @@ export function defineEnvironmentSource(
     ...(input.label === undefined ? {} : { label: input.label }),
     ...(input.description === undefined ? {} : { description: input.description }),
   };
+}
+
+export function normalizeEnvironmentSource(
+  input: unknown,
+): EnvironmentSourceNormalizationResult {
+  if (!isRecord(input)) {
+    return invalidEnvironmentSourceResult([
+      environmentSourceIssue(
+        "environment_source.input.not_object",
+        "Environment source input must be an object.",
+      ),
+    ]);
+  }
+
+  const issues: EnvironmentSourceIssue[] = [];
+  const normalizedKind = normalizeEnvironmentSourceKind(input["kind"], issues);
+  const normalizedLabel = normalizeOptionalEnvironmentSourceText({
+    value: input["label"],
+    field: "label",
+    maxLength: ENVIRONMENT_SOURCE_LABEL_MAX_LENGTH,
+  });
+  const normalizedDescription = normalizeOptionalEnvironmentSourceText({
+    value: input["description"],
+    field: "description",
+    maxLength: ENVIRONMENT_SOURCE_DESCRIPTION_MAX_LENGTH,
+  });
+
+  issues.push(...normalizedLabel.issues, ...normalizedDescription.issues);
+
+  if (normalizedKind === undefined || issues.length > 0) {
+    return invalidEnvironmentSourceResult(issues);
+  }
+
+  return Object.freeze({
+    valid: true,
+    environmentSource: Object.freeze({
+      kind: normalizedKind,
+      ...(normalizedLabel.value === undefined
+        ? {}
+        : { label: normalizedLabel.value }),
+      ...(normalizedDescription.value === undefined
+        ? {}
+        : { description: normalizedDescription.value }),
+    }),
+    issues: EMPTY_ENVIRONMENT_SOURCE_ISSUES,
+  });
+}
+
+export function validateEnvironmentSourceInput(
+  input: unknown,
+): EnvironmentSourceValidationResult {
+  return normalizeEnvironmentSource(input);
+}
+
+export function createEnvironmentSourceSummary(
+  source: NormalizedEnvironmentSource,
+): EnvironmentSourceSummary {
+  return Object.freeze({
+    kind: source.kind,
+    ...(source.label === undefined ? {} : { label: source.label }),
+    ...(source.description === undefined
+      ? {}
+      : { description: source.description }),
+  });
 }
 
 export function normalizeEnvironmentMetadata(
@@ -287,6 +413,127 @@ export function createEnvironmentMetadataSummary(
       : { description: environment.description }),
     productionLike,
   });
+}
+
+function normalizeEnvironmentSourceKind(
+  value: unknown,
+  issues: EnvironmentSourceIssue[],
+): EnvironmentSourceKind | undefined {
+  if (typeof value !== "string") {
+    issues.push(
+      environmentSourceIssue(
+        "environment_source.kind.unsupported",
+        "Environment source kind must be one of the supported metadata kinds.",
+        "kind",
+      ),
+    );
+    return undefined;
+  }
+
+  const normalizedKind = value.trim().toLowerCase();
+
+  if (
+    !(ENVIRONMENT_SOURCE_KINDS as readonly string[]).includes(normalizedKind)
+  ) {
+    issues.push(
+      environmentSourceIssue(
+        "environment_source.kind.unsupported",
+        "Environment source kind must be one of the supported metadata kinds.",
+        "kind",
+      ),
+    );
+    return undefined;
+  }
+
+  return normalizedKind as EnvironmentSourceKind;
+}
+
+function normalizeOptionalEnvironmentSourceText(input: {
+  readonly value: unknown;
+  readonly field: "label" | "description";
+  readonly maxLength: number;
+}): {
+  readonly value?: string;
+  readonly issues: readonly EnvironmentSourceIssue[];
+} {
+  if (input.value === undefined) {
+    return { issues: EMPTY_ENVIRONMENT_SOURCE_ISSUES };
+  }
+
+  if (typeof input.value !== "string") {
+    return {
+      issues: [
+        environmentSourceIssue(
+          input.field === "label"
+            ? "environment_source.label.not_string"
+            : "environment_source.description.not_string",
+          input.field === "label"
+            ? "Environment source label must be a non-sensitive string when present."
+            : "Environment source description must be a non-sensitive string when present.",
+          input.field,
+        ),
+      ],
+    };
+  }
+
+  const normalizedValue = input.value.trim();
+
+  if (normalizedValue.length === 0) {
+    return { issues: EMPTY_ENVIRONMENT_SOURCE_ISSUES };
+  }
+
+  if (CONTROL_CHARACTER_PATTERN.test(normalizedValue)) {
+    return {
+      issues: [
+        environmentSourceIssue(
+          input.field === "label"
+            ? "environment_source.label.control_character"
+            : "environment_source.description.control_character",
+          input.field === "label"
+            ? "Environment source label must not contain control characters."
+            : "Environment source description must not contain control characters.",
+          input.field,
+        ),
+      ],
+    };
+  }
+
+  if (looksJsonLike(normalizedValue)) {
+    return {
+      issues: [
+        environmentSourceIssue(
+          input.field === "label"
+            ? "environment_source.label.json_like"
+            : "environment_source.description.json_like",
+          input.field === "label"
+            ? "Environment source label must not look like a raw JSON structure."
+            : "Environment source description must not look like a raw JSON structure.",
+          input.field,
+        ),
+      ],
+    };
+  }
+
+  if (normalizedValue.length > input.maxLength) {
+    return {
+      issues: [
+        environmentSourceIssue(
+          input.field === "label"
+            ? "environment_source.label.too_long"
+            : "environment_source.description.too_long",
+          input.field === "label"
+            ? "Environment source label must stay within the bounded length."
+            : "Environment source description must stay within the bounded length.",
+          input.field,
+        ),
+      ],
+    };
+  }
+
+  return {
+    value: normalizedValue,
+    issues: EMPTY_ENVIRONMENT_SOURCE_ISSUES,
+  };
 }
 
 function normalizeBaselineEnvironmentMetadata(
@@ -724,6 +971,15 @@ function invalidEnvironmentResult(
   });
 }
 
+function invalidEnvironmentSourceResult(
+  issues: readonly EnvironmentSourceIssue[],
+): InvalidEnvironmentSourceNormalizationResult {
+  return Object.freeze({
+    valid: false,
+    issues: Object.freeze([...issues]),
+  });
+}
+
 function environmentIssue(
   code: EnvironmentIssueCode,
   message: string,
@@ -735,6 +991,18 @@ function environmentIssue(
     message,
     ...(field === undefined ? {} : { field }),
     ...(metadataIssueCode === undefined ? {} : { metadataIssueCode }),
+  });
+}
+
+function environmentSourceIssue(
+  code: EnvironmentSourceIssueCode,
+  message: string,
+  field?: EnvironmentSourceIssueField,
+): EnvironmentSourceIssue {
+  return Object.freeze({
+    code,
+    message,
+    ...(field === undefined ? {} : { field }),
   });
 }
 
