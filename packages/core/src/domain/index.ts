@@ -125,6 +125,26 @@ export type {
 } from "./metadata-id.ts";
 
 export {
+  createMetadataReferenceIndex,
+  findMetadataDeleteBlockers,
+  validateMetadataReferentialIntegrity,
+} from "./metadata-referential-integrity.ts";
+export type {
+  MetadataDeleteBlocker,
+  MetadataDeleteBlockerInput,
+  MetadataDeleteBlockerResult,
+  MetadataReferenceIndex,
+  MetadataReferenceIndexCollection,
+  MetadataReferenceIndexEntry,
+  MetadataReferenceIndexResult,
+  MetadataReferenceTargetKind,
+  MetadataReferentialIntegrityIssue,
+  MetadataReferentialIntegrityIssueCode,
+  MetadataReferentialIntegrityResult,
+  NormalizedMetadataDeleteTarget,
+} from "./metadata-referential-integrity.ts";
+
+export {
   defineVariable,
   literalVariableDefault,
   noVariableDefault,
