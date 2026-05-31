@@ -158,6 +158,7 @@ describe("cli delete command", () => {
     const tag = defineTag({ id: "tag:deploy", label: "deploy" });
     const environment = defineBaselineEnvironment("production");
     const environmentSource = defineEnvironmentSource({
+      id: "source:manual-production",
       kind: "user-provided",
       label: "Manual production values",
     });
@@ -303,6 +304,7 @@ describe("cli delete command", () => {
             ],
             environment: defineBaselineEnvironment("production"),
             environmentSource: defineEnvironmentSource({
+              id: "source:manual-production",
               kind: "user-provided",
               label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
             }),

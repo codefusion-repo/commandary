@@ -110,6 +110,7 @@ describe("cli inspect command", () => {
         environments: [defineBaselineEnvironment("production")],
         environmentSources: [
           defineEnvironmentSource({
+            id: "source:manual-production",
             kind: "user-provided",
             label: "SHOULD_NOT_PRINT_ENVIRONMENT_SOURCE",
           }),

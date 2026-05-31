@@ -16,7 +16,7 @@ import type {
 } from "@commandary/core";
 
 describe("environment source validation and normalization", () => {
-  it("normalizes supported environment source kinds", () => {
+  it("normalizes supported environment source ids and kinds", () => {
     const kinds: readonly EnvironmentSourceKind[] = [
       "unspecified",
       "user-provided",
@@ -27,14 +27,34 @@ describe("environment source validation and normalization", () => {
 
     kinds.forEach((kind) => {
       const result = normalizeEnvironmentSource({
+        id: ` Source:${kind.toUpperCase()} `,
         kind: ` ${kind.toUpperCase()} `,
       });
 
       expect(result).toEqual({
         valid: true,
-        environmentSource: { kind },
+        environmentSource: {
+          id: `source:${kind}`,
+          kind,
+        },
         issues: [],
       });
+    });
+  });
+
+  it("normalizes trimmed uppercase source ids through metadata id helpers", () => {
+    const result = normalizeEnvironmentSource({
+      id: " Source:Manual ",
+      kind: "user-provided",
+    });
+
+    expect(result).toEqual({
+      valid: true,
+      environmentSource: {
+        id: "source:manual",
+        kind: "user-provided",
+      },
+      issues: [],
     });
   });
 
@@ -46,22 +66,99 @@ describe("environment source validation and normalization", () => {
       "environment_source.input.not_object",
     ]);
     expectIssueCodes(normalizeEnvironmentSource({}), [
+      "environment_source.id.invalid",
       "environment_source.kind.unsupported",
     ]);
-    expectIssueCodes(normalizeEnvironmentSource({ kind: 42 }), [
+    expectIssueCodes(normalizeEnvironmentSource({ id: "source:manual" }), [
       "environment_source.kind.unsupported",
     ]);
-    expectIssueCodes(normalizeEnvironmentSource({ kind: "process-env-read" }), [
-      "environment_source.kind.unsupported",
-    ]);
+    expectIssueCodes(
+      normalizeEnvironmentSource({ id: "source:manual", kind: 42 }),
+      ["environment_source.kind.unsupported"],
+    );
+    expectIssueCodes(
+      normalizeEnvironmentSource({
+        id: "source:manual",
+        kind: "process-env-read",
+      }),
+      ["environment_source.kind.unsupported"],
+    );
+  });
+
+  it("rejects missing or invalid source ids through metadata id delegation", () => {
+    const missing = normalizeEnvironmentSource({
+      kind: "user-provided",
+      label: "Manual values",
+    });
+    const invalidPrefix = normalizeEnvironmentSource({
+      id: "environment:manual",
+      kind: "user-provided",
+    });
+    const invalidPath = normalizeEnvironmentSource({
+      id: "source:manual/path",
+      kind: "user-provided",
+    });
+    const invalidShell = normalizeEnvironmentSource({
+      id: "source:manual$(secret)",
+      kind: "user-provided",
+    });
+    const invalidJson = normalizeEnvironmentSource({
+      id: '{"source":"manual"}',
+      kind: "user-provided",
+    });
+
+    expectIssueCodes(missing, ["environment_source.id.invalid"]);
+    expectIssueCodes(invalidPrefix, ["environment_source.id.invalid"]);
+    expectIssueCodes(invalidPath, ["environment_source.id.invalid"]);
+    expectIssueCodes(invalidShell, ["environment_source.id.invalid"]);
+    expectIssueCodes(invalidJson, ["environment_source.id.invalid"]);
+
+    expect(missing.issues[0]).toEqual(
+      expect.objectContaining({
+        field: "id",
+        metadataIssueCode: "metadata_id.input.not_string",
+      }),
+    );
+    expect(invalidPrefix.issues[0]).toEqual(
+      expect.objectContaining({
+        metadataIssueCode: "metadata_id.prefix.invalid",
+      }),
+    );
+    expect(invalidPath.issues[0]).toEqual(
+      expect.objectContaining({
+        metadataIssueCode: "metadata_id.input.path_separator",
+      }),
+    );
+    expect(invalidShell.issues[0]).toEqual(
+      expect.objectContaining({
+        metadataIssueCode: "metadata_id.input.shell_metacharacter",
+      }),
+    );
+    expect(invalidJson.issues[0]).toEqual(
+      expect.objectContaining({
+        metadataIssueCode: "metadata_id.input.json_like",
+      }),
+    );
+  });
+
+  it("does not derive source ids from labels or descriptions", () => {
+    const result = normalizeEnvironmentSource({
+      kind: "custom",
+      label: "manual",
+      description: "source:manual",
+    });
+
+    expectIssueCodes(result, ["environment_source.id.invalid"]);
   });
 
   it("trims optional safe labels and omits blank labels", () => {
     const labeled = normalizeEnvironmentSource({
+      id: "source:manual",
       kind: "user-provided",
       label: " Manual runtime values ",
     });
     const blankLabel = normalizeEnvironmentSource({
+      id: "source:unspecified",
       kind: "unspecified",
       label: "  ",
     });
@@ -69,6 +166,7 @@ describe("environment source validation and normalization", () => {
     expect(labeled).toEqual({
       valid: true,
       environmentSource: {
+        id: "source:manual",
         kind: "user-provided",
         label: "Manual runtime values",
       },
@@ -76,18 +174,26 @@ describe("environment source validation and normalization", () => {
     });
     expect(blankLabel).toEqual({
       valid: true,
-      environmentSource: { kind: "unspecified" },
+      environmentSource: {
+        id: "source:unspecified",
+        kind: "unspecified",
+      },
       issues: [],
     });
   });
 
   it("rejects unsafe optional labels", () => {
     expectIssueCodes(
-      normalizeEnvironmentSource({ kind: "custom", label: 7 }),
+      normalizeEnvironmentSource({
+        id: "source:custom",
+        kind: "custom",
+        label: 7,
+      }),
       ["environment_source.label.not_string"],
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         label: "Manual\u0000values",
       }),
@@ -95,6 +201,7 @@ describe("environment source validation and normalization", () => {
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         label: '{"label":"manual"}',
       }),
@@ -102,6 +209,7 @@ describe("environment source validation and normalization", () => {
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         label: "x".repeat(ENVIRONMENT_SOURCE_LABEL_MAX_LENGTH + 1),
       }),
@@ -111,10 +219,12 @@ describe("environment source validation and normalization", () => {
 
   it("trims optional safe descriptions and omits blank descriptions", () => {
     const described = normalizeEnvironmentSource({
+      id: "source:env-file",
       kind: "environment-file",
       description: " Declared env file source metadata only. ",
     });
     const blankDescription = normalizeEnvironmentSource({
+      id: "source:local",
       kind: "local-environment",
       description: "  ",
     });
@@ -122,6 +232,7 @@ describe("environment source validation and normalization", () => {
     expect(described).toEqual({
       valid: true,
       environmentSource: {
+        id: "source:env-file",
         kind: "environment-file",
         description: "Declared env file source metadata only.",
       },
@@ -129,18 +240,26 @@ describe("environment source validation and normalization", () => {
     });
     expect(blankDescription).toEqual({
       valid: true,
-      environmentSource: { kind: "local-environment" },
+      environmentSource: {
+        id: "source:local",
+        kind: "local-environment",
+      },
       issues: [],
     });
   });
 
   it("rejects unsafe optional descriptions", () => {
     expectIssueCodes(
-      normalizeEnvironmentSource({ kind: "custom", description: false }),
+      normalizeEnvironmentSource({
+        id: "source:custom",
+        kind: "custom",
+        description: false,
+      }),
       ["environment_source.description.not_string"],
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         description: "Manual\u0007metadata",
       }),
@@ -148,6 +267,7 @@ describe("environment source validation and normalization", () => {
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         description: '{"description":"manual"}',
       }),
@@ -155,6 +275,7 @@ describe("environment source validation and normalization", () => {
     );
     expectIssueCodes(
       normalizeEnvironmentSource({
+        id: "source:custom",
         kind: "custom",
         description: "x".repeat(
           ENVIRONMENT_SOURCE_DESCRIPTION_MAX_LENGTH + 1,
@@ -166,6 +287,7 @@ describe("environment source validation and normalization", () => {
 
   it("drops raw value fields and creates safe source summaries", () => {
     const result = normalizeEnvironmentSource({
+      id: "source:manual",
       kind: "custom",
       label: "Manual",
       description: "Provided through an explicit future prompt.",
@@ -188,6 +310,7 @@ describe("environment source validation and normalization", () => {
     expect(result.environmentSource).not.toHaveProperty("value");
     expect(result.environmentSource).not.toHaveProperty("rawValues");
     expect(createEnvironmentSourceSummary(source)).toEqual({
+      id: "source:manual",
       kind: "custom",
       label: "Manual",
       description: "Provided through an explicit future prompt.",
@@ -201,10 +324,16 @@ describe("environment source validation and normalization", () => {
     const dangerousInputs = [
       '{"token":"SHOULD_NOT_APPEAR"}',
       {
+        id: '{"token":"SHOULD_NOT_APPEAR"}',
+        kind: "custom",
+      },
+      {
+        id: "source:manual",
         kind: "custom",
         label: '{"token":"SHOULD_NOT_APPEAR"}',
       },
       {
+        id: "source:manual",
         kind: "custom",
         description: "safe\u0000SHOULD_NOT_APPEAR",
       },
@@ -224,6 +353,7 @@ describe("environment source validation and normalization", () => {
   it("returns stable issue codes through the existing validation wrapper", () => {
     const result = validateEnvironmentSource(
       {
+        id: "environment:manual",
         kind: "custom",
         label: '{"token":"hidden"}',
         description: 42,
@@ -233,6 +363,10 @@ describe("environment source validation and normalization", () => {
 
     expect(result.valid).toBe(false);
     expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: "environment_source.id.invalid",
+        path: "$.environmentSources[0].id",
+      }),
       expect.objectContaining({
         code: "environment_source.label.json_like",
         path: "$.environmentSources[0].label",
@@ -247,12 +381,14 @@ describe("environment source validation and normalization", () => {
   it("does not throw for normal validation failures", () => {
     expect(() =>
       validateEnvironmentSourceInput({
+        id: "source:manual",
         kind: "unsupported",
         label: ["not a label"],
       }),
     ).not.toThrow();
 
     const result = validateEnvironmentSourceInput({
+      id: "source:manual",
       kind: "unsupported",
       label: ["not a label"],
     });
@@ -265,6 +401,7 @@ describe("environment source validation and normalization", () => {
 
   it("does not mutate source input", () => {
     const input = Object.freeze({
+      id: " Source:Manual ",
       kind: " User-Provided ",
       label: " Manual ",
       description: " Runtime metadata ",

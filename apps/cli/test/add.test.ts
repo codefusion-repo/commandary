@@ -141,6 +141,7 @@ describe("cli add command", () => {
     const tag = defineTag({ id: "tag:deploy", label: "deploy" });
     const environment = defineBaselineEnvironment("staging");
     const environmentSource = defineEnvironmentSource({
+      id: "source:manual-staging",
       kind: "user-provided",
       label: "Manual staging values",
     });

@@ -79,6 +79,7 @@ export type {
   EnvironmentMetadataSummary,
   EnvironmentMetadataValidationResult,
   EnvironmentSource,
+  EnvironmentSourceId,
   EnvironmentSourceInput,
   EnvironmentSourceIssue,
   EnvironmentSourceIssueCode,

@@ -49,6 +49,7 @@ function buildValidFixtures() {
     description: "Project review environment.",
   });
   const environmentSource = defineEnvironmentSource({
+    id: "source:manual",
     kind: "user-provided",
     label: "Manual values",
   });
@@ -220,7 +221,7 @@ describe("core validation model", () => {
       workspace: { workspaceId: "", label: false },
       tags: [{ id: "", label: "" }],
       environment: { kind: "custom", name: "" },
-      environmentSource: { kind: "unsupported" },
+      environmentSource: { id: "environment:manual", kind: "unsupported" },
       variables: [
         {
           name: "invalid-name",
@@ -283,7 +284,7 @@ describe("core validation model", () => {
       workspaces: [{ id: "", name: "" }],
       tags: [{ id: "", label: "" }],
       environments: [{ kind: "baseline", name: "qa" }],
-      environmentSources: [{ kind: "unsupported" }],
+      environmentSources: [{ id: "environment:manual", kind: "unsupported" }],
       localStorage: {
         kind: "file-path",
         ownership: "shared",
@@ -346,7 +347,7 @@ describe("core validation model", () => {
       kind: "run",
       commandId: "",
       workspaceId: "",
-      environmentSource: { kind: "unsupported" },
+      environmentSource: { id: "environment:manual", kind: "unsupported" },
       executionContext: { shell: 7, workingDirectory: false },
     };
     const invalidCopyIntent = {
