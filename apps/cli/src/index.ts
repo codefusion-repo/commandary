@@ -60,6 +60,19 @@ export {
 } from "./commands/show.ts";
 export type { CreateShowResultInput } from "./commands/show.ts";
 export {
+  TAG_CREATE_USAGE_OUTPUT,
+  TAG_DELETE_USAGE_OUTPUT,
+  TAG_EDIT_USAGE_OUTPUT,
+  TAG_LIST_USAGE_OUTPUT,
+  TAG_SHOW_USAGE_OUTPUT,
+  TAG_USAGE_OUTPUT,
+  createTagResult,
+} from "./commands/tag.ts";
+export type {
+  CreateTagResultInput,
+  TagSubcommand,
+} from "./commands/tag.ts";
+export {
   WORKSPACE_CREATE_USAGE_OUTPUT,
   WORKSPACE_DELETE_USAGE_OUTPUT,
   WORKSPACE_EDIT_USAGE_OUTPUT,

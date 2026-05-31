@@ -41,7 +41,7 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   command summary listing, safe command id/title search, minimal command
   detail show, minimal command edit, minimal command delete, read-only command
   pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
-  and unknown-command failure.
+  explicit-path tag create/list/show/edit/delete, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -141,8 +141,9 @@ pnpm --filter @commandary/cli test
 The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
-add, edit, delete, inspect, list, search, show, and workspace metadata commands
-also require explicit caller-provided storage file paths.
+add, edit, delete, inspect, list, search, show, workspace metadata commands,
+and tag metadata commands also require explicit caller-provided storage file
+paths.
 
 Run shared core package tests:
 
@@ -304,6 +305,62 @@ force, disassociate, or rewrite command references. Workspace commands do not
 print command templates, raw JSON, storage snapshots, secrets, hidden paths,
 validation objects, or workspace context.
 
+Create one tag metadata record in an initialized command library from an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry tag create ./commandary-library.json tag:deploy Deploy
+```
+
+The long executable name exposes the same tag create behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary tag create ./commandary-library.json tag:deploy Deploy
+```
+
+List saved tag metadata from an initialized command library at an explicit
+storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry tag list ./commandary-library.json
+```
+
+Show one saved tag metadata record from an initialized command library at an
+explicit storage file path and explicit tag id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry tag show ./commandary-library.json tag:deploy
+```
+
+Edit one existing tag label in an initialized command library from an explicit
+storage file path, explicit tag id, and replacement label:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry tag edit ./commandary-library.json tag:deploy Deployments
+```
+
+Delete one unreferenced tag metadata record from an initialized command library
+at an explicit storage file path and explicit tag id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry tag delete ./commandary-library.json tag:deploy
+```
+
+The long executable name exposes the same tag list, show, edit, and delete
+behavior through `commandary tag ...`.
+
+`tag create` appends a normalized tag id and label to the existing tag
+collection, validates the updated command library, saves only after successful
+validation, and prints the created tag id and label only. `tag list` and `tag
+show` are read-only and print safe tag metadata only: tag count or selected
+tag id, label, and optional non-sensitive description. `tag edit` updates only
+the selected tag label and preserves the tag id, description, unrelated
+metadata, and storage policy. `tag delete` removes only the selected
+unreferenced tag metadata record, blocks when saved commands reference the tag,
+and does not cascade, force, disassociate, or rewrite command references. Tag
+commands do not print command templates, raw JSON, storage snapshots, secrets,
+hidden paths, validation objects, or unrelated command details.
+
 Inspect an initialized command library from an explicit storage file path:
 
 ```sh
@@ -406,13 +463,13 @@ path discovery.
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
-`init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`, and
-`workspace` subcommands do not select a default app data directory or read an
-environment variable for the storage path.
+`init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`,
+`workspace` subcommands, and `tag` subcommands do not select a default app data
+directory or read an environment variable for the storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-tag and environment CLI commands, command metadata association subcommands,
-metadata list/search filters, copy/run, import/export, and secrets are not
-implemented yet.
+environment CLI commands, environment-source CLI commands, command metadata
+association subcommands, metadata list/search filters, copy/run,
+import/export, and secrets are not implemented yet.
 
 No build command is currently defined.
 
@@ -476,6 +533,24 @@ Operational documentation for storage should preserve these boundaries:
   snapshot from the explicit file path supplied by the caller, removes one
   unreferenced workspace metadata record, validates the updated command
   library, and saves the updated valid snapshot back to that path.
+- The current user-facing tag create workflow reads an initialized snapshot
+  from the explicit file path supplied by the caller, appends one validated tag
+  metadata record, validates the updated command library, and saves the updated
+  valid snapshot back to that path.
+- The current user-facing tag list workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller and prints safe tag summaries
+  only.
+- The current user-facing tag show workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller and prints safe selected tag
+  detail only.
+- The current user-facing tag edit workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller, updates only the selected tag
+  label, validates the updated command library, and saves the updated valid
+  snapshot back to that path.
+- The current user-facing tag delete workflow reads an initialized snapshot
+  from the explicit file path supplied by the caller, removes one unreferenced
+  tag metadata record, validates the updated command library, and saves the
+  updated valid snapshot back to that path.
 - The current user-facing inspect workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe summary
   metadata only.
