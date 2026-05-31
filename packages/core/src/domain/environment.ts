@@ -52,13 +52,17 @@ export type EnvironmentSourceKind =
   | "environment-file"
   | "custom";
 
+export type EnvironmentSourceId = string;
+
 export interface EnvironmentSource {
+  readonly id: EnvironmentSourceId;
   readonly kind: EnvironmentSourceKind;
   readonly label?: string;
   readonly description?: string;
 }
 
 export interface NormalizedEnvironmentSource {
+  readonly id: EnvironmentSourceId;
   readonly kind: EnvironmentSourceKind;
   readonly label?: string;
   readonly description?: string;
@@ -70,6 +74,7 @@ export interface EnvironmentMetadataOptions {
 }
 
 export interface EnvironmentSourceInput {
+  readonly id: EnvironmentSourceId;
   readonly kind: EnvironmentSourceKind;
   readonly label?: string;
   readonly description?: string;
@@ -77,6 +82,7 @@ export interface EnvironmentSourceInput {
 
 export type EnvironmentSourceIssueCode =
   | "environment_source.input.not_object"
+  | "environment_source.id.invalid"
   | "environment_source.kind.unsupported"
   | "environment_source.label.not_string"
   | "environment_source.label.control_character"
@@ -87,12 +93,17 @@ export type EnvironmentSourceIssueCode =
   | "environment_source.description.json_like"
   | "environment_source.description.too_long";
 
-export type EnvironmentSourceIssueField = "kind" | "label" | "description";
+export type EnvironmentSourceIssueField =
+  | "id"
+  | "kind"
+  | "label"
+  | "description";
 
 export interface EnvironmentSourceIssue {
   readonly code: EnvironmentSourceIssueCode;
   readonly message: string;
   readonly field?: EnvironmentSourceIssueField;
+  readonly metadataIssueCode?: string;
 }
 
 export interface ValidEnvironmentSourceNormalizationResult {
@@ -187,6 +198,7 @@ export interface EnvironmentMetadataSummary {
 }
 
 export interface EnvironmentSourceSummary {
+  readonly id: EnvironmentSourceId;
   readonly kind: EnvironmentSourceKind;
   readonly label?: string;
   readonly description?: string;
@@ -258,6 +270,7 @@ export function defineEnvironmentSource(
   input: EnvironmentSourceInput,
 ): EnvironmentSource {
   return {
+    id: input.id,
     kind: input.kind,
     ...(input.label === undefined ? {} : { label: input.label }),
     ...(input.description === undefined ? {} : { description: input.description }),
@@ -277,6 +290,7 @@ export function normalizeEnvironmentSource(
   }
 
   const issues: EnvironmentSourceIssue[] = [];
+  const normalizedId = normalizeEnvironmentSourceId(input["id"], issues);
   const normalizedKind = normalizeEnvironmentSourceKind(input["kind"], issues);
   const normalizedLabel = normalizeOptionalEnvironmentSourceText({
     value: input["label"],
@@ -291,13 +305,18 @@ export function normalizeEnvironmentSource(
 
   issues.push(...normalizedLabel.issues, ...normalizedDescription.issues);
 
-  if (normalizedKind === undefined || issues.length > 0) {
+  if (
+    normalizedId === undefined ||
+    normalizedKind === undefined ||
+    issues.length > 0
+  ) {
     return invalidEnvironmentSourceResult(issues);
   }
 
   return Object.freeze({
     valid: true,
     environmentSource: Object.freeze({
+      id: normalizedId,
       kind: normalizedKind,
       ...(normalizedLabel.value === undefined
         ? {}
@@ -320,6 +339,7 @@ export function createEnvironmentSourceSummary(
   source: NormalizedEnvironmentSource,
 ): EnvironmentSourceSummary {
   return Object.freeze({
+    id: source.id,
     kind: source.kind,
     ...(source.label === undefined ? {} : { label: source.label }),
     ...(source.description === undefined
@@ -413,6 +433,29 @@ export function createEnvironmentMetadataSummary(
       : { description: environment.description }),
     productionLike,
   });
+}
+
+function normalizeEnvironmentSourceId(
+  value: unknown,
+  issues: EnvironmentSourceIssue[],
+): EnvironmentSourceId | undefined {
+  const result = normalizeMetadataId({ kind: "environment-source", id: value });
+
+  if (!result.valid) {
+    const metadataIssue = result.issues[0];
+
+    issues.push(
+      environmentSourceIssue(
+        "environment_source.id.invalid",
+        "Environment source id must be a valid environment source metadata id.",
+        "id",
+        metadataIssue?.code,
+      ),
+    );
+    return undefined;
+  }
+
+  return result.normalizedId;
 }
 
 function normalizeEnvironmentSourceKind(
@@ -998,11 +1041,13 @@ function environmentSourceIssue(
   code: EnvironmentSourceIssueCode,
   message: string,
   field?: EnvironmentSourceIssueField,
+  metadataIssueCode?: string,
 ): EnvironmentSourceIssue {
   return Object.freeze({
     code,
     message,
     ...(field === undefined ? {} : { field }),
+    ...(metadataIssueCode === undefined ? {} : { metadataIssueCode }),
   });
 }
 

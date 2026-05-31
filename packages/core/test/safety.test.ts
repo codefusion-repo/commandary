@@ -31,6 +31,7 @@ const workspace = associateWorkspace({
 });
 
 const environmentSource = defineEnvironmentSource({
+  id: "source:manual",
   kind: "user-provided",
   label: "Visible manual values",
 });

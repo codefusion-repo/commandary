@@ -1080,6 +1080,7 @@ function copyEnvironmentSource(
   environmentSource: EnvironmentSource,
 ): EnvironmentSource {
   return {
+    id: environmentSource.id,
     kind: environmentSource.kind,
     ...(environmentSource.label === undefined
       ? {}

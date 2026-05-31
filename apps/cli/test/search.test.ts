@@ -224,6 +224,7 @@ describe("cli search command", () => {
             ],
             environment: defineBaselineEnvironment("production"),
             environmentSource: defineEnvironmentSource({
+              id: "source:manual-production",
               kind: "user-provided",
               label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
             }),
