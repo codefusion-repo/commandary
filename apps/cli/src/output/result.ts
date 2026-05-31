@@ -10,6 +10,7 @@ export type CliCommandName =
   | "search"
   | "show"
   | "version"
+  | "workspace"
   | "unknown";
 
 export type CliSuccessIssueCode =
@@ -23,7 +24,12 @@ export type CliSuccessIssueCode =
   | "cli.pack.inspect.ok"
   | "cli.search.ok"
   | "cli.show.ok"
-  | "cli.version.ok";
+  | "cli.version.ok"
+  | "cli.workspace.create.ok"
+  | "cli.workspace.delete.ok"
+  | "cli.workspace.edit.ok"
+  | "cli.workspace.list.ok"
+  | "cli.workspace.show.ok";
 
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
@@ -106,7 +112,25 @@ export type CliFailureIssueCode =
   | "cli.show.storage.failed"
   | "cli.show.storage.invalid"
   | "cli.show.storage.migration-required"
-  | "cli.show.storage.not-initialized";
+  | "cli.show.storage.not-initialized"
+  | "cli.workspace.library.invalid"
+  | "cli.workspace.name.blank"
+  | "cli.workspace.name.invalid"
+  | "cli.workspace.name.required"
+  | "cli.workspace.storage.failed"
+  | "cli.workspace.storage.invalid"
+  | "cli.workspace.storage.migration-required"
+  | "cli.workspace.storage.not-initialized"
+  | "cli.workspace.storage-path.blank"
+  | "cli.workspace.storage-path.required"
+  | "cli.workspace.subcommand.required"
+  | "cli.workspace.subcommand.unsupported"
+  | "cli.workspace.workspace.duplicate"
+  | "cli.workspace.workspace.not-found"
+  | "cli.workspace.workspace.referenced"
+  | "cli.workspace.workspace-id.blank"
+  | "cli.workspace.workspace-id.invalid"
+  | "cli.workspace.workspace-id.required";
 
 export type CliIssueCode = CliSuccessIssueCode | CliFailureIssueCode;
 

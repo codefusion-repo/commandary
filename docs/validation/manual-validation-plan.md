@@ -125,9 +125,13 @@ The command matrix names existing commands only.
 | `pnpm typecheck` | Run TypeScript validation across workspace packages. | TypeScript checks complete across package scripts. | Command run and summarized result. |
 | `pnpm test` | Run tests across workspace packages. | Package-local tests complete through the root recursive test script. | Command run, package summary, and any failing test names if failure occurs. |
 | `pnpm --filter @commandary/core test` | Run shared core package tests. | Core domain, validation, safety, variables, storage contracts, and import/export tests complete. | Command run and summarized result. |
-| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, and core dependency boundary. | Command run and summarized result. |
+| `pnpm --filter @commandary/core typecheck` | Run shared core package TypeScript validation. | Core package TypeScript checks complete. | Command run and summarized result. |
+| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, and core dependency boundary. | Command run and summarized result. |
+| `pnpm --filter @commandary/cli typecheck` | Run CLI package TypeScript validation. | CLI package TypeScript checks complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node test` | Run Node storage adapter tests. | Storage-node tests complete for adapter contract, round trip, missing file, invalid JSON, unsupported version, and sensitivity handling. | Command run and summarized result. |
+| `pnpm --filter @commandary/storage-node typecheck` | Run Node storage adapter package TypeScript validation. | Storage-node package TypeScript checks complete. | Command run and summarized result. |
 | `pnpm --silent --filter @commandary/cli commandary --help` | Smoke-test CLI foundation help output. | Help output is produced and advertises only implemented foundation commands. | Command run, exit status, and concise help-output summary. |
+| `pnpm --silent --filter @commandary/cli cmdry --help` | Smoke-test CLI foundation help output through the short executable name. | Help output is produced and advertises only implemented foundation commands. | Command run, exit status, and concise help-output summary. |
 | `pnpm --silent --filter @commandary/cli commandary --version` | Smoke-test CLI foundation version output. | Version output is produced without extra product behavior. | Command run, exit status, and concise version-output summary. |
 
 ## Manual Validation Scenarios
@@ -260,12 +264,37 @@ terminal report.
 
 - Confirm help output works through the existing CLI package script.
 - Confirm version output works through the existing CLI package script.
+- Confirm `workspace create <storage-path> <workspace-id> <name>` requires an
+  explicit storage path, normalizes the workspace id and name through shared
+  core helpers, rejects invalid and duplicate ids before saving, validates the
+  updated command library, saves only after successful validation, and prints
+  only the created workspace id and name.
+- Confirm `workspace list <storage-path>` is read-only, preserves stored
+  workspace order, handles an empty workspace collection, and prints safe
+  workspace summaries only.
+- Confirm `workspace show <storage-path> <workspace-id>` is read-only,
+  normalizes the workspace id, fails safely for missing workspaces, and does
+  not print workspace context.
+- Confirm `workspace edit <storage-path> <workspace-id> <name>` updates only
+  the selected workspace name, preserves workspace id, description, context,
+  unrelated commands, other metadata collections, and storage policy, validates
+  before saving, and fails safely for invalid or missing input.
+- Confirm `workspace delete <storage-path> <workspace-id>` removes only one
+  unreferenced workspace metadata record, blocks deletion when saved commands
+  reference the workspace, does not cascade, force, disassociate, or rewrite
+  command references, validates before saving, and fails safely for missing
+  workspaces.
+- Confirm workspace command output does not print command templates, workspace
+  context, raw JSON, storage snapshots, hidden paths, secrets, validation
+  objects, or unrelated command details.
 - Confirm a deliberately unsupported product command argument returns a
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.
 - Confirm help output advertises only implemented commands and does not
-  advertise unimplemented copy, run, import, export, unsupported pack
-  workflows, or secret behavior.
+  advertise unimplemented tag/environment/environment-source commands,
+  command metadata association subcommands, metadata list/search filter
+  subcommands, copy, run, import, export, unsupported pack workflows, or secret
+  behavior.
 - Confirm `pack inspect <pack-json-path>` loads only an explicit command pack
   JSON file path, prints a safe load/parse/validation summary, delegates parse
   and validation to shared core, and does not install, add, execute, copy, run,
@@ -356,10 +385,11 @@ Documentation review should also confirm:
 
 For this validation scope, CLI foundation scenarios cover existing CLI package
 behavior and deferred-command boundaries. Product commands for copy, run,
-import, export, prompts, clipboard access, shell execution, command packs,
-except read-only explicit-path pack inspection, secrets, default storage
-discovery, and package or release behavior are deferred until separately
-scoped.
+import, export, prompts, clipboard access, shell execution, tag/environment
+CLI behavior, command metadata association subcommands, metadata list/search
+filters, command packs except read-only explicit-path pack inspection, secrets,
+default storage discovery, and package or release behavior are deferred until
+separately scoped.
 
 Shared core safety classification is advisory and does not make arbitrary
 shell commands safe. It must not be described as a sandbox or execution

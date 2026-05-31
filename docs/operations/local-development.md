@@ -40,7 +40,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   initialization, minimal command add, initialized-library inspection, safe
   command summary listing, safe command id/title search, minimal command
   detail show, minimal command edit, minimal command delete, read-only command
-  pack JSON inspection, and unknown-command failure.
+  pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
+  and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -140,8 +141,8 @@ pnpm --filter @commandary/cli test
 The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
-add, edit, inspect, list, search, and show commands also require explicit
-caller-provided storage file paths.
+add, edit, delete, inspect, list, search, show, and workspace metadata commands
+also require explicit caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -245,6 +246,64 @@ command template in normal success output and does not copy, execute, resolve
 variables, access the clipboard, use a default app data directory, or read an
 environment variable for the storage path.
 
+Create one workspace metadata record in an initialized command library from an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry workspace create ./commandary-library.json workspace:api API
+```
+
+The long executable name exposes the same workspace create behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary workspace create ./commandary-library.json workspace:api API
+```
+
+List saved workspace metadata from an initialized command library at an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry workspace list ./commandary-library.json
+```
+
+Show one saved workspace metadata record from an initialized command library at
+an explicit storage file path and explicit workspace id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry workspace show ./commandary-library.json workspace:api
+```
+
+Edit one existing workspace name in an initialized command library from an
+explicit storage file path, explicit workspace id, and replacement name:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry workspace edit ./commandary-library.json workspace:api "API Service"
+```
+
+Delete one unreferenced workspace metadata record from an initialized command
+library at an explicit storage file path and explicit workspace id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry workspace delete ./commandary-library.json workspace:api
+```
+
+The long executable name exposes the same workspace list, show, edit, and
+delete behavior through `commandary workspace ...`.
+
+`workspace create` appends a normalized workspace id and name to the existing
+workspace collection, validates the updated command library, saves only after
+successful validation, and prints the created workspace id and name only.
+`workspace list` and `workspace show` are read-only and print safe workspace
+metadata only: workspace count or selected workspace id, name, and optional
+non-sensitive description. They do not print workspace context. `workspace
+edit` updates only the selected workspace name and preserves the workspace id,
+description, context, unrelated metadata, and storage policy. `workspace
+delete` removes only the selected unreferenced workspace metadata record,
+blocks when saved commands reference the workspace, and does not cascade,
+force, disassociate, or rewrite command references. Workspace commands do not
+print command templates, raw JSON, storage snapshots, secrets, hidden paths,
+validation objects, or workspace context.
+
 Inspect an initialized command library from an explicit storage file path:
 
 ```sh
@@ -347,11 +406,13 @@ path discovery.
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
-`init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, and `show` do
-not select a default app data directory or read an environment variable for
-the storage path.
+`init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`, and
+`workspace` subcommands do not select a default app data directory or read an
+environment variable for the storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-copy/run, import/export, and secrets are not implemented yet.
+tag and environment CLI commands, command metadata association subcommands,
+metadata list/search filters, copy/run, import/export, and secrets are not
+implemented yet.
 
 No build command is currently defined.
 
@@ -397,6 +458,24 @@ Operational documentation for storage should preserve these boundaries:
   the explicit file path supplied by the caller, removes the selected command
   id, validates the updated command library, and saves the updated valid
   snapshot back to that path.
+- The current user-facing workspace create workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, appends one
+  validated workspace metadata record, validates the updated command library,
+  and saves the updated valid snapshot back to that path.
+- The current user-facing workspace list workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller and prints safe
+  workspace summaries only.
+- The current user-facing workspace show workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller and prints safe
+  selected workspace detail only.
+- The current user-facing workspace edit workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, updates only
+  the selected workspace name, validates the updated command library, and saves
+  the updated valid snapshot back to that path.
+- The current user-facing workspace delete workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, removes one
+  unreferenced workspace metadata record, validates the updated command
+  library, and saves the updated valid snapshot back to that path.
 - The current user-facing inspect workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe summary
   metadata only.
