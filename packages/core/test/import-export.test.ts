@@ -347,7 +347,11 @@ describe("import/export contract", () => {
             id: "command:deploy",
             commandTemplate: "deploy --value {{runtime_value}} --service {{service_name}}",
             environment: { kind: "baseline", name: "production" },
-            environmentSource: { kind: "user-provided", label: "Manual values" },
+            environmentSource: {
+              id: "source:manual",
+              kind: "user-provided",
+              label: "Manual values",
+            },
           }),
         ],
       },
@@ -726,6 +730,7 @@ function buildCommandLibrary(): CommandLibrary {
   const tag = defineTag({ id: "tag:deploy", label: "deploy" });
   const environment = defineBaselineEnvironment("production");
   const environmentSource = defineEnvironmentSource({
+    id: "source:manual",
     kind: "user-provided",
     label: "Manual values",
   });

@@ -136,7 +136,9 @@ describe("command pack validation foundation", () => {
           tags: [{ id: "tag:test", label: "testing" }],
           workspaces: [{ id: "workspace:test", name: "Test workspace" }],
           environments: [{ kind: "baseline", name: "test" }],
-          environmentSources: [{ kind: "user-provided", label: "Manual" }],
+          environmentSources: [
+            { id: "source:manual", kind: "user-provided", label: "Manual" },
+          ],
           examples: [
             {
               title: "Run unit tests",
@@ -154,7 +156,11 @@ describe("command pack validation foundation", () => {
             tags: [{ id: "tag:test", label: "testing" }],
             workspace: { workspaceId: "workspace:test", label: "Test" },
             environment: { kind: "baseline", name: "test" },
-            environmentSource: { kind: "user-provided", label: "Manual" },
+            environmentSource: {
+              id: "source:manual",
+              kind: "user-provided",
+              label: "Manual",
+            },
             examples: [{ commandTemplate: "pnpm test -- --filter unit" }],
             secretReferences: [
               {

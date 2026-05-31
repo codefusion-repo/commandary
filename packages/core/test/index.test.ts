@@ -37,6 +37,7 @@ describe("core domain model", () => {
     const tag = defineTag({ id: "tag:test", label: "testing" });
     const environment = defineBaselineEnvironment("development");
     const environmentSource = defineEnvironmentSource({
+      id: "source:manual",
       kind: "user-provided",
       label: "Manual values",
     });
@@ -81,7 +82,11 @@ describe("core domain model", () => {
       commandTemplate: "pnpm test -- --filter {{test_filter}}",
       workspace: { workspaceId: "workspace:web-app", label: "Web App" },
       environment: { kind: "baseline", name: "development" },
-      environmentSource: { kind: "user-provided", label: "Manual values" },
+      environmentSource: {
+        id: "source:manual",
+        kind: "user-provided",
+        label: "Manual values",
+      },
       safety: {
         classification: {
           riskLevel: "unclassified",
@@ -153,6 +158,7 @@ describe("core domain model", () => {
 
   it("keeps copy and run intents as separate product concepts", () => {
     const environmentSource = defineEnvironmentSource({
+      id: "source:local-environment",
       kind: "local-environment",
       label: "Visible local environment source",
     });
@@ -197,6 +203,7 @@ describe("core domain model", () => {
     const tag = defineTag({ id: "tag:test", label: "testing" });
     const environment = defineBaselineEnvironment("test");
     const environmentSource = defineEnvironmentSource({
+      id: "source:manual-test",
       kind: "user-provided",
       label: "Manual test values",
     });

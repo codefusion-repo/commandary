@@ -424,6 +424,7 @@ describe("cli pack inspect command", () => {
           storageMetadata: "SHOULD_NOT_PRINT_STORAGE_METADATA",
           environmentSources: [
             {
+              id: "source:manual-production",
               kind: "user-provided",
               label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
             },
