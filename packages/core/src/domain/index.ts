@@ -52,13 +52,18 @@ export type {
 
 export {
   createEnvironmentMetadataSummary,
+  createEnvironmentSourceSummary,
   defineBaselineEnvironment,
   defineCustomEnvironment,
   defineEnvironmentSource,
   detectProductionLikeEnvironmentMetadata,
   ENVIRONMENT_DESCRIPTION_MAX_LENGTH,
+  ENVIRONMENT_SOURCE_DESCRIPTION_MAX_LENGTH,
+  ENVIRONMENT_SOURCE_LABEL_MAX_LENGTH,
   normalizeEnvironmentMetadata,
+  normalizeEnvironmentSource,
   validateEnvironmentMetadataInput,
+  validateEnvironmentSourceInput,
 } from "./environment.ts";
 export type {
   BaselineEnvironmentMetadata,
@@ -75,16 +80,25 @@ export type {
   EnvironmentMetadataValidationResult,
   EnvironmentSource,
   EnvironmentSourceInput,
+  EnvironmentSourceIssue,
+  EnvironmentSourceIssueCode,
+  EnvironmentSourceIssueField,
   EnvironmentSourceKind,
+  EnvironmentSourceNormalizationResult,
+  EnvironmentSourceSummary,
+  EnvironmentSourceValidationResult,
   InvalidEnvironmentMetadataNormalizationResult,
+  InvalidEnvironmentSourceNormalizationResult,
   NormalizedBaselineEnvironmentMetadata,
   NormalizedCustomEnvironmentMetadata,
   NormalizedEnvironmentMetadata,
+  NormalizedEnvironmentSource,
   ProductionLikeEnvironmentResult,
   ProductionLikeEnvironmentSignal,
   ProductionLikeEnvironmentSignalCode,
   ProductionLikeEnvironmentSignalSource,
   ValidEnvironmentMetadataNormalizationResult,
+  ValidEnvironmentSourceNormalizationResult,
 } from "./environment.ts";
 
 export {
