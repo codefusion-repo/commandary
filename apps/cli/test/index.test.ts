@@ -117,6 +117,12 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary show <storage-path> <command-id>",
     );
+    expect(helpText).toContain(
+      "  cmdry command workspace set <storage-path> <command-id> <workspace-id>",
+    );
+    expect(helpText).toContain(
+      "  commandary command workspace clear <storage-path> <command-id>",
+    );
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(

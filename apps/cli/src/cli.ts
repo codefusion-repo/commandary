@@ -1,6 +1,7 @@
 import { createAddResult } from "./commands/add.ts";
 import { createDeleteResult } from "./commands/delete.ts";
 import { createEditResult } from "./commands/edit.ts";
+import { createCommandResult } from "./commands/command.ts";
 import { createEnvironmentResult } from "./commands/environment.ts";
 import { createHelpResult } from "./commands/help.ts";
 import { createInitResult } from "./commands/init.ts";
@@ -23,6 +24,7 @@ export type ParsedCliCommandName =
   | "add"
   | "delete"
   | "edit"
+  | "command"
   | "environment"
   | "help"
   | "init"
@@ -58,6 +60,9 @@ export interface ParsedCliCommand {
   readonly tagSubcommand?: string;
   readonly tagId?: string;
   readonly tagLabel?: string;
+  readonly commandWorkspaceSubcommand?: string;
+  readonly commandCommandId?: string;
+  readonly commandWorkspaceId?: string;
   readonly workspaceSubcommand?: string;
   readonly workspaceId?: string;
   readonly workspaceName?: string;
@@ -91,6 +96,7 @@ const AVAILABLE_COMMANDS = [
   "add",
   "delete",
   "edit",
+  "command",
   "environment",
   "help",
   "init",
@@ -145,6 +151,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
 
     if (firstArgument === "environment") {
       return parseEnvironmentCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "command") {
+      return parseCommandMetadataCommand(remainingArguments, rawArguments);
     }
 
     if (firstArgument === "pack") {
@@ -336,6 +346,21 @@ export async function routeCliCommand(
           : { storagePath: parsed.storagePath }),
         ...(parsed.tagId === undefined ? {} : { tagId: parsed.tagId }),
         ...(parsed.tagLabel === undefined ? {} : { label: parsed.tagLabel }),
+      });
+    case "command":
+      return createCommandResult({
+        ...(parsed.commandWorkspaceSubcommand === undefined
+          ? {}
+          : { workspaceSubcommand: parsed.commandWorkspaceSubcommand }),
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandCommandId === undefined
+          ? {}
+          : { commandId: parsed.commandCommandId }),
+        ...(parsed.commandWorkspaceId === undefined
+          ? {}
+          : { workspaceId: parsed.commandWorkspaceId }),
       });
     case "version":
       return createVersionResult();
@@ -741,6 +766,187 @@ function parseWorkspaceCommand(
     workspaceId,
     workspaceName,
   );
+}
+
+function parseCommandMetadataCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [subcommand] = remainingArguments;
+
+  if (subcommand?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for command: ${subcommand}. ` +
+        "Use `cmdry command workspace <set|clear> ...`.",
+      rawArguments,
+      unknownArguments: [subcommand],
+    });
+  }
+
+  if (subcommand === undefined) {
+    return parsedCommand("command", "command", rawArguments);
+  }
+
+  if (subcommand === "workspace") {
+    return parseCommandMetadataWorkspaceCommand(remainingArguments, rawArguments);
+  }
+
+  return parsedCommandMetadataWorkspaceCommand(rawArguments, subcommand);
+}
+
+function parseCommandMetadataWorkspaceCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [_, subcommand, storagePath, commandId, workspaceId, unexpectedArgument] =
+    remainingArguments;
+
+  if (subcommand?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for command workspace: ${subcommand}. ` +
+        "Use `cmdry command workspace <set|clear> ...`.",
+      rawArguments,
+      unknownArguments: [subcommand],
+    });
+  }
+
+  if (subcommand === undefined) {
+    return parsedCommandMetadataWorkspaceCommand(rawArguments);
+  }
+
+  if (subcommand === "set") {
+    if (storagePath?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command workspace set: ${storagePath}. ` +
+          "Use `cmdry command workspace <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [storagePath],
+      });
+    }
+
+    if (commandId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command workspace set command id: ${commandId}. ` +
+          "Use `cmdry command workspace <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [commandId],
+      });
+    }
+
+    if (workspaceId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command workspace set workspace id: ${workspaceId}. ` +
+          "Use `cmdry command workspace set <storage-path> <command-id> <workspace-id>`.",
+        rawArguments,
+        unknownArguments: [workspaceId],
+      });
+    }
+
+    if (unexpectedArgument !== undefined) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for command workspace set.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedCommandMetadataWorkspaceCommand(
+      rawArguments,
+      subcommand,
+      storagePath,
+      commandId,
+      workspaceId,
+    );
+  }
+
+  if (subcommand === "clear") {
+    if (storagePath?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command workspace clear: ${storagePath}. ` +
+          "Use `cmdry command workspace <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [storagePath],
+      });
+    }
+
+    if (commandId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command workspace clear command id: ${commandId}. ` +
+          "Use `cmdry command workspace <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [commandId],
+      });
+    }
+
+    if (workspaceId !== undefined || unexpectedArgument !== undefined) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for command workspace clear.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedCommandMetadataWorkspaceCommand(
+      rawArguments,
+      subcommand,
+      storagePath,
+      commandId,
+    );
+  }
+
+  return parsedCommandMetadataWorkspaceCommand(
+    rawArguments,
+    subcommand,
+    storagePath,
+    commandId,
+    workspaceId,
+  );
+}
+
+function parsedCommandMetadataWorkspaceCommand(
+  rawArguments: readonly string[],
+  commandWorkspaceSubcommand?: string,
+  storagePath?: string,
+  commandCommandId?: string,
+  commandWorkspaceId?: string,
+): ParsedCliCommand {
+  return Object.freeze({
+    ok: true,
+    commandName: "command",
+    source: "command",
+    rawArguments: Object.freeze([...rawArguments]),
+    ...(commandWorkspaceSubcommand === undefined
+      ? {}
+      : { commandWorkspaceSubcommand }),
+    ...(storagePath === undefined ? {} : { storagePath }),
+    ...(commandCommandId === undefined ? {} : { commandCommandId }),
+    ...(commandWorkspaceId === undefined ? {} : { commandWorkspaceId }),
+  });
 }
 
 function parsePackCommand(
