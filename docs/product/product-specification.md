@@ -762,6 +762,18 @@ The current CLI foundation supports:
   remove one unreferenced environment metadata record, block deletion when
   saved commands reference the environment, validate the updated library, save
   the valid updated snapshot, and print the deleted environment id only.
+- `environment source create <storage-path> <source-id> <kind> <label>` to read an
+  initialized command-library storage snapshot from an explicit caller-provided
+  file path, append one normalized environment source metadata record, validate
+  the updated library, save the valid updated snapshot, and print the source id,
+  kind, and label only.
+- `environment source list <storage-path>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path and
+  print safe environment source summaries only, preserving stored environment
+  source order.
+- `environment source show <storage-path> <source-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path
+  and print safe selected environment source detail only.
 - `pack inspect <pack-json-path>` to load one explicit command pack JSON file
   through the Node adapter, delegate parse and validation behavior to shared
   core, and print a safe deterministic load, parse, and validation summary
@@ -779,14 +791,14 @@ metadata beyond command id/title, print variable/default/environment metadata
 in show output, print command templates in normal edit or delete success
 output, print command templates or workspace context in workspace metadata
 output, print command templates or unrelated command details in tag metadata
-output, print command templates, raw environment values, raw
-environment-source values, or unrelated command details in environment
-metadata output, copy or run from show output, copy or run from edit output,
-copy or run from delete output, implement environment-source CLI commands,
-implement command metadata association subcommands, implement list/search
-metadata filter subcommands, call import/export behavior, install command
-packs, add/apply command packs, select a default pack path, or read an
-environment variable for pack path discovery.
+output, print command templates, raw environment values, raw environment-source
+values, or unrelated command details in environment metadata output, copy or run
+from show output, copy or run from edit output, copy or run from delete output,
+implement environment source metadata association subcommands, implement command
+metadata association subcommands, implement list/search metadata filter
+subcommands, call import/export behavior, install command packs, add/apply
+command packs, select a default pack path, or read an environment variable for
+pack path discovery.
 
 Future CLI behavior at product level includes:
 

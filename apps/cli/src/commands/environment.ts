@@ -1,7 +1,9 @@
 import {
   createEnvironmentMetadataView,
+  createEnvironmentSourceMetadataView,
   defineCommandLibrary,
   findMetadataDeleteBlockers,
+  normalizeEnvironmentSource,
   normalizeEnvironmentMetadata,
   normalizeMetadataId,
   validateCommandLibrary,
@@ -12,6 +14,9 @@ import type {
   EnvironmentMetadata,
   EnvironmentMetadataView,
   NormalizedEnvironmentMetadata,
+  EnvironmentSource,
+  NormalizedEnvironmentSource,
+  EnvironmentSourceMetadataView,
   StorageResult,
 } from "@commandary/core";
 
@@ -29,11 +34,17 @@ export type EnvironmentSubcommand =
   | "edit"
   | "delete";
 
+export type EnvironmentSourceSubcommand = "create" | "list" | "show";
+
 export interface CreateEnvironmentResultInput {
   readonly subcommand?: string;
   readonly storagePath?: string;
   readonly environmentId?: string;
   readonly name?: string;
+  readonly sourceSubcommand?: string;
+  readonly sourceId?: string;
+  readonly sourceKind?: string;
+  readonly sourceLabel?: string;
 }
 
 export const ENVIRONMENT_USAGE_OUTPUT =
@@ -48,6 +59,14 @@ export const ENVIRONMENT_EDIT_USAGE_OUTPUT =
   "Usage: cmdry environment edit <storage-path> <environment-id> <name>";
 export const ENVIRONMENT_DELETE_USAGE_OUTPUT =
   "Usage: cmdry environment delete <storage-path> <environment-id>";
+export const ENVIRONMENT_SOURCE_USAGE_OUTPUT =
+  "Usage: cmdry environment source <create|list|show> ...";
+export const ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT =
+  "Usage: cmdry environment source create <storage-path> <source-id> <kind> <label>";
+export const ENVIRONMENT_SOURCE_LIST_OUTPUT =
+  "Usage: cmdry environment source list <storage-path>";
+export const ENVIRONMENT_SOURCE_SHOW_OUTPUT =
+  "Usage: cmdry environment source show <storage-path> <source-id>";
 
 const ENVIRONMENT_SUBCOMMANDS = [
   "create",
@@ -56,6 +75,8 @@ const ENVIRONMENT_SUBCOMMANDS = [
   "edit",
   "delete",
 ] as const;
+
+const ENVIRONMENT_SOURCE_SUBCOMMANDS = ["create", "list", "show"] as const;
 
 const BASELINE_ENVIRONMENT_IDS = [
   "environment:local",
@@ -67,6 +88,11 @@ const BASELINE_ENVIRONMENT_IDS = [
 
 interface NormalizedEnvironmentCollection {
   readonly environments: readonly NormalizedEnvironmentMetadata[];
+  readonly duplicateId?: string;
+}
+
+interface NormalizedEnvironmentSourceCollection {
+  readonly environmentSources: readonly NormalizedEnvironmentSource[];
   readonly duplicateId?: string;
 }
 
@@ -82,6 +108,10 @@ export async function createEnvironmentResult(
         ENVIRONMENT_USAGE_OUTPUT,
       ],
     });
+  }
+
+  if (input.subcommand === "source") {
+    return createEnvironmentSourceResult(input);
   }
 
   if (!isEnvironmentSubcommand(input.subcommand)) {
@@ -107,6 +137,673 @@ export async function createEnvironmentResult(
     case "delete":
       return createEnvironmentDeleteResult(input);
   }
+}
+
+async function createEnvironmentSourceResult(
+  input: CreateEnvironmentResultInput,
+): Promise<CliResult> {
+  if (input.sourceSubcommand === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.subcommand.required",
+      stderr: [
+        "Environment source requires a subcommand.",
+        ENVIRONMENT_SOURCE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (!isEnvironmentSourceSubcommand(input.sourceSubcommand)) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.subcommand.unsupported",
+      stderr: [
+        "Environment source subcommand is not supported.",
+        ENVIRONMENT_SOURCE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  switch (input.sourceSubcommand) {
+    case "create":
+      return createEnvironmentSourceCreateResult(input);
+    case "list":
+      return createEnvironmentSourceListResult(input);
+    case "show":
+      return createEnvironmentSourceShowResult(input);
+  }
+}
+
+async function createEnvironmentSourceCreateResult(
+  input: CreateEnvironmentResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateEnvironmentSourceMutationInput(
+    input,
+    "create",
+    ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, source } =
+    inputFailureFreeEnvironmentSourceMutation(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return sourceStorageFailureToCliResult(loadResult, "load");
+  }
+
+  const existingSources = normalizeEnvironmentSourceCollection(
+    loadResult.value.library.environmentSources,
+  );
+  if (existingSources.duplicateId !== undefined) {
+    return invalidEnvironmentSourceCollectionFailure(
+      existingSources.duplicateId,
+    );
+  }
+
+  const duplicateSource = existingSources.environmentSources.some(
+    (candidate) => candidate.id === source.id,
+  );
+  if (duplicateSource) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source.duplicate",
+      stderr: [
+        "Environment source ID already exists in the command library.",
+        "Environment source create will not save duplicate environment source ids.",
+      ],
+    });
+  }
+
+  const updatedLibrary = defineCommandLibrary({
+    ...loadResult.value.library,
+    environmentSources: [...loadResult.value.library.environmentSources, source],
+  });
+  const libraryFailure = validateUpdatedEnvironmentSourceLibrary(updatedLibrary);
+  if (libraryFailure !== undefined) {
+    return libraryFailure;
+  }
+
+  const saveResult = await saveCliCommandLibrary({
+    storagePath,
+    snapshot: {
+      ...loadResult.value,
+      library: updatedLibrary,
+    },
+  });
+
+  if (!saveResult.ok) {
+    return sourceStorageFailureToCliResult(saveResult, "save");
+  }
+
+  return cliSuccess({
+    commandName: "environment",
+    issueCode: "cli.environment.source.create.ok",
+    stdout: [
+      "Created environment source.",
+      `Source ID: ${source.id}`,
+      `Kind: ${source.kind}`,
+      `Label: ${source.label}`,
+    ],
+  });
+}
+
+async function createEnvironmentSourceListResult(
+  input: CreateEnvironmentResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateEnvironmentSourceStoragePathInput(
+    input,
+    "list",
+    ENVIRONMENT_SOURCE_LIST_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const storagePath = input.storagePath as string;
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return sourceStorageFailureToCliResult(loadResult, "load");
+  }
+
+  const views = createEnvironmentSourceViews(loadResult.value.library.environmentSources);
+  if (!views.valid) {
+    return views.failure;
+  }
+
+  return cliSuccess({
+    commandName: "environment",
+    issueCode: "cli.environment.source.list.ok",
+    stdout: createEnvironmentSourceListOutput(views.views),
+  });
+}
+
+async function createEnvironmentSourceShowResult(
+  input: CreateEnvironmentResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateEnvironmentSourceLookupInput(
+    input,
+    "show",
+    ENVIRONMENT_SOURCE_SHOW_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, sourceId } = inputFailureFreeEnvironmentSourceLookup(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return sourceStorageFailureToCliResult(loadResult, "load");
+  }
+
+  const selected = findEnvironmentSourceByNormalizedId(
+    loadResult.value.library.environmentSources,
+    sourceId,
+  );
+  if (!selected.valid) {
+    return selected.failure;
+  }
+
+  if (selected.source === undefined) {
+    return environmentSourceNotFoundFailure("show");
+  }
+
+  const view = createEnvironmentSourceMetadataView(selected.source);
+  if (!view.valid) {
+    return invalidEnvironmentSourceViewFailure();
+  }
+
+  return cliSuccess({
+    commandName: "environment",
+    issueCode: "cli.environment.source.show.ok",
+    stdout: createEnvironmentSourceDetailOutput(view.view),
+  });
+}
+
+function normalizeEnvironmentSourceCollection(
+  sourceMetadata: readonly EnvironmentSource[],
+): NormalizedEnvironmentSourceCollection {
+  const environmentSources = sourceMetadata.map((source) => {
+    const normalized = normalizeEnvironmentSource(source);
+    if (!normalized.valid) {
+      return undefined;
+    }
+
+    return normalized.environmentSource;
+  });
+
+  const seen = new Set<string>();
+  for (const source of environmentSources) {
+    if (source === undefined) {
+      return {
+        environmentSources: [],
+        duplicateId: "invalid",
+      };
+    }
+
+    if (seen.has(source.id)) {
+      return {
+        environmentSources: [],
+        duplicateId: source.id,
+      };
+    }
+
+    seen.add(source.id);
+  }
+
+  return {
+    environmentSources: Object.freeze(
+      environmentSources as readonly NormalizedEnvironmentSource[],
+    ),
+  };
+}
+
+function findEnvironmentSourceByNormalizedId(
+  environmentSources: readonly EnvironmentSource[],
+  sourceId: string,
+): {
+  readonly valid: true;
+  readonly index?: number;
+  readonly source?: NormalizedEnvironmentSource;
+} | {
+  readonly valid: false;
+  readonly failure: CliResult;
+} {
+  const normalizedCollection = normalizeEnvironmentSourceCollection(
+    environmentSources,
+  );
+
+  if (normalizedCollection.duplicateId !== undefined) {
+    return {
+      valid: false,
+      failure: invalidEnvironmentSourceCollectionFailure(
+        normalizedCollection.duplicateId,
+      ),
+    };
+  }
+
+  const index = normalizedCollection.environmentSources.findIndex(
+    (source) => source.id === sourceId,
+  );
+
+  if (index === -1) {
+    return { valid: true };
+  }
+
+  const source = normalizedCollection.environmentSources[index];
+  if (source === undefined) {
+    return { valid: true };
+  }
+
+  return {
+    valid: true,
+    index,
+    source,
+  };
+}
+
+function createEnvironmentSourceViews(
+  environmentSources: readonly EnvironmentSource[],
+): {
+  readonly valid: true;
+  readonly views: readonly EnvironmentSourceMetadataView[];
+} | {
+  readonly valid: false;
+  readonly failure: CliResult;
+} {
+  const normalizedCollection = normalizeEnvironmentSourceCollection(
+    environmentSources,
+  );
+
+  if (normalizedCollection.duplicateId !== undefined) {
+    return {
+      valid: false,
+      failure: invalidEnvironmentSourceCollectionFailure(
+        normalizedCollection.duplicateId,
+      ),
+    };
+  }
+
+  const views = normalizedCollection.environmentSources.map((source) => {
+    const view = createEnvironmentSourceMetadataView(source);
+    if (!view.valid) {
+      return undefined;
+    }
+
+    return view.view;
+  });
+
+  if (views.some((view) => view === undefined)) {
+    return {
+      valid: false,
+      failure: invalidEnvironmentSourceViewFailure(),
+    };
+  }
+
+  return {
+    valid: true,
+    views: Object.freeze(views as readonly EnvironmentSourceMetadataView[]),
+  };
+}
+
+function createEnvironmentSourceListOutput(
+  views: readonly EnvironmentSourceMetadataView[],
+): readonly string[] {
+  const countLine = `Environment source count: ${views.length}`;
+
+  if (views.length === 0) {
+    return [
+      countLine,
+      "No environment sources saved yet.",
+    ];
+  }
+
+  return [
+    countLine,
+    ...views.flatMap((view) => {
+      const summary = view.summary;
+      const header = [
+        summary.id,
+        summary.kind,
+        ...(summary.label === undefined ? [] : [summary.label]),
+      ].join(" - ");
+
+      return [
+        `- ${header}`,
+        ...(summary.description === undefined
+          ? []
+          : [`  Description: ${summary.description}`]),
+      ];
+    }),
+  ];
+}
+
+function createEnvironmentSourceDetailOutput(
+  view: EnvironmentSourceMetadataView,
+): readonly string[] {
+  return [
+    `Source ID: ${view.detail.id}`,
+    `Kind: ${view.detail.kind}`,
+    `Label: ${view.detail.label}`,
+    ...(view.detail.description === undefined
+      ? []
+      : [`Description: ${view.detail.description}`]),
+  ];
+}
+
+function validateEnvironmentSourceStoragePathInput(
+  input: CreateEnvironmentResultInput,
+  action: EnvironmentSourceSubcommand | "create",
+  usage: string,
+): CliResult | undefined {
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.storage-path.required",
+      stderr: [
+        `Environment source ${action} requires an explicit storage path.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.storage-path.blank",
+      stderr: [
+        `Environment source ${action} storage path must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for environment source ${action}.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [input.storagePath],
+    });
+  }
+
+  return undefined;
+}
+
+function validateEnvironmentSourceLookupInput(
+  input: CreateEnvironmentResultInput,
+  action: "show",
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateEnvironmentSourceStoragePathInput(
+    input,
+    action,
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  if (input.sourceId === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source-id.required",
+      stderr: [
+        `Environment source ${action} requires an explicit source id.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceId.trim().length === 0) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source-id.blank",
+      stderr: [
+        `Environment source ${action} id must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceId.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for environment source ${action} source id.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [input.sourceId],
+    });
+  }
+
+  const normalized = normalizeEnvironmentSourceIdInput(input.sourceId);
+  if (normalized === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source-id.invalid",
+      stderr: [
+        `Environment source ${action} id is not valid.`,
+        usage,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
+function validateEnvironmentSourceMutationInput(
+  input: CreateEnvironmentResultInput,
+  action: "create",
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateEnvironmentSourceStoragePathInput(
+    input,
+    action,
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  if (input.sourceId === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source-id.required",
+      stderr: [
+        `Environment source ${action} requires an explicit source id.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceId.trim().length === 0) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.source-id.blank",
+      stderr: [
+        `Environment source ${action} id must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceId.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for environment source ${action} source id.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [input.sourceId],
+    });
+  }
+
+  if (input.sourceKind === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.kind.required",
+      stderr: [
+        `Environment source ${action} requires an explicit source kind.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceKind.trim().length === 0) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.kind.blank",
+      stderr: [
+        `Environment source ${action} kind must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceLabel === undefined) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.label.required",
+      stderr: [
+        `Environment source ${action} requires an explicit source label.`,
+        usage,
+      ],
+    });
+  }
+
+  if (input.sourceLabel.trim().length === 0) {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.label.blank",
+      stderr: [
+        `Environment source ${action} label must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  const normalized = normalizeEnvironmentSourceForMutation(
+    input.sourceId,
+    input.sourceKind,
+    input.sourceLabel,
+  );
+
+  if (!normalized.valid) {
+    const idInvalid = normalized.issues.some((issue) => issue.field === "id");
+    const kindInvalid = normalized.issues.some((issue) =>
+      issue.field === "kind",
+    );
+    const labelInvalid = normalized.issues.some((issue) =>
+      issue.field === "label",
+    );
+
+    return cliFailure({
+      commandName: "environment",
+      issueCode: idInvalid
+        ? "cli.environment.source.source-id.invalid"
+        : kindInvalid
+          ? "cli.environment.source.kind.invalid"
+          : labelInvalid
+            ? "cli.environment.source.label.invalid"
+            : "cli.environment.source.library.invalid",
+      stderr: [
+        idInvalid
+          ? "Environment source id is not valid."
+          : kindInvalid
+            ? "Environment source kind is not valid."
+            : labelInvalid
+              ? "Environment source label is not valid."
+              : "Environment source is not valid.",
+        `Validation issue: ${normalized.issues[0]?.code ?? "unknown"}`,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
+function inputFailureFreeEnvironmentSourceMutation(
+  input: CreateEnvironmentResultInput,
+): {
+  readonly storagePath: string;
+  readonly source: NormalizedEnvironmentSource;
+} {
+  const normalized = normalizeEnvironmentSourceForMutation(
+    input.sourceId,
+    input.sourceKind,
+    input.sourceLabel,
+  );
+
+  if (!normalized.valid) {
+    throw new Error(
+      "Environment source mutation input should be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath as string,
+    source: Object.freeze({
+      id: normalized.environmentSource.id,
+      kind: normalized.environmentSource.kind,
+      ...(normalized.environmentSource.label === undefined
+        ? {}
+        : { label: normalized.environmentSource.label }),
+    }),
+  };
+}
+
+function inputFailureFreeEnvironmentSourceLookup(
+  input: CreateEnvironmentResultInput,
+): {
+  readonly storagePath: string;
+  readonly sourceId: string;
+} {
+  const sourceId = normalizeEnvironmentSourceIdInput(input.sourceId);
+
+  if (sourceId === undefined) {
+    throw new Error(
+      "Environment source lookup input should be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath as string,
+    sourceId,
+  };
+}
+
+function normalizeEnvironmentSourceForMutation(
+  sourceId: unknown,
+  sourceKind: unknown,
+  sourceLabel: unknown,
+): ReturnType<typeof normalizeEnvironmentSource> {
+  return normalizeEnvironmentSource({
+    id: sourceId,
+    kind: sourceKind,
+    label: sourceLabel,
+  });
+}
+
+function normalizeEnvironmentSourceIdInput(value: unknown): string | undefined {
+  const result = normalizeMetadataId({
+    kind: "environment-source",
+    id: value,
+  });
+
+  return result.valid ? result.normalizedId : undefined;
 }
 
 async function createEnvironmentCreateResult(
@@ -880,6 +1577,24 @@ function validateUpdatedEnvironmentLibrary(
   });
 }
 
+function validateUpdatedEnvironmentSourceLibrary(
+  library: CommandLibrary,
+): CliResult | undefined {
+  const validation = validateCommandLibrary(library);
+  if (validation.valid) {
+    return undefined;
+  }
+
+  return cliFailure({
+    commandName: "environment",
+    issueCode: "cli.environment.source.library.invalid",
+    stderr: [
+      "Updated command library is not valid.",
+      `Validation issue: ${validation.issues[0]?.code ?? "unknown"}`,
+    ],
+  });
+}
+
 function invalidEnvironmentCollectionFailure(metadataId: string): CliResult {
   return cliFailure({
     commandName: "environment",
@@ -893,6 +1608,19 @@ function invalidEnvironmentCollectionFailure(metadataId: string): CliResult {
   });
 }
 
+function invalidEnvironmentSourceCollectionFailure(metadataId: string): CliResult {
+  return cliFailure({
+    commandName: "environment",
+    issueCode: "cli.environment.source.library.invalid",
+    stderr: [
+      "Environment source metadata collection is not valid.",
+      metadataId === "invalid"
+        ? "Validation issue: environment_source.input.not_object"
+        : "Validation issue: environment.source.id.duplicate",
+    ],
+  });
+}
+
 function invalidEnvironmentViewFailure(): CliResult {
   return cliFailure({
     commandName: "environment",
@@ -900,6 +1628,17 @@ function invalidEnvironmentViewFailure(): CliResult {
     stderr: [
       "Environment metadata could not be rendered safely.",
       "Validation issue: metadata_view.environment.invalid",
+    ],
+  });
+}
+
+function invalidEnvironmentSourceViewFailure(): CliResult {
+  return cliFailure({
+    commandName: "environment",
+    issueCode: "cli.environment.source.library.invalid",
+    stderr: [
+      "Environment source metadata could not be rendered safely.",
+      "Validation issue: metadata_view.environment_source.invalid",
     ],
   });
 }
@@ -927,6 +1666,19 @@ function environmentNotFoundFailure(
     stderr: [
       "Environment ID was not found in the command library.",
       `Environment ${action} requires an explicit environment id from the selected library.`,
+    ],
+  });
+}
+
+function environmentSourceNotFoundFailure(
+  action: "show",
+): CliResult {
+  return cliFailure({
+    commandName: "environment",
+    issueCode: "cli.environment.source.source.not-found",
+    stderr: [
+      "Environment source ID was not found in the command library.",
+      `Environment source ${action} requires an explicit source id from the selected library.`,
     ],
   });
 }
@@ -1009,6 +1761,66 @@ function storageFailureToCliResult(
   });
 }
 
+function sourceStorageFailureToCliResult(
+  result: StorageResult<CommandLibraryStorageSnapshot>,
+  operation: "load" | "save",
+): CliResult {
+  if (result.ok) {
+    throw new Error("Storage failure mapper received a successful result.");
+  }
+
+  if (result.error.code === "storage.not-initialized") {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.storage.not-initialized",
+      stderr: [
+        "Storage has not been initialized at the provided path.",
+        "Run `cmdry init <storage-path>` first.",
+        `Storage error: ${result.error.code}`,
+      ],
+    });
+  }
+
+  if (result.error.code === "storage.snapshot.invalid") {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.storage.invalid",
+      stderr: [
+        "Storage file is not a valid initialized Commandary library.",
+        `Storage error: ${result.error.code}`,
+      ],
+    });
+  }
+
+  if (result.error.code === "storage.migration.required") {
+    return cliFailure({
+      commandName: "environment",
+      issueCode: "cli.environment.source.storage.migration-required",
+      stderr: [
+        "Storage file uses an unsupported Commandary storage version.",
+        `Storage error: ${result.error.code}`,
+      ],
+    });
+  }
+
+  return cliFailure({
+    commandName: "environment",
+    issueCode: "cli.environment.source.storage.failed",
+    stderr: [
+      operation === "load"
+        ? "Unable to load environment source metadata at the provided storage path."
+        : "Unable to save environment source metadata at the provided storage path.",
+      `Storage error: ${result.error.code}`,
+    ],
+  });
+}
+
 function isEnvironmentSubcommand(value: string): value is EnvironmentSubcommand {
   return (ENVIRONMENT_SUBCOMMANDS as readonly string[]).includes(value);
+}
+
+function isEnvironmentSourceSubcommand(
+  value: string,
+): value is EnvironmentSourceSubcommand {
+  return (ENVIRONMENT_SOURCE_SUBCOMMANDS as readonly string[]).includes(value);
 }

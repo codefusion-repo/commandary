@@ -35,11 +35,16 @@ export {
   ENVIRONMENT_LIST_USAGE_OUTPUT,
   ENVIRONMENT_SHOW_USAGE_OUTPUT,
   ENVIRONMENT_USAGE_OUTPUT,
+  ENVIRONMENT_SOURCE_USAGE_OUTPUT,
+  ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+  ENVIRONMENT_SOURCE_LIST_OUTPUT,
+  ENVIRONMENT_SOURCE_SHOW_OUTPUT,
   createEnvironmentResult,
 } from "./commands/environment.ts";
 export type {
   CreateEnvironmentResultInput,
   EnvironmentSubcommand,
+  EnvironmentSourceSubcommand,
 } from "./commands/environment.ts";
 export { HELP_LINES, createHelpResult } from "./commands/help.ts";
 export {
