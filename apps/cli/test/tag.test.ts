@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -35,6 +37,8 @@ import {
 } from "../src/index.js";
 
 const testRoot = join("test", ".tmp", "cli-tag");
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const pnpmExecutable = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 let testCounter = 0;
 
 beforeEach(async () => {
@@ -105,7 +109,7 @@ describe("cli tag command", () => {
     expectSafeTagOutput(result.stdout.join("\n"));
   });
 
-  it("uses the same runCli internals for commandary tag create behavior", async () => {
+  it("uses runCli internals for tag create behavior", async () => {
     const storagePath = nextStorageFilePath("commandary-create");
     await initializeCliCommandLibrary({ storagePath });
 
@@ -129,6 +133,74 @@ describe("cli tag command", () => {
         label: "Web",
       },
     ]);
+  });
+
+  it("invokes the commandary script for tag create and show behavior", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-process-create");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const create = await runCommandaryScript([
+      "tag",
+      "create",
+      storagePath,
+      " Tag:OPS ",
+      " Ops ",
+    ]);
+    const show = await runCommandaryScript([
+      "tag",
+      "show",
+      storagePath,
+      " tag:ops ",
+    ]);
+
+    expect(create).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Created tag.",
+        "Tag ID: tag:ops",
+        "Label: Ops",
+      ],
+      stderr: [],
+    });
+    expect(show).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Tag ID: tag:ops",
+        "Label: Ops",
+      ],
+      stderr: [],
+    });
+    expect((await readStoredSnapshot(storagePath)).library.tags).toEqual([
+      {
+        id: "tag:ops",
+        label: "Ops",
+      },
+    ]);
+    expectSafeTagOutput(create.stdout.join("\n"));
+    expectSafeTagOutput(show.stdout.join("\n"));
+  });
+
+  it("commandary tag create exits non-zero for missing args without mutating storage", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-process-failure");
+    await initializeCliCommandLibrary({ storagePath });
+    const beforeFailure = await readFile(storagePath, "utf8");
+
+    const result = await runCommandaryScript([
+      "tag",
+      "create",
+      storagePath,
+    ]);
+
+    expect(result).toEqual({
+      exitCode: 1,
+      stdout: [],
+      stderr: [
+        "Tag create requires an explicit tag id.",
+        TAG_CREATE_USAGE_OUTPUT,
+      ],
+    });
+    expect(await readFile(storagePath, "utf8")).toBe(beforeFailure);
+    expectSafeTagOutput(result.stderr.join("\n"));
   });
 
   it("fails safely when tag command or subcommand input is unsupported", async () => {
@@ -935,6 +1007,61 @@ function expectSafeTagOutput(outputText: string): void {
 function nextStorageFilePath(label: string): string {
   testCounter += 1;
   return join(testRoot, `${label}-${testCounter}`, "library.json");
+}
+
+function absoluteStorageFilePath(label: string): string {
+  return join(process.cwd(), nextStorageFilePath(label));
+}
+
+interface CommandaryScriptResult {
+  readonly exitCode: number | null;
+  readonly stdout: readonly string[];
+  readonly stderr: readonly string[];
+}
+
+function runCommandaryScript(
+  args: readonly string[],
+): Promise<CommandaryScriptResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      pnpmExecutable,
+      [
+        "--silent",
+        "--filter",
+        "@commandary/cli",
+        "commandary",
+        ...args,
+      ],
+      {
+        cwd: repoRoot,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      resolve({
+        exitCode,
+        stdout: outputLines(stdout),
+        stderr: outputLines(stderr),
+      });
+    });
+  });
+}
+
+function outputLines(output: string): readonly string[] {
+  const trimmed = output.trimEnd();
+  return trimmed.length === 0 ? [] : Object.freeze(trimmed.split(/\r?\n/u));
 }
 
 async function readStoredSnapshot(
