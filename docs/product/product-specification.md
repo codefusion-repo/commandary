@@ -741,6 +741,27 @@ The current CLI foundation supports:
   unreferenced tag metadata record, block deletion when saved commands
   reference the tag, validate the updated library, save the valid updated
   snapshot, and print the deleted tag id only.
+- `environment create <storage-path> <environment-id> <name>` to read an
+  initialized command-library storage snapshot from an explicit
+  caller-provided file path, append one normalized environment metadata
+  record, validate the updated library, save the valid updated snapshot, and
+  print the environment id and name only.
+- `environment list <storage-path>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path and print safe
+  environment summaries only, preserving stored environment order.
+- `environment show <storage-path> <environment-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path
+  and print safe selected environment detail only.
+- `environment edit <storage-path> <environment-id> <name>` to read an
+  initialized command-library storage snapshot from an explicit
+  caller-provided file path, update only the selected environment name,
+  validate the updated library, save the valid updated snapshot, and print the
+  environment id and replacement name only.
+- `environment delete <storage-path> <environment-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  remove one unreferenced environment metadata record, block deletion when
+  saved commands reference the environment, validate the updated library, save
+  the valid updated snapshot, and print the deleted environment id only.
 - `pack inspect <pack-json-path>` to load one explicit command pack JSON file
   through the Node adapter, delegate parse and validation behavior to shared
   core, and print a safe deterministic load, parse, and validation summary
@@ -758,8 +779,10 @@ metadata beyond command id/title, print variable/default/environment metadata
 in show output, print command templates in normal edit or delete success
 output, print command templates or workspace context in workspace metadata
 output, print command templates or unrelated command details in tag metadata
-output, copy or run from show output, copy or run from edit output, copy or
-run from delete output, implement environment/environment-source CLI commands,
+output, print command templates, raw environment values, raw
+environment-source values, or unrelated command details in environment
+metadata output, copy or run from show output, copy or run from edit output,
+copy or run from delete output, implement environment-source CLI commands,
 implement command metadata association subcommands, implement list/search
 metadata filter subcommands, call import/export behavior, install command
 packs, add/apply command packs, select a default pack path, or read an

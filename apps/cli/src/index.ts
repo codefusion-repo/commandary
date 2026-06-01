@@ -28,6 +28,19 @@ export {
   createEditResult,
 } from "./commands/edit.ts";
 export type { CreateEditResultInput } from "./commands/edit.ts";
+export {
+  ENVIRONMENT_CREATE_USAGE_OUTPUT,
+  ENVIRONMENT_DELETE_USAGE_OUTPUT,
+  ENVIRONMENT_EDIT_USAGE_OUTPUT,
+  ENVIRONMENT_LIST_USAGE_OUTPUT,
+  ENVIRONMENT_SHOW_USAGE_OUTPUT,
+  ENVIRONMENT_USAGE_OUTPUT,
+  createEnvironmentResult,
+} from "./commands/environment.ts";
+export type {
+  CreateEnvironmentResultInput,
+  EnvironmentSubcommand,
+} from "./commands/environment.ts";
 export { HELP_LINES, createHelpResult } from "./commands/help.ts";
 export {
   INIT_SUCCESS_OUTPUT,
