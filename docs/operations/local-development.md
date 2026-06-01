@@ -44,7 +44,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   explicit-path tag create/list/show/edit/delete, explicit-path environment
   metadata create/list/show/edit/delete, explicit-path environment source
   create/list/show, explicit-path command workspace set/clear, and
-  unknown-command failure.
+  explicit-path command tags set/add/remove/clear, and unknown-command
+  failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -145,9 +146,9 @@ The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
 add, edit, delete, inspect, list, search, show, workspace metadata commands,
-tag metadata commands, environment metadata commands, and environment source
-commands, and command workspace association commands also require explicit
-caller-provided storage file paths.
+tag metadata commands, environment metadata commands, environment source
+commands, command workspace association commands, and command tags association
+commands also require explicit caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -339,6 +340,54 @@ saving, and prints only the command id. These commands do not print command
 templates, raw environment values, raw environment-source values, raw JSON,
 storage snapshots, secrets, hidden paths, validation objects, or unrelated
 command details.
+
+Replace one existing command's tag associations from an initialized command
+library at an explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command tags set ./commandary-library.json command:deploy tag:deploy tag:api
+```
+
+Add tag associations to one existing command:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command tags add ./commandary-library.json command:deploy tag:ops
+```
+
+Remove selected tag associations from one existing command:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command tags remove ./commandary-library.json command:deploy tag:ops
+```
+
+Clear one existing command's tag associations:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command tags clear ./commandary-library.json command:deploy
+```
+
+The long executable name exposes the same behavior through
+`commandary command tags set ...`, `commandary command tags add ...`,
+`commandary command tags remove ...`, and
+`commandary command tags clear ...`.
+
+`command tags set`, `command tags add`, and `command tags remove` require an
+explicit storage path, command id, and one or more tag ids. They plan the tag
+association change through shared core command metadata association helpers,
+fail safely when the command is missing, fail safely when a requested tag is
+not present in the library tag collection, reject duplicate normalized
+requested tag ids, validate the updated command library before saving, and
+print only the command id and requested normalized tag ids. `command tags set`
+replaces only the selected command tag association collection. `command tags
+add` preserves selected-command tag order and appends new requested tags.
+`command tags remove` removes only the selected requested tags and preserves
+remaining selected-command tag order. `command tags clear` requires an explicit
+storage path and command id, removes only the selected command tag
+associations, validates before saving, and prints only the command id. These
+commands preserve library tag records and do not print command templates, raw
+environment values, raw environment-source values, raw JSON, storage
+snapshots, secrets, hidden paths, validation objects, or unrelated command
+details.
 
 Create one tag metadata record in an initialized command library from an
 explicit storage file path:
@@ -597,14 +646,15 @@ command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
 `init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`,
-`workspace` subcommands, `tag` subcommands, `environment` subcommands, and
-`command workspace` subcommands do not select a default app data directory or
-read an environment variable for the storage path.
+`workspace` subcommands, `tag` subcommands, `environment` subcommands,
+`command workspace` subcommands, and `command tags` subcommands do not select a
+default app data directory or read an environment variable for the storage
+path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-top-level environment-source CLI commands, command tag association subcommands,
-command environment association subcommands, command environment-source
-association subcommands, metadata list/search filters, copy/run,
-import/export, and secrets are not implemented yet.
+top-level environment-source CLI commands, command environment association
+subcommands, command environment-source association subcommands, metadata
+list/search filters, copy/run, import/export, and secrets are not implemented
+yet.
 
 No build command is currently defined.
 
@@ -678,6 +728,26 @@ Operational documentation for storage should preserve these boundaries:
   workspace disassociation through shared core behavior, removes only the
   selected command workspace association, validates the updated command
   library, and saves the updated valid snapshot back to that path.
+- The current user-facing command tags set workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the tag
+  association replacement through shared core behavior, replaces only the
+  selected command tag associations, validates the updated command library, and
+  saves the updated valid snapshot back to that path.
+- The current user-facing command tags add workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the tag
+  association addition through shared core behavior, appends only requested new
+  tags to the selected command, validates the updated command library, and
+  saves the updated valid snapshot back to that path.
+- The current user-facing command tags remove workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the tag
+  association removal through shared core behavior, removes only requested tags
+  from the selected command, validates the updated command library, and saves
+  the updated valid snapshot back to that path.
+- The current user-facing command tags clear workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the tag
+  disassociation through shared core behavior, removes only the selected
+  command tag associations, validates the updated command library, and saves
+  the updated valid snapshot back to that path.
 - The current user-facing tag create workflow reads an initialized snapshot
   from the explicit file path supplied by the caller, appends one validated tag
   metadata record, validates the updated command library, and saves the updated

@@ -33,11 +33,17 @@ export {
   COMMAND_WORKSPACE_USAGE_OUTPUT,
   COMMAND_WORKSPACE_SET_USAGE_OUTPUT,
   COMMAND_WORKSPACE_CLEAR_USAGE_OUTPUT,
+  COMMAND_TAGS_USAGE_OUTPUT,
+  COMMAND_TAGS_SET_USAGE_OUTPUT,
+  COMMAND_TAGS_ADD_USAGE_OUTPUT,
+  COMMAND_TAGS_REMOVE_USAGE_OUTPUT,
+  COMMAND_TAGS_CLEAR_USAGE_OUTPUT,
   createCommandResult,
 } from "./commands/command.ts";
 export type {
   CreateCommandResultInput,
   CommandWorkspaceSubcommand,
+  CommandTagsSubcommand,
 } from "./commands/command.ts";
 export {
   ENVIRONMENT_CREATE_USAGE_OUTPUT,
