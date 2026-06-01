@@ -825,8 +825,6 @@ describe("cli tag command", () => {
   it("keeps out-of-scope metadata and execution commands unavailable", async () => {
     const unavailableCommands = [
       ["environment-source"],
-      ["command", "tag"],
-      ["command", "environment"],
       ["copy"],
       ["run"],
       ["import"],
@@ -838,6 +836,19 @@ describe("cli tag command", () => {
         success: false,
         commandName: "unknown",
         issueCode: "cli.command.unknown",
+        exitCode: 1,
+      });
+    }
+
+    for (const argv of [
+      ["command", "tag"],
+      ["command", "tags"],
+      ["command", "environment"],
+    ]) {
+      expect(await runCli(argv)).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
         exitCode: 1,
       });
     }

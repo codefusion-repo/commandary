@@ -1,0 +1,890 @@
+import { spawn } from "node:child_process";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  defineBaselineEnvironment,
+  defineCommand,
+  defineCommandLibrary,
+  defineCommandLibraryStorageSnapshot,
+  defineEnvironmentSource,
+  defineLocalStorageReference,
+  defineTag,
+  defineVariable,
+  defineWorkspace,
+  literalVariableDefault,
+  sensitiveVariableMarker,
+  variablePromptNeeded,
+} from "@commandary/core";
+import type { CommandLibraryStorageSnapshot } from "@commandary/core";
+import {
+  createEmptyCliCommandLibrarySnapshot,
+  initializeCliCommandLibrary,
+  parseCliArguments,
+  runCli,
+  saveCliCommandLibrary,
+} from "../src/index.js";
+
+const testRoot = join("test", ".tmp", "cli-command");
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const pnpmExecutable = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+let testCounter = 0;
+
+beforeEach(async () => {
+  await rm(testRoot, { recursive: true, force: true });
+  await mkdir(testRoot, { recursive: true });
+});
+
+afterEach(async () => {
+  await rm(testRoot, { recursive: true, force: true });
+});
+
+describe("cli command metadata workspace association", () => {
+  it("parses command and command workspace argument shapes", () => {
+    const parsedSet = parseCliArguments([
+      "command",
+      "workspace",
+      "set",
+      "./library.json",
+      "command:deploy",
+      "workspace:web",
+    ]);
+    const parsedClear = parseCliArguments([
+      "command",
+      "workspace",
+      "clear",
+      "./library.json",
+      "command:deploy",
+    ]);
+    const parsedCommandRoot = parseCliArguments(["command"]);
+
+    expect(parsedSet).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandWorkspaceSubcommand: "set",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+      commandWorkspaceId: "workspace:web",
+    });
+
+    expect(parsedClear).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandWorkspaceSubcommand: "clear",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+    });
+
+    expect(parsedCommandRoot).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      rawArguments: ["command"],
+    });
+  });
+
+  it("fails safely for command/workspace subcommand coverage", async () => {
+    expect(await runCli(["command"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.required",
+        exitCode: 1,
+      });
+    expect(await runCli(["command", "workspace"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.required",
+        exitCode: 1,
+      });
+    expect(await runCli(["command", "unknown"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        exitCode: 1,
+      });
+    expect(await runCli(["command", "workspace", "unknown"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        exitCode: 1,
+      });
+  });
+
+  it("associates an existing command with an existing workspace by explicit storage path", async () => {
+    const storagePath = nextStorageFilePath("set");
+    await initializeCliCommandLibrary({ storagePath });
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "workspace",
+      "set",
+      storagePath,
+      "command:deploy",
+      "workspace:web",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+
+    const beforeTarget = before.library.commands[0];
+    const afterTarget = after.library.commands[0];
+    if (beforeTarget === undefined || afterTarget === undefined) {
+      throw new Error("Expected command workspace set fixture commands.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.workspace.set.ok",
+      stdout: [
+        "Updated command workspace.",
+        "Command ID: command:deploy",
+        "Workspace ID: workspace:web",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(afterTarget).toMatchObject({
+      ...withoutWorkspace(beforeTarget),
+      workspace: {
+        workspaceId: "workspace:web",
+        label: "Web",
+      },
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expect(after.library.environments).toEqual(before.library.environments);
+    expect(after.library.environmentSources).toEqual(before.library.environmentSources);
+    expect(after.library.localStorage).toEqual(before.library.localStorage);
+    expect(after.sensitiveDataPolicy).toEqual(before.sensitiveDataPolicy);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+  });
+
+  it("invokes the commandary script for command workspace set and clear behavior", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-process");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const set = await runCommandaryScript([
+      "command",
+      "workspace",
+      "set",
+      storagePath,
+      "command:deploy",
+      "workspace:web",
+    ]);
+    const clear = await runCommandaryScript([
+      "command",
+      "workspace",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const stored = await readStoredSnapshot(storagePath);
+
+    expect(set).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Updated command workspace.",
+        "Command ID: command:deploy",
+        "Workspace ID: workspace:web",
+      ],
+      stderr: [],
+    });
+    expect(clear).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Cleared command workspace.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+    });
+    expect(stored.library.commands[0]?.workspace).toBeUndefined();
+    expectSafeCommandWorkspaceOutput(set.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(clear.stdout.join("\n"));
+  });
+
+  it("set fails safely for missing, blank, invalid, and unsafe references without saving", async () => {
+    const storagePath = nextStorageFilePath("set-validation");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const cases = [
+      { argv: ["command", "workspace", "set"], issueCode: "cli.command.storage-path.required" },
+      { argv: ["command", "workspace", "set", storagePath], issueCode: "cli.command.command-id.required" },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:deploy",
+        ],
+        issueCode: "cli.command.workspace-id.required",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "   ",
+          "workspace:web",
+        ],
+        issueCode: "cli.command.command-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:deploy",
+          "   ",
+        ],
+        issueCode: "cli.command.workspace-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command/deploy",
+          "workspace:web",
+        ],
+        issueCode: "cli.command.command-id.invalid",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:deploy",
+          "workspace/api",
+        ],
+        issueCode: "cli.command.workspace-id.invalid",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:missing",
+          "workspace:web",
+        ],
+        issueCode: "cli.command.command.not-found",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:deploy",
+          "workspace:missing",
+        ],
+        issueCode: "cli.command.workspace.missing",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "set",
+          storagePath,
+          "command:deploy",
+          "workspace:web",
+          "extra",
+        ],
+        issueCode: "cli.argument.unexpected",
+      },
+    ] as const;
+
+    for (const { argv, issueCode } of cases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode,
+        exitCode: 1,
+      });
+      expect(afterFailure).toBe(beforeFailure);
+    }
+
+    const brokenStoragePath = nextStorageFilePath("set-bad-shape");
+    const base = commandMetadataRichSnapshot();
+    await writeJson(brokenStoragePath, {
+      ...createEmptyCliCommandLibrarySnapshot(),
+      library: {
+        ...(createEmptyCliCommandLibrarySnapshot().library),
+        ...base.library,
+        commands: [
+          {
+            ...base.library.commands[0],
+            workspace: {
+              workspaceId: 123,
+            },
+          },
+          base.library.commands[1],
+        ],
+      },
+    });
+
+    const beforeBad = await readFile(brokenStoragePath, "utf8");
+    const badResult = await runCli([
+      "command",
+      "workspace",
+      "set",
+      brokenStoragePath,
+      "command:deploy",
+      "workspace:web",
+    ]);
+    const afterBad = await readFile(brokenStoragePath, "utf8");
+
+    expect(badResult).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.storage.invalid",
+      exitCode: 1,
+    });
+    expect(afterBad).toBe(beforeBad);
+    expectSafeCommandWorkspaceOutput(badResult.stderr.join("\n"));
+  });
+
+  it("clears workspace association and preserves command/collection details", async () => {
+    const storagePath = nextStorageFilePath("clear");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "workspace",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const afterTarget = after.library.commands[0];
+    if (beforeTarget === undefined || afterTarget === undefined) {
+      throw new Error("Expected command workspace clear fixture commands.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.workspace.clear.ok",
+      stdout: [
+        "Cleared command workspace.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+
+    expect(afterTarget).toMatchObject(withoutWorkspace(beforeTarget));
+    expect(afterTarget?.workspace).toBeUndefined();
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expect(after.library.environments).toEqual(before.library.environments);
+    expect(after.library.environmentSources).toEqual(before.library.environmentSources);
+    expect(after.library.localStorage).toEqual(before.library.localStorage);
+    expect(after.sensitiveDataPolicy).toEqual(before.sensitiveDataPolicy);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+  });
+
+  it("clear fails safely for missing, blank, and unknown command without mutation", async () => {
+    const storagePath = nextStorageFilePath("clear-validation");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const cases = [
+      { argv: ["command", "workspace", "clear"], issueCode: "cli.command.storage-path.required" },
+      { argv: ["command", "workspace", "clear", storagePath], issueCode: "cli.command.command-id.required" },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "clear",
+          storagePath,
+          "   ",
+        ],
+        issueCode: "cli.command.command-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "clear",
+          storagePath,
+          "command:missing",
+        ],
+        issueCode: "cli.command.command.not-found",
+      },
+      {
+        argv: [
+          "command",
+          "workspace",
+          "clear",
+          storagePath,
+          "command:deploy",
+          "extra",
+        ],
+        issueCode: "cli.argument.unexpected",
+      },
+    ] as const;
+
+    for (const { argv, issueCode } of cases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode,
+        exitCode: 1,
+      });
+      expect(afterFailure).toBe(beforeFailure);
+    }
+
+    const successfulClear = await runCli([
+      "command",
+      "workspace",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    expect(successfulClear).toMatchObject({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.workspace.clear.ok",
+      exitCode: 0,
+    });
+
+    const beforeNoop = await readStoredSnapshot(storagePath);
+    const noopResult = await runCli([
+      "command",
+      "workspace",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const afterNoop = await readStoredSnapshot(storagePath);
+
+    expect(noopResult).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.workspace.noop",
+      exitCode: 1,
+    });
+    expect(afterNoop).toEqual(beforeNoop);
+
+    const brokenStoragePath = nextStorageFilePath("clear-bad-shape");
+    const base = commandMetadataRichSnapshot();
+    await writeJson(brokenStoragePath, {
+      ...createEmptyCliCommandLibrarySnapshot(),
+      library: {
+        ...(createEmptyCliCommandLibrarySnapshot().library),
+        ...base.library,
+        commands: [
+          {
+            ...base.library.commands[0],
+            commandTemplate: 123,
+          },
+          base.library.commands[1],
+        ],
+      },
+    });
+
+    const beforeBroken = await readFile(brokenStoragePath, "utf8");
+    const brokenResult = await runCli([
+      "command",
+      "workspace",
+      "clear",
+      brokenStoragePath,
+      "command:deploy",
+    ]);
+    const afterBroken = await readFile(brokenStoragePath, "utf8");
+
+    expect(brokenResult).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.storage.invalid",
+      exitCode: 1,
+    });
+    expect(afterBroken).toBe(beforeBroken);
+  });
+
+  it("handles no-op workspace set deterministically without saving", async () => {
+    const storagePath = nextStorageFilePath("set-noop");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+    const before = await readStoredSnapshot(storagePath);
+
+    const result = await runCli([
+      "command",
+      "workspace",
+      "set",
+      storagePath,
+      "command:deploy",
+      "workspace:api",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+
+    expect(result).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.workspace.noop",
+      exitCode: 1,
+    });
+    expect(after).toEqual(before);
+    expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+  });
+
+  it("keeps unsupported products out of scope", async () => {
+    const unknownCommands = [
+      ["environment-source"],
+      ["copy"],
+      ["run"],
+      ["import"],
+      ["export"],
+    ];
+
+    for (const argv of unknownCommands) {
+      expect(await runCli(argv)).toMatchObject({
+        success: false,
+        commandName: "unknown",
+        issueCode: "cli.command.unknown",
+        exitCode: 1,
+      });
+    }
+
+    for (const argv of [
+      ["command", "tags"],
+      ["command", "tag"],
+      ["command", "environment"],
+      ["command", "environment-source"],
+    ]) {
+      expect(await runCli(argv)).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        exitCode: 1,
+      });
+    }
+
+    expect(await runCli(["list", "workspace", "storage.json"]))
+      .toMatchObject({
+        success: false,
+        commandName: "list",
+        issueCode: "cli.argument.unexpected",
+        exitCode: 1,
+      });
+    expect(await runCli(["search", "workspace", "storage.json", "api"]))
+      .toMatchObject({
+        success: false,
+        commandName: "search",
+        issueCode: "cli.argument.unexpected",
+        exitCode: 1,
+      });
+  });
+
+  it("does not print command templates or unrelated raw storage details", async () => {
+    const storagePath = nextStorageFilePath("safe-output");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const setResult = await runCli([
+      "command",
+      "workspace",
+      "set",
+      storagePath,
+      "command:deploy",
+      "workspace:web",
+    ]);
+    const clearResult = await runCli([
+      "command",
+      "workspace",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+
+    expectSafeCommandWorkspaceOutput(setResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(setResult.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(clearResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(clearResult.stderr.join("\n"));
+  });
+
+  it("preserves existing search/list/show behavior", async () => {
+    const storagePath = nextStorageFilePath("search-list");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const searchResult = await runCli(["search", storagePath, "deploy"]);
+    const showResult = await runCli(["show", storagePath, "command:deploy"]);
+
+    expect(searchResult).toMatchObject({
+      success: true,
+      commandName: "search",
+      exitCode: 0,
+    });
+    expect(showResult).toMatchObject({
+      success: true,
+      commandName: "show",
+      exitCode: 0,
+    });
+    const showText = showResult.stdout.join("\n");
+    expect(showText).toContain("command:deploy");
+    expect(showText).toContain("Deploy");
+    expect(showText).toContain("SHOULD_NOT_PRINT_TEMPLATE");
+  });
+
+  it("does not add forbidden runtime integrations to command association code", async () => {
+    const runtimeSource = await readFile(
+      new URL("../src/commands/command.ts", import.meta.url),
+      "utf8",
+    );
+
+    [
+      "child_process",
+      "clipboard",
+      "dotenv",
+      "keychain",
+      "vault",
+      "fetch(",
+      "process.env",
+      "readFile(",
+    ].forEach((forbiddenRuntimeText) => {
+      expect(runtimeSource).not.toContain(forbiddenRuntimeText);
+    });
+  });
+});
+
+function commandMetadataRichSnapshot(): CommandLibraryStorageSnapshot {
+  const apiWorkspace = defineWorkspace({
+    id: "workspace:api",
+    name: "API",
+    description: "Public API workspace",
+  });
+  const webWorkspace = defineWorkspace({
+    id: "workspace:web",
+    name: "Web",
+  });
+  const tag = defineTag({
+    id: "tag:deploy",
+    label: "Deployment",
+  });
+  const environment = defineBaselineEnvironment("production");
+  const environmentSource = defineEnvironmentSource({
+    id: "source:manual-production",
+    kind: "user-provided",
+    label: "SHOULD_NOT_PRINT_ENVIRONMENT_SOURCE_LABEL",
+  });
+  const variable = defineVariable({
+    name: "SECRET_TOKEN",
+    defaultValue: literalVariableDefault("SHOULD_NOT_PRINT_VARIABLE_DEFAULT"),
+    sensitivity: sensitiveVariableMarker({
+      label: "SHOULD_NOT_PRINT_SECRET_LABEL",
+    }),
+    prompt: variablePromptNeeded({
+      label: "SHOULD_NOT_PRINT_PROMPT_LABEL",
+    }),
+  });
+
+  return defineCommandLibraryStorageSnapshot({
+    library: defineCommandLibrary({
+      id: "library:team",
+      name: "Team command library",
+      description: "Team-owned local commands.",
+      commands: [
+        defineCommand({
+          id: "command:deploy",
+          title: "Deploy",
+          description: "Deploy production service",
+          commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE",
+          workspace: {
+            workspaceId: apiWorkspace.id,
+            label: "SHOULD_NOT_PRINT_WORKSPACE_LABEL",
+          },
+          tags: [tag],
+          environment,
+          environmentSource,
+          variables: [variable],
+          sensitivity: {
+            sensitiveVariableNames: [variable.name],
+            notes: "SHOULD_NOT_PRINT_SECRET_REFERENCE",
+          },
+        }),
+        defineCommand({
+          id: "command:lint",
+          title: "Lint",
+          commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE_UNUSED",
+        }),
+      ],
+      workspaces: [apiWorkspace, webWorkspace],
+      tags: [tag],
+      environments: [environment],
+      environmentSources: [environmentSource],
+      localStorage: defineLocalStorageReference({
+        label: "Local label",
+      }),
+    }),
+    metadata: {
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      migration: {
+        originalVersion: 1,
+        appliedMigrations: [
+          {
+            migrationId: "storage.v1.no-op",
+            sourceVersion: 1,
+            targetVersion: 1,
+            description: "No-op metadata entry.",
+          },
+        ],
+      },
+    },
+  });
+}
+
+function withoutWorkspace(
+  command: CommandLibraryStorageSnapshot["library"]["commands"][number],
+) {
+  const { workspace: _workspace, ...withoutWorkspaceField } = command;
+  return withoutWorkspaceField;
+}
+
+function expectSafeCommandWorkspaceOutput(outputText: string): void {
+  [
+    "SHOULD_NOT_PRINT_TEMPLATE",
+    "SHOULD_NOT_PRINT_TEMPLATE_UNUSED",
+    "SHOULD_NOT_PRINT_WORKSPACE_CONTEXT",
+    "SHOULD_NOT_PRINT_WEB_CONTEXT",
+    "SHOULD_NOT_PRINT_WORKSPACE_LABEL",
+    "SHOULD_NOT_PRINT_TAG_LABEL",
+    "SHOULD_NOT_PRINT_ENVIRONMENT_SOURCE_LABEL",
+    "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
+    "SHOULD_NOT_PRINT_SECRET_LABEL",
+    "SHOULD_NOT_PRINT_PROMPT_LABEL",
+    "SHOULD_NOT_PRINT_SECRET_REFERENCE",
+    "SECRET_TOKEN",
+    "storageVersion",
+    "sensitiveDataPolicy",
+    "commandTemplate",
+    "localStorage",
+    "{",
+    "}",
+    "\"environment\":",
+    "environmentSource",
+  ].forEach((unsafeOutput) => {
+    expect(outputText).not.toContain(unsafeOutput);
+  });
+}
+
+function nextStorageFilePath(label: string): string {
+  testCounter += 1;
+  return join(testRoot, `${label}-${testCounter}`, "library.json");
+}
+
+function absoluteStorageFilePath(label: string): string {
+  return join(process.cwd(), nextStorageFilePath(label));
+}
+
+interface CommandaryScriptResult {
+  readonly exitCode: number | null;
+  readonly stdout: readonly string[];
+  readonly stderr: readonly string[];
+}
+
+function runCommandaryScript(
+  args: readonly string[],
+): Promise<CommandaryScriptResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      pnpmExecutable,
+      [
+        "--silent",
+        "--filter",
+        "@commandary/cli",
+        "commandary",
+        ...args,
+      ],
+      {
+        cwd: repoRoot,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      resolve({
+        exitCode,
+        stdout: outputLines(stdout),
+        stderr: outputLines(stderr),
+      });
+    });
+  });
+}
+
+function outputLines(output: string): readonly string[] {
+  const trimmed = output.trimEnd();
+  return trimmed.length === 0 ? [] : Object.freeze(trimmed.split(/\r?\n/u));
+}
+
+async function readStoredSnapshot(
+  filePath: string,
+): Promise<CommandLibraryStorageSnapshot> {
+  return JSON.parse(
+    await readFile(filePath, "utf8"),
+  ) as CommandLibraryStorageSnapshot;
+}
+
+async function writeJson(filePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(filePath), { recursive: true });
+  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}

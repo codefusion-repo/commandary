@@ -1330,8 +1330,6 @@ describe("cli environment command", () => {
 
     const unavailableCommands = [
       ["environment-source"],
-      ["command", "environment"],
-      ["command", "environment-source"],
       ["copy"],
       ["run"],
       ["import"],
@@ -1343,6 +1341,18 @@ describe("cli environment command", () => {
         success: false,
         commandName: "unknown",
         issueCode: "cli.command.unknown",
+        exitCode: 1,
+      });
+    }
+
+    for (const argv of [
+      ["command", "environment"],
+      ["command", "environment-source"],
+    ]) {
+      expect(await runCli(argv)).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
         exitCode: 1,
       });
     }

@@ -39,6 +39,7 @@ implementation surfaces that define this foundation:
 - `docs/adr/0013-encrypted-secrets-vault-and-sensitive-defaults.md`
 - `docs/adr/0014-command-packs-model.md`
 - `docs/adr/0016-command-packs-contract.md`
+- `docs/adr/0017-cli-metadata-ux.md`
 - `docs/security/technical-security-requirements.md`
 - `docs/security/command-execution-safety.md`
 - `docs/operations/local-development.md`
@@ -126,7 +127,7 @@ The command matrix names existing commands only.
 | `pnpm test` | Run tests across workspace packages. | Package-local tests complete through the root recursive test script. | Command run, package summary, and any failing test names if failure occurs. |
 | `pnpm --filter @commandary/core test` | Run shared core package tests. | Core domain, validation, safety, variables, storage contracts, and import/export tests complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/core typecheck` | Run shared core package TypeScript validation. | Core package TypeScript checks complete. | Command run and summarized result. |
-| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, and core dependency boundary. | Command run and summarized result. |
+| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, environment source create/list/show, command workspace association, and core dependency boundary. | Command run and summarized result. |
 | `pnpm --filter @commandary/cli typecheck` | Run CLI package TypeScript validation. | CLI package TypeScript checks complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node test` | Run Node storage adapter tests. | Storage-node tests complete for adapter contract, round trip, missing file, invalid JSON, unsupported version, and sensitivity handling. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node typecheck` | Run Node storage adapter package TypeScript validation. | Storage-node package TypeScript checks complete. | Command run and summarized result. |
@@ -287,6 +288,21 @@ terminal report.
 - Confirm workspace command output does not print command templates, workspace
   context, raw JSON, storage snapshots, hidden paths, secrets, validation
   objects, or unrelated command details.
+- Confirm `command workspace set <storage-path> <command-id> <workspace-id>`
+  requires an explicit storage path, command id, and workspace id; plans the
+  association through shared core helpers; fails safely when the command or
+  workspace is missing; updates only the selected command workspace
+  association; validates before saving; and prints only the command id and
+  workspace id.
+- Confirm `command workspace clear <storage-path> <command-id>` requires an
+  explicit storage path and command id; plans the disassociation through shared
+  core helpers; fails safely when the command is missing; removes only the
+  selected command workspace association; validates before saving; and prints
+  only the command id.
+- Confirm command workspace association output does not print command
+  templates, raw environment values, raw environment-source values, raw JSON,
+  storage snapshots, hidden paths, secrets, validation objects, or unrelated
+  command details.
 - Confirm `tag create <storage-path> <tag-id> <label>` requires an explicit
   storage path, normalizes the tag id and label through shared core helpers,
   rejects invalid and duplicate ids before saving, validates the updated
@@ -353,9 +369,10 @@ terminal report.
   result model.
 - Confirm help output advertises only implemented commands and does not
   advertise unimplemented environment source metadata association commands,
-  command metadata association subcommands, metadata list/search filter
-  subcommands, copy, run,
-  import, export, unsupported pack workflows, or secret behavior.
+  command tag association subcommands, command environment association
+  subcommands, command environment-source association subcommands, metadata
+  list/search filter subcommands, copy, run, import, export, unsupported pack
+  workflows, or secret behavior.
 - Confirm `pack inspect <pack-json-path>` loads only an explicit command pack
   JSON file path, prints a safe load/parse/validation summary, delegates parse
   and validation to shared core, and does not install, add, execute, copy, run,
@@ -448,10 +465,10 @@ For this validation scope, CLI foundation scenarios cover existing CLI package
 behavior and deferred-command boundaries. Product commands for copy, run,
 import, export, prompts, clipboard access, shell execution,
 environment source metadata association CLI behavior, command metadata
-association subcommands,
-metadata list/search filters, command packs except read-only explicit-path
-pack inspection, secrets, default storage discovery, and package or release
-behavior are deferred until separately scoped.
+association subcommands other than command workspace set/clear, metadata
+list/search filters, command packs except read-only explicit-path pack
+inspection, secrets, default storage discovery, and package or release behavior
+are deferred until separately scoped.
 
 Shared core safety classification is advisory and does not make arbitrary
 shell commands safe. It must not be described as a sandbox or execution

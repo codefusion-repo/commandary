@@ -749,8 +749,6 @@ describe("cli workspace command", () => {
   it("keeps out-of-scope metadata and execution commands unavailable", async () => {
     const unavailableCommands = [
       ["environment-source"],
-      ["command", "workspace"],
-      ["command", "environment"],
       ["copy"],
       ["run"],
       ["import"],
@@ -766,6 +764,12 @@ describe("cli workspace command", () => {
       });
     }
 
+    expect(await runCli(["command", "environment"])).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.subcommand.unsupported",
+      exitCode: 1,
+    });
     expect(await runCli(["list", "workspace", "storage.json"])).toMatchObject({
       success: false,
       commandName: "list",

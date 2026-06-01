@@ -26,8 +26,10 @@ minimal command add, safe initialized-library inspection, safe command summary
 listing, safe command id/title search, minimal command detail show, minimal
 command edit, minimal command delete, read-only command pack JSON inspection,
 explicit-path workspace create/list/show/edit/delete, explicit-path tag
-create/list/show/edit/delete, and unknown-command failure; broader product
-commands remain future behavior.
+create/list/show/edit/delete, explicit-path environment metadata
+create/list/show/edit/delete, explicit-path environment source
+create/list/show, explicit-path command workspace set/clear, and
+unknown-command failure; broader product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -79,10 +81,12 @@ The following surfaces are excluded unless separately authorized:
 - Implementing product CLI commands beyond the current explicit command-library
   storage initialization, minimal command add/edit/delete/list/search/show,
   read-only pack inspection, explicit-path workspace metadata CRUD foundation,
-  and explicit-path tag metadata CRUD foundation; shell execution, clipboard
+  explicit-path tag metadata CRUD foundation, explicit-path environment
+  metadata CRUD foundation, explicit-path environment source create/list/show,
+  and explicit-path command workspace set/clear; shell execution, clipboard
   integration, dynamic selection adapters, broader command packs, secrets vault
-  encryption, or
-  desktop/interface behavior remain out of scope unless separately authorized.
+  encryption, or desktop/interface behavior remain out of scope unless
+  separately authorized.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
   adapter contract in this specification.
@@ -232,7 +236,7 @@ framework.
 | Import/export bundle | A portable command-library exchange artifact defined by the shared core import/export contract. Storage JSON is not the import/export format. |
 | Local storage | User-owned storage for the command library. Shared storage contracts and a Node JSON file adapter exist, but no default app data location is selected. |
 | Shared core/domain | Product logic that owns validation, variable resolution, safety, import/export, storage rules, redaction, and copy/run semantics where practical. |
-| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add/edit/delete/list/search/show, safe initialized-library inspection, read-only pack inspection, explicit-path workspace create/list/show/edit/delete, explicit-path tag create/list/show/edit/delete, and unknown-command failure. |
+| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add/edit/delete/list/search/show, safe initialized-library inspection, read-only pack inspection, explicit-path workspace create/list/show/edit/delete, explicit-path tag create/list/show/edit/delete, explicit-path environment metadata create/list/show/edit/delete, explicit-path environment source create/list/show, explicit-path command workspace set/clear, and unknown-command failure. |
 | Future visual desktop/interface adapter | Future visual adapter that consumes shared core/domain behavior and presents command CRUD, filtering, copy, run, prompts, warnings, and confirmations. |
 
 Relationships:
@@ -774,6 +778,17 @@ The current CLI foundation supports:
 - `environment source show <storage-path> <source-id>` to read an initialized
   command-library storage snapshot from an explicit caller-provided file path
   and print safe selected environment source detail only.
+- `command workspace set <storage-path> <command-id> <workspace-id>` to read
+  an initialized command-library storage snapshot from an explicit
+  caller-provided file path, plan the workspace association through shared core
+  behavior, update only the selected command workspace association, validate
+  the updated library, save the valid updated snapshot, and print the command
+  id and workspace id only.
+- `command workspace clear <storage-path> <command-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  plan the workspace disassociation through shared core behavior, remove only
+  the selected command workspace association, validate the updated library,
+  save the valid updated snapshot, and print the command id only.
 - `pack inspect <pack-json-path>` to load one explicit command pack JSON file
   through the Node adapter, delegate parse and validation behavior to shared
   core, and print a safe deterministic load, parse, and validation summary
@@ -794,11 +809,13 @@ output, print command templates or unrelated command details in tag metadata
 output, print command templates, raw environment values, raw environment-source
 values, or unrelated command details in environment metadata output, copy or run
 from show output, copy or run from edit output, copy or run from delete output,
-implement environment source metadata association subcommands, implement command
-metadata association subcommands, implement list/search metadata filter
-subcommands, call import/export behavior, install command packs, add/apply
-command packs, select a default pack path, or read an environment variable for
-pack path discovery.
+print command templates or unrelated command details in command workspace
+association output, implement command tag association subcommands, implement
+command environment association subcommands, implement command
+environment-source association subcommands, implement list/search metadata
+filter subcommands, call import/export behavior, install command packs,
+add/apply command packs, select a default pack path, or read an environment
+variable for pack path discovery.
 
 Future CLI behavior at product level includes:
 
