@@ -748,8 +748,8 @@ describe("cli workspace command", () => {
 
   it("keeps out-of-scope metadata and execution commands unavailable", async () => {
     const unavailableCommands = [
-      ["tag"],
       ["environment"],
+      ["environment-source"],
       ["command", "workspace"],
       ["copy"],
       ["run"],
@@ -799,8 +799,8 @@ describe("cli workspace command", () => {
     );
 
     [
-      "tag",
       "environment",
+      "environment-source",
       "copy",
       "run",
       "import",

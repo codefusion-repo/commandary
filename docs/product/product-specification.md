@@ -25,8 +25,9 @@ help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
 listing, safe command id/title search, minimal command detail show, minimal
 command edit, minimal command delete, read-only command pack JSON inspection,
-explicit-path workspace create/list/show/edit/delete, and unknown-command
-failure; broader product commands remain future behavior.
+explicit-path workspace create/list/show/edit/delete, explicit-path tag
+create/list/show/edit/delete, and unknown-command failure; broader product
+commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -77,9 +78,10 @@ The following surfaces are excluded unless separately authorized:
 - Package distribution or release process.
 - Implementing product CLI commands beyond the current explicit command-library
   storage initialization, minimal command add/edit/delete/list/search/show,
-  read-only pack inspection, and explicit-path workspace metadata CRUD
-  foundation; shell execution, clipboard integration, dynamic selection
-  adapters, broader command packs, secrets vault encryption, or
+  read-only pack inspection, explicit-path workspace metadata CRUD foundation,
+  and explicit-path tag metadata CRUD foundation; shell execution, clipboard
+  integration, dynamic selection adapters, broader command packs, secrets vault
+  encryption, or
   desktop/interface behavior remain out of scope unless separately authorized.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
@@ -230,7 +232,7 @@ framework.
 | Import/export bundle | A portable command-library exchange artifact defined by the shared core import/export contract. Storage JSON is not the import/export format. |
 | Local storage | User-owned storage for the command library. Shared storage contracts and a Node JSON file adapter exist, but no default app data location is selected. |
 | Shared core/domain | Product logic that owns validation, variable resolution, safety, import/export, storage rules, redaction, and copy/run semantics where practical. |
-| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add/edit/delete/list/search/show, safe initialized-library inspection, read-only pack inspection, explicit-path workspace create/list/show/edit/delete, and unknown-command failure. |
+| CLI adapter | First user-facing adapter over shared core/domain behavior. The current foundation supports help/version, explicit command-library storage initialization, minimal command add/edit/delete/list/search/show, safe initialized-library inspection, read-only pack inspection, explicit-path workspace create/list/show/edit/delete, explicit-path tag create/list/show/edit/delete, and unknown-command failure. |
 | Future visual desktop/interface adapter | Future visual adapter that consumes shared core/domain behavior and presents command CRUD, filtering, copy, run, prompts, warnings, and confirmations. |
 
 Relationships:
@@ -720,6 +722,25 @@ The current CLI foundation supports:
   remove one unreferenced workspace metadata record, block deletion when saved
   commands reference the workspace, validate the updated library, save the
   valid updated snapshot, and print the deleted workspace id only.
+- `tag create <storage-path> <tag-id> <label>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  append one normalized tag metadata record, validate the updated library, save
+  the valid updated snapshot, and print the tag id and label only.
+- `tag list <storage-path>` to read an initialized command-library storage
+  snapshot from an explicit caller-provided file path and print safe tag
+  summaries only, preserving stored tag order.
+- `tag show <storage-path> <tag-id>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path and print safe
+  selected tag detail only.
+- `tag edit <storage-path> <tag-id> <label>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  update only the selected tag label, validate the updated library, save the
+  valid updated snapshot, and print the tag id and replacement label only.
+- `tag delete <storage-path> <tag-id>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path, remove one
+  unreferenced tag metadata record, block deletion when saved commands
+  reference the tag, validate the updated library, save the valid updated
+  snapshot, and print the deleted tag id only.
 - `pack inspect <pack-json-path>` to load one explicit command pack JSON file
   through the Node adapter, delegate parse and validation behavior to shared
   core, and print a safe deterministic load, parse, and validation summary
@@ -736,11 +757,12 @@ or other command detail in list or search output, search command templates or
 metadata beyond command id/title, print variable/default/environment metadata
 in show output, print command templates in normal edit or delete success
 output, print command templates or workspace context in workspace metadata
+output, print command templates or unrelated command details in tag metadata
 output, copy or run from show output, copy or run from edit output, copy or
-run from delete output, implement tag/environment/environment-source CLI
-commands, implement command metadata association subcommands, implement
-list/search metadata filter subcommands, call import/export behavior, install
-command packs, add/apply command packs, select a default pack path, or read an
+run from delete output, implement environment/environment-source CLI commands,
+implement command metadata association subcommands, implement list/search
+metadata filter subcommands, call import/export behavior, install command
+packs, add/apply command packs, select a default pack path, or read an
 environment variable for pack path discovery.
 
 Future CLI behavior at product level includes:
