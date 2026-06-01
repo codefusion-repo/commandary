@@ -41,7 +41,8 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   command summary listing, safe command id/title search, minimal command
   detail show, minimal command edit, minimal command delete, read-only command
   pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
-  explicit-path tag create/list/show/edit/delete, and unknown-command failure.
+  explicit-path tag create/list/show/edit/delete, explicit-path environment
+  metadata create/list/show/edit/delete, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -142,8 +143,8 @@ The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
 add, edit, delete, inspect, list, search, show, workspace metadata commands,
-and tag metadata commands also require explicit caller-provided storage file
-paths.
+tag metadata commands, and environment metadata commands also require explicit
+caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -361,6 +362,67 @@ and does not cascade, force, disassociate, or rewrite command references. Tag
 commands do not print command templates, raw JSON, storage snapshots, secrets,
 hidden paths, validation objects, or unrelated command details.
 
+Create one environment metadata record in an initialized command library from
+an explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment create ./commandary-library.json environment:staging Staging
+```
+
+The long executable name exposes the same environment create behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary environment create ./commandary-library.json environment:staging Staging
+```
+
+List saved environment metadata from an initialized command library at an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment list ./commandary-library.json
+```
+
+Show one saved environment metadata record from an initialized command library
+at an explicit storage file path and explicit environment id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment show ./commandary-library.json environment:staging
+```
+
+Edit one existing environment name in an initialized command library from an
+explicit storage file path, explicit environment id, and replacement name:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment edit ./commandary-library.json environment:staging Staging
+```
+
+Delete one unreferenced environment metadata record from an initialized command
+library at an explicit storage file path and explicit environment id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment delete ./commandary-library.json environment:staging
+```
+
+The long executable name exposes the same environment list, show, edit, and
+delete behavior through `commandary environment ...`.
+
+`environment create` appends normalized environment metadata to the existing
+environment collection, validates the updated command library, saves only
+after successful validation, and prints the created environment id and name
+only. `environment list` and `environment show` are read-only and print safe
+environment metadata only: environment count or selected environment id, name,
+kind, optional non-sensitive description, and production-like context only as
+advisory metadata. They do not read or print raw environment values or
+environment-source values. `environment edit` updates only the selected
+environment name and preserves the environment id, kind, description, advisory
+metadata fields, unrelated metadata, and storage policy. `environment delete`
+removes only the selected unreferenced environment metadata record, blocks
+when saved commands reference the environment, and does not cascade, force,
+disassociate, or rewrite command references. Environment commands do not print
+command templates, raw environment values, environment-source values, raw
+JSON, storage snapshots, secrets, hidden paths, validation objects, or
+unrelated command details.
+
 Inspect an initialized command library from an explicit storage file path:
 
 ```sh
@@ -464,10 +526,11 @@ command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
 `init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`,
-`workspace` subcommands, and `tag` subcommands do not select a default app data
-directory or read an environment variable for the storage path.
+`workspace` subcommands, `tag` subcommands, and `environment` subcommands do
+not select a default app data directory or read an environment variable for
+the storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-environment CLI commands, environment-source CLI commands, command metadata
+environment-source CLI commands, command metadata
 association subcommands, metadata list/search filters, copy/run,
 import/export, and secrets are not implemented yet.
 
@@ -551,6 +614,24 @@ Operational documentation for storage should preserve these boundaries:
   from the explicit file path supplied by the caller, removes one unreferenced
   tag metadata record, validates the updated command library, and saves the
   updated valid snapshot back to that path.
+- The current user-facing environment create workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, appends one
+  validated environment metadata record, validates the updated command library,
+  and saves the updated valid snapshot back to that path.
+- The current user-facing environment list workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller and prints safe
+  environment summaries only.
+- The current user-facing environment show workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller and prints safe
+  selected environment detail only.
+- The current user-facing environment edit workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, updates only
+  the selected environment name, validates the updated command library, and
+  saves the updated valid snapshot back to that path.
+- The current user-facing environment delete workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, removes one
+  unreferenced environment metadata record, validates the updated command
+  library, and saves the updated valid snapshot back to that path.
 - The current user-facing inspect workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe summary
   metadata only.

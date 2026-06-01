@@ -824,9 +824,9 @@ describe("cli tag command", () => {
 
   it("keeps out-of-scope metadata and execution commands unavailable", async () => {
     const unavailableCommands = [
-      ["environment"],
       ["environment-source"],
       ["command", "tag"],
+      ["command", "environment"],
       ["copy"],
       ["run"],
       ["import"],
@@ -855,6 +855,12 @@ describe("cli tag command", () => {
         issueCode: "cli.argument.unexpected",
         exitCode: 1,
       });
+    expect(await runCli(["environment", "source"])).toMatchObject({
+      success: false,
+      commandName: "environment",
+      issueCode: "cli.environment.subcommand.unsupported",
+      exitCode: 1,
+    });
   });
 
   it("documents tag commands in help without advertising deferred metadata or execution commands", () => {
@@ -875,7 +881,6 @@ describe("cli tag command", () => {
     );
 
     [
-      "environment",
       "environment-source",
       "copy",
       "run",
