@@ -19,40 +19,46 @@ import type { CliResult } from "../output/result.ts";
 import { cliFailure, cliSuccess } from "../output/result.ts";
 
 export type CommandWorkspaceSubcommand = "set" | "clear";
+export type CommandTagsSubcommand = "set" | "add" | "remove" | "clear";
 
 export interface CreateCommandResultInput {
   readonly workspaceSubcommand?: string;
+  readonly tagsSubcommand?: string;
   readonly storagePath?: string;
   readonly commandId?: string;
   readonly workspaceId?: string;
+  readonly tagIds?: readonly string[];
 }
 
 export const COMMAND_USAGE_OUTPUT =
-  "Usage: cmdry command workspace <set|clear> ...";
+  "Usage: cmdry command <workspace|tags> ...";
 export const COMMAND_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry command workspace <set|clear> ...";
 export const COMMAND_WORKSPACE_SET_USAGE_OUTPUT =
   "Usage: cmdry command workspace set <storage-path> <command-id> <workspace-id>";
 export const COMMAND_WORKSPACE_CLEAR_USAGE_OUTPUT =
   "Usage: cmdry command workspace clear <storage-path> <command-id>";
+export const COMMAND_TAGS_USAGE_OUTPUT =
+  "Usage: cmdry command tags <set|add|remove|clear> ...";
+export const COMMAND_TAGS_SET_USAGE_OUTPUT =
+  "Usage: cmdry command tags set <storage-path> <command-id> <tag-id>...";
+export const COMMAND_TAGS_ADD_USAGE_OUTPUT =
+  "Usage: cmdry command tags add <storage-path> <command-id> <tag-id>...";
+export const COMMAND_TAGS_REMOVE_USAGE_OUTPUT =
+  "Usage: cmdry command tags remove <storage-path> <command-id> <tag-id>...";
+export const COMMAND_TAGS_CLEAR_USAGE_OUTPUT =
+  "Usage: cmdry command tags clear <storage-path> <command-id>";
 
 const COMMAND_WORKSPACE_SUBCOMMANDS = ["set", "clear"] as const;
+const COMMAND_TAGS_SUBCOMMANDS = ["set", "add", "remove", "clear"] as const;
 
 export async function createCommandResult(
   input: CreateCommandResultInput,
 ): Promise<CliResult> {
-  if (input.workspaceSubcommand === undefined) {
-    return cliFailure({
-      commandName: "command",
-      issueCode: "cli.command.subcommand.required",
-      stderr: [
-        "Command requires a subcommand.",
-        COMMAND_USAGE_OUTPUT,
-      ],
-    });
-  }
-
-  if (!isCommandWorkspaceSubcommand(input.workspaceSubcommand)) {
+  if (
+    input.workspaceSubcommand !== undefined &&
+    input.tagsSubcommand !== undefined
+  ) {
     return cliFailure({
       commandName: "command",
       issueCode: "cli.command.subcommand.unsupported",
@@ -63,11 +69,63 @@ export async function createCommandResult(
     });
   }
 
-  if (input.workspaceSubcommand === "set") {
-    return createCommandWorkspaceSetResult(input);
+  if (
+    input.workspaceSubcommand === undefined &&
+    input.tagsSubcommand === undefined
+  ) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.subcommand.required",
+      stderr: [
+        "Command requires a subcommand.",
+        COMMAND_USAGE_OUTPUT,
+      ],
+    });
   }
 
-  return createCommandWorkspaceClearResult(input);
+  if (input.workspaceSubcommand !== undefined) {
+    if (!isCommandWorkspaceSubcommand(input.workspaceSubcommand)) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        stderr: [
+          "Command subcommand is not supported.",
+          COMMAND_USAGE_OUTPUT,
+        ],
+      });
+    }
+
+    if (input.workspaceSubcommand === "set") {
+      return createCommandWorkspaceSetResult(input);
+    }
+
+    return createCommandWorkspaceClearResult(input);
+  }
+
+  if (
+    input.tagsSubcommand === undefined ||
+    !isCommandTagsSubcommand(input.tagsSubcommand)
+  ) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.subcommand.unsupported",
+      stderr: [
+        "Command subcommand is not supported.",
+        COMMAND_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  switch (input.tagsSubcommand) {
+    case "set":
+      return createCommandTagsSetResult(input);
+    case "add":
+      return createCommandTagsAddResult(input);
+    case "remove":
+      return createCommandTagsRemoveResult(input);
+    case "clear":
+      return createCommandTagsClearResult(input);
+  }
 }
 
 async function createCommandWorkspaceSetResult(
@@ -300,6 +358,268 @@ async function createCommandWorkspaceClearResult(
   });
 }
 
+async function createCommandTagsSetResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  return createCommandTagsMutationResult(input, {
+    action: "set",
+    usage: COMMAND_TAGS_SET_USAGE_OUTPUT,
+    intentKind: "tags.set",
+    successLine: "Updated command tags.",
+    successIssueCode: "cli.command.tags.set.ok",
+  });
+}
+
+async function createCommandTagsAddResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  return createCommandTagsMutationResult(input, {
+    action: "add",
+    usage: COMMAND_TAGS_ADD_USAGE_OUTPUT,
+    intentKind: "tags.add",
+    successLine: "Added command tags.",
+    successIssueCode: "cli.command.tags.add.ok",
+  });
+}
+
+async function createCommandTagsRemoveResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  return createCommandTagsMutationResult(input, {
+    action: "remove",
+    usage: COMMAND_TAGS_REMOVE_USAGE_OUTPUT,
+    intentKind: "tags.remove",
+    successLine: "Removed command tags.",
+    successIssueCode: "cli.command.tags.remove.ok",
+  });
+}
+
+async function createCommandTagsMutationResult(
+  input: CreateCommandResultInput,
+  config: {
+    readonly action: "set" | "add" | "remove";
+    readonly usage: string;
+    readonly intentKind: "tags.set" | "tags.add" | "tags.remove";
+    readonly successLine: string;
+    readonly successIssueCode:
+      | "cli.command.tags.set.ok"
+      | "cli.command.tags.add.ok"
+      | "cli.command.tags.remove.ok";
+  },
+): Promise<CliResult> {
+  const inputFailure = validateCommandTagsMutationInput(
+    input,
+    config.action,
+    config.usage,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, commandId, tagIds } =
+    inputFailureFreeCommandTagsMutation(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return storageFailureToCliResult(loadResult, "load");
+  }
+
+  const associationResult = planCommandMetadataAssociation({
+    library: loadResult.value.library,
+    intent: {
+      kind: config.intentKind,
+      commandId,
+      tagIds,
+    },
+  });
+
+  if (!associationResult.valid) {
+    const issue = associationResult.issues[0];
+    if (issue === undefined) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          `Command tags ${config.action} planning did not return a valid change.`,
+          "Please retry the command.",
+        ],
+      });
+    }
+
+    const issueFailure = commandTagsAssociationFailure(issue, config.action);
+    if (issueFailure !== undefined) {
+      return issueFailure;
+    }
+
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        `Command tags ${config.action} inputs were not valid.`,
+        `Validation issue: ${issue.code}`,
+      ],
+    });
+  }
+
+  if (associationResult.noOp) {
+    return commandTagsNoopFailure(config.action);
+  }
+
+  if (associationResult.plan === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        `Command tags ${config.action} plan was not generated.`,
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const plannedTags = associationResult.plan.patch.tags;
+  if (plannedTags === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        `Command tags ${config.action} plan did not include tag associations.`,
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const updatedLibraryResult = applyTagsAssociationPlan(
+    loadResult.value.library,
+    associationResult.plan.commandId,
+    associationResult.plan.patch,
+  );
+  if (!updatedLibraryResult.ok) {
+    return updatedLibraryResult.value;
+  }
+
+  const saveResult = await saveCliCommandLibrary({
+    storagePath,
+    snapshot: {
+      ...loadResult.value,
+      library: updatedLibraryResult.value,
+    },
+  });
+
+  if (!saveResult.ok) {
+    return storageFailureToCliResult(saveResult, "save");
+  }
+
+  return cliSuccess({
+    commandName: "command",
+    issueCode: config.successIssueCode,
+    stdout: [
+      config.successLine,
+      `Command ID: ${associationResult.plan.commandId}`,
+      `Tag IDs: ${formatTagIds(associationResult.plan.normalizedIds)}`,
+    ],
+  });
+}
+
+async function createCommandTagsClearResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateCommandTagsClearInput(
+    input,
+    COMMAND_TAGS_CLEAR_USAGE_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, commandId } = inputFailureFreeCommandTagsClear(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return storageFailureToCliResult(loadResult, "load");
+  }
+
+  const associationResult = planCommandMetadataAssociation({
+    library: loadResult.value.library,
+    intent: {
+      kind: "tags.clear",
+      commandId,
+    },
+  });
+
+  if (!associationResult.valid) {
+    const issue = associationResult.issues[0];
+    if (issue === undefined) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          "Command tags clear planning did not return a valid change.",
+          "Please retry the command.",
+        ],
+      });
+    }
+
+    const issueFailure = commandTagsAssociationFailure(issue, "clear");
+    if (issueFailure !== undefined) {
+      return issueFailure;
+    }
+
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command tags clear inputs were not valid.",
+        `Validation issue: ${issue.code}`,
+      ],
+    });
+  }
+
+  if (associationResult.noOp) {
+    return commandTagsNoopFailure("clear");
+  }
+
+  if (associationResult.plan === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command tags clear plan was not generated.",
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const updatedLibraryResult = applyTagsAssociationPlan(
+    loadResult.value.library,
+    associationResult.plan.commandId,
+    associationResult.plan.patch,
+  );
+  if (!updatedLibraryResult.ok) {
+    return updatedLibraryResult.value;
+  }
+
+  const saveResult = await saveCliCommandLibrary({
+    storagePath,
+    snapshot: {
+      ...loadResult.value,
+      library: updatedLibraryResult.value,
+    },
+  });
+
+  if (!saveResult.ok) {
+    return storageFailureToCliResult(saveResult, "save");
+  }
+
+  return cliSuccess({
+    commandName: "command",
+    issueCode: "cli.command.tags.clear.ok",
+    stdout: [
+      "Cleared command tags.",
+      `Command ID: ${associationResult.plan.commandId}`,
+    ],
+  });
+}
+
 function validateCommandWorkspaceSetInput(
   input: CreateCommandResultInput,
   usage: string,
@@ -429,6 +749,182 @@ function validateCommandWorkspaceClearInput(
   return undefined;
 }
 
+function validateCommandTagsMutationInput(
+  input: CreateCommandResultInput,
+  action: "set" | "add" | "remove",
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateCommandTagsStoragePath(
+    input.storagePath,
+    action,
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  const commandIdFailure = validateCommandTagsCommandId(
+    input.commandId,
+    action,
+    usage,
+  );
+  if (commandIdFailure !== undefined) {
+    return commandIdFailure;
+  }
+
+  if (input.tagIds === undefined || input.tagIds.length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.tag-id.required",
+      stderr: [
+        `Command tags ${action} requires one or more explicit tag ids.`,
+        usage,
+      ],
+    });
+  }
+
+  for (const tagId of input.tagIds) {
+    if (tagId.trim().length === 0) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.tag-id.blank",
+        stderr: [
+          `Command tags ${action} tag ids must not be blank.`,
+          usage,
+        ],
+      });
+    }
+
+    if (tagId.trim().startsWith("-")) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        stderr: [
+          `Flags are not supported for command tags ${action} tag ids.`,
+          usage,
+          "Run `cmdry --help` or `commandary --help` for available commands.",
+        ],
+        unknownArguments: [tagId],
+      });
+    }
+  }
+
+  return undefined;
+}
+
+function validateCommandTagsClearInput(
+  input: CreateCommandResultInput,
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateCommandTagsStoragePath(
+    input.storagePath,
+    "clear",
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  return validateCommandTagsCommandId(input.commandId, "clear", usage);
+}
+
+function validateCommandTagsCommandId(
+  commandId: string | undefined,
+  action: "set" | "add" | "remove" | "clear",
+  usage: string,
+): CliResult | undefined {
+  if (commandId === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.command-id.required",
+      stderr: [
+        `Command tags ${action} requires an explicit command id.`,
+        usage,
+      ],
+    });
+  }
+
+  if (commandId.trim().length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.command-id.blank",
+      stderr: [
+        `Command tags ${action} command id must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (commandId.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for command tags ${action} command id.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [commandId],
+    });
+  }
+
+  return undefined;
+}
+
+function validateCommandTagsStoragePath(
+  storagePath: unknown,
+  action: "set" | "add" | "remove" | "clear",
+  usage: string,
+): CliResult | undefined {
+  if (storagePath === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage-path.required",
+      stderr: [
+        `Command tags ${action} requires an explicit storage path.`,
+        usage,
+      ],
+    });
+  }
+
+  if (typeof storagePath !== "string") {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage.failed",
+      stderr: [
+        `Command tags ${action} storage path must be a string.`,
+        usage,
+      ],
+    });
+  }
+
+  if (storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage-path.blank",
+      stderr: [
+        `Command tags ${action} storage path must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (storagePath.startsWith("-")) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for command tags ${action} storage path.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [storagePath],
+    });
+  }
+
+  return undefined;
+}
+
 function validateStoragePath(
   storagePath: unknown,
   action: "set" | "clear",
@@ -525,6 +1021,48 @@ function inputFailureFreeCommandWorkspaceClear(
   };
 }
 
+function inputFailureFreeCommandTagsMutation(
+  input: CreateCommandResultInput,
+): {
+  readonly storagePath: string;
+  readonly commandId: string;
+  readonly tagIds: readonly string[];
+} {
+  if (
+    input.storagePath === undefined ||
+    input.commandId === undefined ||
+    input.tagIds === undefined
+  ) {
+    throw new Error(
+      "Command tags mutation input must be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath,
+    commandId: input.commandId,
+    tagIds: input.tagIds,
+  };
+}
+
+function inputFailureFreeCommandTagsClear(
+  input: CreateCommandResultInput,
+): {
+  readonly storagePath: string;
+  readonly commandId: string;
+} {
+  if (input.storagePath === undefined || input.commandId === undefined) {
+    throw new Error(
+      "Command tags clear input must be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath,
+    commandId: input.commandId,
+  };
+}
+
 function commandMetadataAssociationFailure(
   issue: CommandMetadataAssociationIssue,
   action: "set" | "clear",
@@ -587,6 +1125,105 @@ function commandMetadataAssociationFailure(
     default:
       return undefined;
   }
+}
+
+function commandTagsAssociationFailure(
+  issue: CommandMetadataAssociationIssue,
+  action: "set" | "add" | "remove" | "clear",
+): CliResult | undefined {
+  switch (issue.code) {
+    case "command_metadata_association.command_id.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command-id.invalid",
+        stderr: [
+          `Command tags ${action} command id is not valid.`,
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.command.missing":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command tags ${action} command was not found in the command library.`,
+          "Please retry with a valid command id.",
+        ],
+      });
+    case "command_metadata_association.tag_id.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.tag-id.invalid",
+        stderr: [
+          `Command tags ${action} tag id is not valid.`,
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.tag.duplicate":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.tag.duplicate",
+        stderr: [
+          `Command tags ${action} includes duplicate tag ids after normalization.`,
+          "No command library update was performed.",
+        ],
+      });
+    case "command_metadata_association.tag.missing":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.tag.missing",
+        stderr: [
+          `Command tags ${action} target tag was not found in the command library.`,
+          "Use existing tag ids from the selected storage file.",
+        ],
+      });
+    case "command_metadata_association.library.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          "Command library is not valid for tag association planning.",
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.intent.unsupported":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        stderr: [
+          "Command subcommand is not supported.",
+          COMMAND_USAGE_OUTPUT,
+        ],
+      });
+    default:
+      return undefined;
+  }
+}
+
+function commandTagsNoopFailure(
+  action: "set" | "add" | "remove" | "clear",
+): CliResult {
+  const actionMessage = (() => {
+    switch (action) {
+      case "set":
+        return "Command tag associations are already set as requested.";
+      case "add":
+        return "Command tag associations already include the requested tag ids.";
+      case "remove":
+        return "Command tag associations do not include the requested tag ids.";
+      case "clear":
+        return "Command tag associations are already cleared.";
+    }
+  })();
+
+  return cliFailure({
+    commandName: "command",
+    issueCode: "cli.command.tags.noop",
+    stderr: [
+      actionMessage,
+      "No command library update was needed.",
+    ],
+  });
 }
 
 function applyWorkspaceAssociationPlan(
@@ -692,6 +1329,87 @@ function applyWorkspacePatch(
   };
 }
 
+function applyTagsAssociationPlan(
+  library: CommandLibrary,
+  commandId: string,
+  patch: {
+    readonly tags?: CommandRecord["tags"];
+  },
+): { readonly ok: true; readonly value: CommandLibrary } | {
+  readonly ok: false;
+  readonly value: CliResult;
+} {
+  const selectedIndex = library.commands.findIndex(
+    (command) => command.id === commandId,
+  );
+
+  if (selectedIndex === -1) {
+    return {
+      ok: false,
+      value: cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command tags operation could not resolve ${commandId} after planning.`,
+          "No command library update was performed.",
+        ],
+      }),
+    };
+  }
+
+  const selectedCommand = library.commands[selectedIndex];
+  if (selectedCommand === undefined) {
+    return {
+      ok: false,
+      value: cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command tags operation could not resolve ${commandId}.`,
+          "No command library update was performed.",
+        ],
+      }),
+    };
+  }
+
+  const updatedCommand = applyTagsPatch(selectedCommand, patch);
+  const updatedLibrary = defineCommandLibrary({
+    ...library,
+    commands: library.commands.map((command, index) =>
+      index === selectedIndex ? updatedCommand : command,
+    ),
+  });
+
+  const validationFailure = validateUpdatedCommandLibrary(updatedLibrary);
+  if (validationFailure !== undefined) {
+    return {
+      ok: false,
+      value: validationFailure,
+    };
+  }
+
+  return {
+    ok: true,
+    value: updatedLibrary,
+  };
+}
+
+function applyTagsPatch(
+  command: CommandRecord,
+  patch: {
+    readonly tags?: CommandRecord["tags"];
+  },
+): CommandRecord {
+  if (patch.tags === undefined) {
+    return command;
+  }
+
+  return {
+    ...command,
+    tags: [...patch.tags],
+  };
+}
+
 function validateUpdatedCommandLibrary(
   library: CommandLibrary,
 ): CliResult | undefined {
@@ -708,6 +1426,10 @@ function validateUpdatedCommandLibrary(
       `Validation issue: ${validation.issues[0]?.code ?? "unknown"}`,
     ],
   });
+}
+
+function formatTagIds(tagIds: readonly string[]): string {
+  return tagIds.join(", ");
 }
 
 function storageFailureToCliResult(
@@ -768,4 +1490,10 @@ function isCommandWorkspaceSubcommand(
   value: string,
 ): value is CommandWorkspaceSubcommand {
   return (COMMAND_WORKSPACE_SUBCOMMANDS as readonly string[]).includes(value);
+}
+
+function isCommandTagsSubcommand(
+  value: string,
+): value is CommandTagsSubcommand {
+  return (COMMAND_TAGS_SUBCOMMANDS as readonly string[]).includes(value);
 }

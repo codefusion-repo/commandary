@@ -123,6 +123,18 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary command workspace clear <storage-path> <command-id>",
     );
+    expect(helpText).toContain(
+      "  cmdry command tags set <storage-path> <command-id> <tag-id>...",
+    );
+    expect(helpText).toContain(
+      "  commandary command tags add <storage-path> <command-id> <tag-id>...",
+    );
+    expect(helpText).toContain(
+      "  cmdry command tags remove <storage-path> <command-id> <tag-id>...",
+    );
+    expect(helpText).toContain(
+      "  commandary command tags clear <storage-path> <command-id>",
+    );
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
@@ -339,6 +351,9 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  pack       Inspect command pack JSON files");
     expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
+    expect(helpText).toContain(
+      "  command    Update selected command workspace and tag associations.",
+    );
 
     const unavailableCommands = [
       "copy",

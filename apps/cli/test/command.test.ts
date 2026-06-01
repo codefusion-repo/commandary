@@ -41,8 +41,8 @@ afterEach(async () => {
   await rm(testRoot, { recursive: true, force: true });
 });
 
-describe("cli command metadata workspace association", () => {
-  it("parses command and command workspace argument shapes", () => {
+describe("cli command metadata association", () => {
+  it("parses command workspace and command tags argument shapes", () => {
     const parsedSet = parseCliArguments([
       "command",
       "workspace",
@@ -54,6 +54,30 @@ describe("cli command metadata workspace association", () => {
     const parsedClear = parseCliArguments([
       "command",
       "workspace",
+      "clear",
+      "./library.json",
+      "command:deploy",
+    ]);
+    const parsedTagsSet = parseCliArguments([
+      "command",
+      "tags",
+      "set",
+      "./library.json",
+      "command:deploy",
+      "tag:deploy",
+      "tag:api",
+    ]);
+    const parsedTagsAdd = parseCliArguments([
+      "command",
+      "tags",
+      "add",
+      "./library.json",
+      "command:deploy",
+      "tag:api",
+    ]);
+    const parsedTagsClear = parseCliArguments([
+      "command",
+      "tags",
       "clear",
       "./library.json",
       "command:deploy",
@@ -75,6 +99,35 @@ describe("cli command metadata workspace association", () => {
       commandName: "command",
       source: "command",
       commandWorkspaceSubcommand: "clear",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+    });
+
+    expect(parsedTagsSet).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandTagsSubcommand: "set",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+      commandTagIds: ["tag:deploy", "tag:api"],
+    });
+
+    expect(parsedTagsAdd).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandTagsSubcommand: "add",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+      commandTagIds: ["tag:api"],
+    });
+
+    expect(parsedTagsClear).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandTagsSubcommand: "clear",
       storagePath: "./library.json",
       commandCommandId: "command:deploy",
     });
@@ -102,6 +155,13 @@ describe("cli command metadata workspace association", () => {
         issueCode: "cli.command.subcommand.required",
         exitCode: 1,
       });
+    expect(await runCli(["command", "tags"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.required",
+        exitCode: 1,
+      });
     expect(await runCli(["command", "unknown"]))
       .toMatchObject({
         success: false,
@@ -110,6 +170,13 @@ describe("cli command metadata workspace association", () => {
         exitCode: 1,
       });
     expect(await runCli(["command", "workspace", "unknown"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        exitCode: 1,
+      });
+    expect(await runCli(["command", "tags", "unknown"]))
       .toMatchObject({
         success: false,
         commandName: "command",
@@ -571,6 +638,562 @@ describe("cli command metadata workspace association", () => {
     expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
   });
 
+  it("sets command tags by replacing only the selected command tag associations", async () => {
+    const storagePath = nextStorageFilePath("tags-set");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "tags",
+      "set",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+      "tag:database",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const afterTarget = after.library.commands[0];
+    if (beforeTarget === undefined || afterTarget === undefined) {
+      throw new Error("Expected command tags set fixture commands.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.tags.set.ok",
+      stdout: [
+        "Updated command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:test, tag:database",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(afterTarget).toEqual({
+      ...beforeTarget,
+      tags: [
+        before.library.tags[1],
+        before.library.tags[2],
+      ],
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expect(after.library.workspaces).toEqual(before.library.workspaces);
+    expect(after.library.environments).toEqual(before.library.environments);
+    expect(after.library.environmentSources).toEqual(before.library.environmentSources);
+    expect(after.library.localStorage).toEqual(before.library.localStorage);
+    expect(after.sensitiveDataPolicy).toEqual(before.sensitiveDataPolicy);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("adds command tags by appending new tags and preserving existing order", async () => {
+    const storagePath = nextStorageFilePath("tags-add");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "tags",
+      "add",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+      "tag:database",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const deployTag = before.library.tags[0];
+    const testTag = before.library.tags[1];
+    const databaseTag = before.library.tags[2];
+    if (
+      beforeTarget === undefined ||
+      deployTag === undefined ||
+      testTag === undefined ||
+      databaseTag === undefined
+    ) {
+      throw new Error("Expected command tags add fixture records.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.tags.add.ok",
+      stdout: [
+        "Added command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:test, tag:database",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(commandTagIds(after.library.commands[0])).toEqual([
+      "tag:deploy",
+      "tag:test",
+      "tag:database",
+    ]);
+    expect(after.library.commands[0]).toEqual({
+      ...beforeTarget,
+      tags: [deployTag, testTag, databaseTag],
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("removes command tags and preserves remaining selected-command tag order", async () => {
+    const storagePath = nextStorageFilePath("tags-remove");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot({
+        deployTagIds: ["tag:deploy", "tag:test", "tag:database"],
+      }),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "tags",
+      "remove",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const deployTag = before.library.tags[0];
+    const databaseTag = before.library.tags[2];
+    if (
+      beforeTarget === undefined ||
+      deployTag === undefined ||
+      databaseTag === undefined
+    ) {
+      throw new Error("Expected command tags remove fixture records.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.tags.remove.ok",
+      stdout: [
+        "Removed command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:test",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(commandTagIds(after.library.commands[0])).toEqual([
+      "tag:deploy",
+      "tag:database",
+    ]);
+    expect(after.library.commands[0]).toEqual({
+      ...beforeTarget,
+      tags: [deployTag, databaseTag],
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("clears only selected command tag associations", async () => {
+    const storagePath = nextStorageFilePath("tags-clear");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot({
+        deployTagIds: ["tag:deploy", "tag:test"],
+        lintTagIds: ["tag:database"],
+      }),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "tags",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    if (beforeTarget === undefined) {
+      throw new Error("Expected command tags clear fixture command.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.tags.clear.ok",
+      stdout: [
+        "Cleared command tags.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(commandTagIds(after.library.commands[0])).toEqual([]);
+    expect(after.library.commands[0]).toEqual({
+      ...beforeTarget,
+      tags: [],
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(commandTagIds(after.library.commands[1])).toEqual(["tag:database"]);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("invokes the commandary script for command tags set, add, remove, and clear behavior", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-tags-process");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const set = await runCommandaryScript([
+      "command",
+      "tags",
+      "set",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+    ]);
+    const add = await runCommandaryScript([
+      "command",
+      "tags",
+      "add",
+      storagePath,
+      "command:deploy",
+      "tag:database",
+    ]);
+    const remove = await runCommandaryScript([
+      "command",
+      "tags",
+      "remove",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+    ]);
+    const clear = await runCommandaryScript([
+      "command",
+      "tags",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const stored = await readStoredSnapshot(storagePath);
+
+    expect(set).toMatchObject({
+      exitCode: 0,
+      stdout: [
+        "Updated command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:test",
+      ],
+      stderr: [],
+    });
+    expect(add).toMatchObject({
+      exitCode: 0,
+      stdout: [
+        "Added command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:database",
+      ],
+      stderr: [],
+    });
+    expect(remove).toMatchObject({
+      exitCode: 0,
+      stdout: [
+        "Removed command tags.",
+        "Command ID: command:deploy",
+        "Tag IDs: tag:test",
+      ],
+      stderr: [],
+    });
+    expect(clear).toMatchObject({
+      exitCode: 0,
+      stdout: [
+        "Cleared command tags.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+    });
+    expect(commandTagIds(stored.library.commands[0])).toEqual([]);
+    [set, add, remove, clear].forEach((result) => {
+      expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+      expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+    });
+  });
+
+  it("fails command tags set/add/remove safely for invalid input without saving", async () => {
+    const operations = ["set", "add", "remove"] as const;
+
+    for (const operation of operations) {
+      const storagePath = nextStorageFilePath(`tags-${operation}-validation`);
+      await saveCliCommandLibrary({
+        storagePath,
+        snapshot: commandMetadataRichSnapshot(),
+      });
+
+      const cases = [
+        {
+          argv: ["command", "tags", operation],
+          issueCode: "cli.command.storage-path.required",
+        },
+        {
+          argv: ["command", "tags", operation, storagePath],
+          issueCode: "cli.command.command-id.required",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:deploy",
+          ],
+          issueCode: "cli.command.tag-id.required",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "   ",
+            "tag:deploy",
+          ],
+          issueCode: "cli.command.command-id.blank",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:deploy",
+            "   ",
+          ],
+          issueCode: "cli.command.tag-id.blank",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:deploy",
+            "tag/deploy",
+          ],
+          issueCode: "cli.command.tag-id.invalid",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:deploy",
+            " Tag:Deploy ",
+            "tag:deploy",
+          ],
+          issueCode: "cli.command.tag.duplicate",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:missing",
+            "tag:deploy",
+          ],
+          issueCode: "cli.command.command.not-found",
+        },
+        {
+          argv: [
+            "command",
+            "tags",
+            operation,
+            storagePath,
+            "command:deploy",
+            "tag:missing",
+          ],
+          issueCode: "cli.command.tag.missing",
+        },
+      ] as const;
+
+      for (const { argv, issueCode } of cases) {
+        const beforeFailure = await readFile(storagePath, "utf8");
+        const result = await runCli(argv);
+        const afterFailure = await readFile(storagePath, "utf8");
+
+        expect(result).toMatchObject({
+          success: false,
+          commandName: "command",
+          issueCode,
+          exitCode: 1,
+        });
+        expect(afterFailure).toBe(beforeFailure);
+        expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+      }
+    }
+
+    const brokenStoragePath = nextStorageFilePath("tags-bad-shape");
+    const base = commandMetadataRichSnapshot();
+    await writeJson(brokenStoragePath, {
+      ...createEmptyCliCommandLibrarySnapshot(),
+      library: {
+        ...(createEmptyCliCommandLibrarySnapshot().library),
+        ...base.library,
+        commands: [
+          {
+            ...base.library.commands[0],
+            tags: [
+              {
+                id: 123,
+                label: "Bad",
+              },
+            ],
+          },
+          base.library.commands[1],
+        ],
+      },
+    });
+
+    const beforeBad = await readFile(brokenStoragePath, "utf8");
+    const badResult = await runCli([
+      "command",
+      "tags",
+      "set",
+      brokenStoragePath,
+      "command:deploy",
+      "tag:deploy",
+    ]);
+    const afterBad = await readFile(brokenStoragePath, "utf8");
+
+    expect(badResult).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.storage.invalid",
+      exitCode: 1,
+    });
+    expect(afterBad).toBe(beforeBad);
+    expectSafeCommandWorkspaceOutput(badResult.stderr.join("\n"));
+  });
+
+  it("fails command tags clear safely and handles no-op tag operations deterministically without saving", async () => {
+    const storagePath = nextStorageFilePath("tags-clear-validation");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const clearCases = [
+      {
+        argv: ["command", "tags", "clear"],
+        issueCode: "cli.command.storage-path.required",
+      },
+      {
+        argv: ["command", "tags", "clear", storagePath],
+        issueCode: "cli.command.command-id.required",
+      },
+      {
+        argv: ["command", "tags", "clear", storagePath, "   "],
+        issueCode: "cli.command.command-id.blank",
+      },
+      {
+        argv: ["command", "tags", "clear", storagePath, "command:missing"],
+        issueCode: "cli.command.command.not-found",
+      },
+      {
+        argv: [
+          "command",
+          "tags",
+          "clear",
+          storagePath,
+          "command:deploy",
+          "tag:deploy",
+        ],
+        issueCode: "cli.argument.unexpected",
+      },
+    ] as const;
+
+    for (const { argv, issueCode } of clearCases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode,
+        exitCode: 1,
+      });
+      expect(afterFailure).toBe(beforeFailure);
+    }
+
+    const noopCases = [
+      ["command", "tags", "set", storagePath, "command:deploy", "tag:deploy"],
+      ["command", "tags", "add", storagePath, "command:deploy", "tag:deploy"],
+      ["command", "tags", "remove", storagePath, "command:deploy", "tag:test"],
+    ] as const;
+
+    for (const argv of noopCases) {
+      const beforeNoop = await readStoredSnapshot(storagePath);
+      const result = await runCli(argv);
+      const afterNoop = await readStoredSnapshot(storagePath);
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.tags.noop",
+        exitCode: 1,
+      });
+      expect(afterNoop).toEqual(beforeNoop);
+      expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+    }
+
+    const clear = await runCli([
+      "command",
+      "tags",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    expect(clear).toMatchObject({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.tags.clear.ok",
+      exitCode: 0,
+    });
+
+    const beforeClearNoop = await readStoredSnapshot(storagePath);
+    const clearNoop = await runCli([
+      "command",
+      "tags",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const afterClearNoop = await readStoredSnapshot(storagePath);
+
+    expect(clearNoop).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.tags.noop",
+      exitCode: 1,
+    });
+    expect(afterClearNoop).toEqual(beforeClearNoop);
+    expectSafeCommandWorkspaceOutput(clearNoop.stderr.join("\n"));
+  });
+
   it("keeps unsupported products out of scope", async () => {
     const unknownCommands = [
       ["environment-source"],
@@ -590,7 +1213,6 @@ describe("cli command metadata workspace association", () => {
     }
 
     for (const argv of [
-      ["command", "tags"],
       ["command", "tag"],
       ["command", "environment"],
       ["command", "environment-source"],
@@ -641,11 +1263,30 @@ describe("cli command metadata workspace association", () => {
       storagePath,
       "command:deploy",
     ]);
+    const tagsSetResult = await runCli([
+      "command",
+      "tags",
+      "set",
+      storagePath,
+      "command:deploy",
+      "tag:test",
+    ]);
+    const tagsClearResult = await runCli([
+      "command",
+      "tags",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
 
     expectSafeCommandWorkspaceOutput(setResult.stdout.join("\n"));
     expectSafeCommandWorkspaceOutput(setResult.stderr.join("\n"));
     expectSafeCommandWorkspaceOutput(clearResult.stdout.join("\n"));
     expectSafeCommandWorkspaceOutput(clearResult.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(tagsSetResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(tagsSetResult.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(tagsClearResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(tagsClearResult.stderr.join("\n"));
   });
 
   it("preserves existing search/list/show behavior", async () => {
@@ -656,11 +1297,17 @@ describe("cli command metadata workspace association", () => {
     });
 
     const searchResult = await runCli(["search", storagePath, "deploy"]);
+    const listResult = await runCli(["list", storagePath]);
     const showResult = await runCli(["show", storagePath, "command:deploy"]);
 
     expect(searchResult).toMatchObject({
       success: true,
       commandName: "search",
+      exitCode: 0,
+    });
+    expect(listResult).toMatchObject({
+      success: true,
+      commandName: "list",
       exitCode: 0,
     });
     expect(showResult).toMatchObject({
@@ -695,7 +1342,10 @@ describe("cli command metadata workspace association", () => {
   });
 });
 
-function commandMetadataRichSnapshot(): CommandLibraryStorageSnapshot {
+function commandMetadataRichSnapshot(input: {
+  readonly deployTagIds?: readonly string[];
+  readonly lintTagIds?: readonly string[];
+} = {}): CommandLibraryStorageSnapshot {
   const apiWorkspace = defineWorkspace({
     id: "workspace:api",
     name: "API",
@@ -705,10 +1355,20 @@ function commandMetadataRichSnapshot(): CommandLibraryStorageSnapshot {
     id: "workspace:web",
     name: "Web",
   });
-  const tag = defineTag({
+  const deployTag = defineTag({
     id: "tag:deploy",
-    label: "Deployment",
+    label: "SHOULD_NOT_PRINT_TAG_LABEL",
   });
+  const testTag = defineTag({
+    id: "tag:test",
+    label: "SHOULD_NOT_PRINT_TEST_TAG_LABEL",
+  });
+  const databaseTag = defineTag({
+    id: "tag:database",
+    label: "SHOULD_NOT_PRINT_DATABASE_TAG_LABEL",
+  });
+  const tags = [deployTag, testTag, databaseTag];
+  const tagById = new Map(tags.map((tag) => [tag.id, tag]));
   const environment = defineBaselineEnvironment("production");
   const environmentSource = defineEnvironmentSource({
     id: "source:manual-production",
@@ -741,7 +1401,7 @@ function commandMetadataRichSnapshot(): CommandLibraryStorageSnapshot {
             workspaceId: apiWorkspace.id,
             label: "SHOULD_NOT_PRINT_WORKSPACE_LABEL",
           },
-          tags: [tag],
+          tags: tagsForFixtureIds(input.deployTagIds ?? ["tag:deploy"], tagById),
           environment,
           environmentSource,
           variables: [variable],
@@ -754,10 +1414,11 @@ function commandMetadataRichSnapshot(): CommandLibraryStorageSnapshot {
           id: "command:lint",
           title: "Lint",
           commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE_UNUSED",
+          tags: tagsForFixtureIds(input.lintTagIds ?? [], tagById),
         }),
       ],
       workspaces: [apiWorkspace, webWorkspace],
-      tags: [tag],
+      tags,
       environments: [environment],
       environmentSources: [environmentSource],
       localStorage: defineLocalStorageReference({
@@ -789,6 +1450,29 @@ function withoutWorkspace(
   return withoutWorkspaceField;
 }
 
+function tagsForFixtureIds(
+  tagIds: readonly string[],
+  tagById: ReadonlyMap<
+    string,
+    CommandLibraryStorageSnapshot["library"]["tags"][number]
+  >,
+): readonly CommandLibraryStorageSnapshot["library"]["tags"][number][] {
+  return tagIds.map((tagId) => {
+    const tag = tagById.get(tagId);
+    if (tag === undefined) {
+      throw new Error(`Unknown fixture tag id ${tagId}.`);
+    }
+
+    return tag;
+  });
+}
+
+function commandTagIds(
+  command: CommandLibraryStorageSnapshot["library"]["commands"][number] | undefined,
+): readonly string[] {
+  return command?.tags.map((tag) => tag.id) ?? [];
+}
+
 function expectSafeCommandWorkspaceOutput(outputText: string): void {
   [
     "SHOULD_NOT_PRINT_TEMPLATE",
@@ -797,6 +1481,8 @@ function expectSafeCommandWorkspaceOutput(outputText: string): void {
     "SHOULD_NOT_PRINT_WEB_CONTEXT",
     "SHOULD_NOT_PRINT_WORKSPACE_LABEL",
     "SHOULD_NOT_PRINT_TAG_LABEL",
+    "SHOULD_NOT_PRINT_TEST_TAG_LABEL",
+    "SHOULD_NOT_PRINT_DATABASE_TAG_LABEL",
     "SHOULD_NOT_PRINT_ENVIRONMENT_SOURCE_LABEL",
     "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
     "SHOULD_NOT_PRINT_SECRET_LABEL",

@@ -47,7 +47,11 @@ export type CliSuccessIssueCode =
   | "cli.workspace.list.ok"
   | "cli.workspace.show.ok"
   | "cli.command.workspace.set.ok"
-  | "cli.command.workspace.clear.ok";
+  | "cli.command.workspace.clear.ok"
+  | "cli.command.tags.set.ok"
+  | "cli.command.tags.add.ok"
+  | "cli.command.tags.remove.ok"
+  | "cli.command.tags.clear.ok";
 
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
@@ -84,6 +88,12 @@ export type CliFailureIssueCode =
   | "cli.command.workspace-id.invalid"
   | "cli.command.workspace.missing"
   | "cli.command.workspace.noop"
+  | "cli.command.tag-id.required"
+  | "cli.command.tag-id.blank"
+  | "cli.command.tag-id.invalid"
+  | "cli.command.tag.duplicate"
+  | "cli.command.tag.missing"
+  | "cli.command.tags.noop"
   | "cli.command.library.invalid"
   | "cli.delete.command-id.blank"
   | "cli.delete.command-id.required"
