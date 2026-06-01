@@ -42,7 +42,9 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   detail show, minimal command edit, minimal command delete, read-only command
   pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
   explicit-path tag create/list/show/edit/delete, explicit-path environment
-  metadata create/list/show/edit/delete, and unknown-command failure.
+  metadata create/list/show/edit/delete, explicit-path environment source
+  create/list/show, explicit-path command workspace set/clear, and
+  unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -144,7 +146,8 @@ helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
 add, edit, delete, inspect, list, search, show, workspace metadata commands,
 tag metadata commands, environment metadata commands, and environment source
-commands also require explicit caller-provided storage file paths.
+commands, and command workspace association commands also require explicit
+caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -305,6 +308,37 @@ blocks when saved commands reference the workspace, and does not cascade,
 force, disassociate, or rewrite command references. Workspace commands do not
 print command templates, raw JSON, storage snapshots, secrets, hidden paths,
 validation objects, or workspace context.
+
+Set one existing command's workspace association from an initialized command
+library at an explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command workspace set ./commandary-library.json command:deploy workspace:api
+```
+
+Clear one existing command's workspace association from an initialized command
+library at an explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry command workspace clear ./commandary-library.json command:deploy
+```
+
+The long executable name exposes the same behavior through
+`commandary command workspace set ...` and
+`commandary command workspace clear ...`.
+
+`command workspace set` requires an explicit storage path, command id, and
+workspace id. It plans the association through shared core command metadata
+association helpers, fails safely when the command or workspace is missing,
+updates only the selected command workspace association, validates the updated
+command library, saves only after successful validation, and prints only the
+command id and workspace id. `command workspace clear` requires an explicit
+storage path and command id, plans through the same shared core behavior,
+removes only the selected command workspace association, validates before
+saving, and prints only the command id. These commands do not print command
+templates, raw environment values, raw environment-source values, raw JSON,
+storage snapshots, secrets, hidden paths, validation objects, or unrelated
+command details.
 
 Create one tag metadata record in an initialized command library from an
 explicit storage file path:
@@ -563,11 +597,12 @@ command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
 `init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`,
-`workspace` subcommands, `tag` subcommands, and `environment` subcommands do
-not select a default app data directory or read an environment variable for
-the storage path.
+`workspace` subcommands, `tag` subcommands, `environment` subcommands, and
+`command workspace` subcommands do not select a default app data directory or
+read an environment variable for the storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-environment-source CLI commands, command metadata
+top-level environment-source CLI commands, command tag association subcommands,
+command environment association subcommands, command environment-source
 association subcommands, metadata list/search filters, copy/run,
 import/export, and secrets are not implemented yet.
 
@@ -632,6 +667,16 @@ Operational documentation for storage should preserve these boundaries:
 - The current user-facing workspace delete workflow reads an initialized
   snapshot from the explicit file path supplied by the caller, removes one
   unreferenced workspace metadata record, validates the updated command
+  library, and saves the updated valid snapshot back to that path.
+- The current user-facing command workspace set workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the
+  workspace association through shared core behavior, updates only the selected
+  command workspace association, validates the updated command library, and
+  saves the updated valid snapshot back to that path.
+- The current user-facing command workspace clear workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, plans the
+  workspace disassociation through shared core behavior, removes only the
+  selected command workspace association, validates the updated command
   library, and saves the updated valid snapshot back to that path.
 - The current user-facing tag create workflow reads an initialized snapshot
   from the explicit file path supplied by the caller, appends one validated tag
