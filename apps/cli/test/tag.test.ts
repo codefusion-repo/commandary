@@ -858,7 +858,7 @@ describe("cli tag command", () => {
     expect(await runCli(["environment", "source"])).toMatchObject({
       success: false,
       commandName: "environment",
-      issueCode: "cli.environment.subcommand.unsupported",
+      issueCode: "cli.environment.source.subcommand.required",
       exitCode: 1,
     });
   });

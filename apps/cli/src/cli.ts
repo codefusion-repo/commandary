@@ -48,6 +48,10 @@ export interface ParsedCliCommand {
   readonly environmentSubcommand?: string;
   readonly environmentId?: string;
   readonly environmentName?: string;
+  readonly environmentSourceSubcommand?: string;
+  readonly environmentSourceId?: string;
+  readonly environmentSourceKind?: string;
+  readonly environmentSourceLabel?: string;
   readonly query?: string;
   readonly packSubcommand?: string;
   readonly packPath?: string;
@@ -257,6 +261,9 @@ export async function routeCliCommand(
         ...(parsed.environmentSubcommand === undefined
           ? {}
           : { subcommand: parsed.environmentSubcommand }),
+        ...(parsed.environmentSourceSubcommand === undefined
+          ? {}
+          : { sourceSubcommand: parsed.environmentSourceSubcommand }),
         ...(parsed.storagePath === undefined
           ? {}
           : { storagePath: parsed.storagePath }),
@@ -266,6 +273,15 @@ export async function routeCliCommand(
         ...(parsed.environmentName === undefined
           ? {}
           : { name: parsed.environmentName }),
+        ...(parsed.environmentSourceId === undefined
+          ? {}
+          : { sourceId: parsed.environmentSourceId }),
+        ...(parsed.environmentSourceKind === undefined
+          ? {}
+          : { sourceKind: parsed.environmentSourceKind }),
+        ...(parsed.environmentSourceLabel === undefined
+          ? {}
+          : { sourceLabel: parsed.environmentSourceLabel }),
       });
     case "help":
       return createHelpResult();
@@ -418,12 +434,140 @@ function parseEnvironmentCommand(
     );
   }
 
+  if (subcommand === "source") {
+    return parseEnvironmentSourceCommand(remainingArguments, rawArguments);
+  }
+
   return parsedEnvironmentCommand(
     rawArguments,
     subcommand,
     storagePath,
     environmentId,
     environmentName,
+  );
+}
+
+function parseEnvironmentSourceCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [
+    _subcommand,
+    sourceSubcommand,
+    storagePath,
+    sourceId,
+    sourceKind,
+    sourceLabel,
+    unexpectedArgument,
+  ] = remainingArguments;
+
+  if (sourceSubcommand?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "environment",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for environment source: ${sourceSubcommand}. ` +
+        "Use `cmdry environment source <create|list|show> ...`.",
+      rawArguments,
+      unknownArguments: [sourceSubcommand],
+    });
+  }
+
+  if (sourceSubcommand === "list") {
+    if (
+      sourceId !== undefined ||
+      sourceKind !== undefined ||
+      sourceLabel !== undefined ||
+      unexpectedArgument !== undefined
+    ) {
+      return failedParse({
+        commandName: "environment",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for environment source list.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedEnvironmentCommand(
+      rawArguments,
+      "source",
+      storagePath,
+      undefined,
+      undefined,
+      "list",
+      undefined,
+      undefined,
+      undefined,
+    );
+  }
+
+  if (sourceSubcommand === "show") {
+    if (
+      sourceKind !== undefined ||
+      sourceLabel !== undefined ||
+      unexpectedArgument !== undefined
+    ) {
+      return failedParse({
+        commandName: "environment",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for environment source show.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedEnvironmentCommand(
+      rawArguments,
+      "source",
+      storagePath,
+      sourceId,
+      undefined,
+      "show",
+      sourceId,
+      undefined,
+      undefined,
+    );
+  }
+
+  if (sourceSubcommand === "create") {
+    if (unexpectedArgument !== undefined) {
+      return failedParse({
+        commandName: "environment",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for environment source create.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedEnvironmentCommand(
+      rawArguments,
+      "source",
+      storagePath,
+      sourceId,
+      sourceKind,
+      "create",
+      sourceId,
+      sourceKind,
+      sourceLabel,
+    );
+  }
+
+  if (sourceSubcommand === undefined) {
+    return parsedEnvironmentCommand(rawArguments, "source");
+  }
+
+  return parsedEnvironmentCommand(
+    rawArguments,
+    "source",
+    storagePath,
+    sourceId,
+    sourceKind,
+    sourceSubcommand,
+    sourceId,
+    sourceKind,
+    sourceLabel,
   );
 }
 
@@ -1002,6 +1146,10 @@ function parsedEnvironmentCommand(
   storagePath?: string,
   environmentId?: string,
   environmentName?: string,
+  environmentSourceSubcommand?: string,
+  environmentSourceId?: string,
+  environmentSourceKind?: string,
+  environmentSourceLabel?: string,
 ): ParsedCliCommand {
   return Object.freeze({
     ok: true,
@@ -1012,6 +1160,18 @@ function parsedEnvironmentCommand(
     ...(storagePath === undefined ? {} : { storagePath }),
     ...(environmentId === undefined ? {} : { environmentId }),
     ...(environmentName === undefined ? {} : { environmentName }),
+    ...(environmentSourceSubcommand === undefined
+      ? {}
+      : { environmentSourceSubcommand }),
+    ...(environmentSourceId === undefined
+      ? {}
+      : { environmentSourceId }),
+    ...(environmentSourceKind === undefined
+      ? {}
+      : { environmentSourceKind }),
+    ...(environmentSourceLabel === undefined
+      ? {}
+      : { environmentSourceLabel }),
   });
 }
 
