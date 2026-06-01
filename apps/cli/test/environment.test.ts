@@ -28,6 +28,10 @@ import {
   ENVIRONMENT_EDIT_USAGE_OUTPUT,
   ENVIRONMENT_LIST_USAGE_OUTPUT,
   ENVIRONMENT_SHOW_USAGE_OUTPUT,
+  ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+  ENVIRONMENT_SOURCE_LIST_OUTPUT,
+  ENVIRONMENT_SOURCE_SHOW_OUTPUT,
+  ENVIRONMENT_SOURCE_USAGE_OUTPUT,
   HELP_LINES,
   createEmptyCliCommandLibrarySnapshot,
   initializeCliCommandLibrary,
@@ -183,6 +187,487 @@ describe("cli environment command", () => {
     ]);
     expectSafeEnvironmentOutput(create.stdout.join("\n"));
     expectSafeEnvironmentOutput(show.stdout.join("\n"));
+  });
+
+  it("creates, lists, and shows environment source metadata with explicit storage paths", async () => {
+    const storagePath = nextStorageFilePath("source-crud");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const create = await runCli([
+      "environment",
+      "source",
+      "create",
+      storagePath,
+      " Source:Ops ",
+      " user-provided ",
+      " Ops Source ",
+    ]);
+    const list = await runCli([
+      "environment",
+      "source",
+      "list",
+      storagePath,
+    ]);
+    const show = await runCli([
+      "environment",
+      "source",
+      "show",
+      storagePath,
+      " source:ops ",
+    ]);
+
+    expect(create).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.create.ok",
+      stdout: [
+        "Created environment source.",
+        "Source ID: source:ops",
+        "Kind: user-provided",
+        "Label: Ops Source",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(list).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.list.ok",
+      stdout: [
+        "Environment source count: 1",
+        "- source:ops - user-provided - Ops Source",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(show).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.show.ok",
+      stdout: [
+        "Source ID: source:ops",
+        "Kind: user-provided",
+        "Label: Ops Source",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+
+    const snapshot = await readStoredSnapshot(storagePath);
+    expect(snapshot.library.environmentSources).toEqual([
+      {
+        kind: "user-provided",
+        id: "source:ops",
+        label: "Ops Source",
+      },
+    ]);
+    expectSafeEnvironmentOutput(create.stdout.join("\n"));
+    expectSafeEnvironmentOutput(list.stdout.join("\n"));
+    expectSafeEnvironmentOutput(show.stdout.join("\n"));
+  });
+
+  it("invokes commandary script for environment source create and show behavior", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-source-process");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const create = await runCommandaryScript([
+      "environment",
+      "source",
+      "create",
+      storagePath,
+      " Source:CLIAPI ",
+      " custom ",
+      " API Source ",
+    ]);
+    const show = await runCommandaryScript([
+      "environment",
+      "source",
+      "show",
+      storagePath,
+      "source:cliapi",
+    ]);
+
+    expect(create).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Created environment source.",
+        "Source ID: source:cliapi",
+        "Kind: custom",
+        "Label: API Source",
+      ],
+      stderr: [],
+    });
+    expect(show).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Source ID: source:cliapi",
+        "Kind: custom",
+        "Label: API Source",
+      ],
+      stderr: [],
+    });
+    expectSafeEnvironmentOutput(create.stdout.join("\n"));
+    expectSafeEnvironmentOutput(show.stdout.join("\n"));
+  });
+
+  it("environment source create preserves unrelated metadata collections and policy", async () => {
+    const storagePath = nextStorageFilePath("preserve-source-unrelated");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: metadataRichSnapshot(),
+    });
+    const beforeSource = await readStoredSnapshot(storagePath);
+
+    const result = await runCli([
+      "environment",
+      "source",
+      "create",
+      storagePath,
+      "source:docs-api",
+      "user-provided",
+      "Docs API Source",
+    ]);
+    const afterSource = await readStoredSnapshot(storagePath);
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.create.ok",
+      stdout: [
+        "Created environment source.",
+        "Source ID: source:docs-api",
+        "Kind: user-provided",
+        "Label: Docs API Source",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+
+    expect(afterSource.library.commands).toEqual(beforeSource.library.commands);
+    expect(afterSource.library.workspaces).toEqual(beforeSource.library.workspaces);
+    expect(afterSource.library.tags).toEqual(beforeSource.library.tags);
+    expect(afterSource.library.environments).toEqual(beforeSource.library.environments);
+    expect(afterSource.sensitiveDataPolicy).toEqual(
+      beforeSource.sensitiveDataPolicy,
+    );
+    expect(afterSource.library.localStorage).toEqual(
+      beforeSource.library.localStorage,
+    );
+    expect(afterSource.library.environmentSources).toHaveLength(
+      beforeSource.library.environmentSources.length + 1,
+    );
+    expectSafeEnvironmentOutput(result.stdout.join("\n"));
+  });
+
+  it("create rejects missing, blank, invalid, and duplicate environment source input without mutating storage", async () => {
+    const storagePath = nextStorageFilePath("create-source-validation");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const missingCases = [
+      {
+        argv: ["environment", "source", "create"],
+        issueCode: "cli.environment.source.storage-path.required",
+        stderr: [
+          "Environment source create requires an explicit storage path.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: ["environment", "source", "create", storagePath],
+        issueCode: "cli.environment.source.source-id.required",
+        stderr: [
+          "Environment source create requires an explicit source id.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: [
+          "environment",
+          "source",
+          "create",
+          storagePath,
+          "source:api",
+        ],
+        issueCode: "cli.environment.source.kind.required",
+        stderr: [
+          "Environment source create requires an explicit source kind.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: [
+          "environment",
+          "source",
+          "create",
+          storagePath,
+          "source:api",
+          "custom",
+        ],
+        issueCode: "cli.environment.source.label.required",
+        stderr: [
+          "Environment source create requires an explicit source label.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: ["environment", "source", "create", "   ", "source:api", "custom", "API"],
+        issueCode: "cli.environment.source.storage-path.blank",
+        stderr: [
+          "Environment source create storage path must not be blank.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: ["environment", "source", "create", storagePath, "   ", "custom", "API"],
+        issueCode: "cli.environment.source.source-id.blank",
+        stderr: [
+          "Environment source create id must not be blank.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: ["environment", "source", "create", storagePath, "source:api", "   ", "API"],
+        issueCode: "cli.environment.source.kind.blank",
+        stderr: [
+          "Environment source create kind must not be blank.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: ["environment", "source", "create", storagePath, "source:api", "custom", "   "],
+        issueCode: "cli.environment.source.label.blank",
+        stderr: [
+          "Environment source create label must not be blank.",
+          ENVIRONMENT_SOURCE_CREATE_USAGE_OUTPUT,
+        ],
+      },
+      {
+        argv: [
+          "environment",
+          "source",
+          "create",
+          storagePath,
+          "source api",
+          "custom",
+          "API",
+        ],
+        issueCode: "cli.environment.source.source-id.invalid",
+        stderr: [
+          "Environment source id is not valid.",
+          "Validation issue: environment_source.id.invalid",
+        ],
+      },
+      {
+        argv: [
+          "environment",
+          "source",
+          "create",
+          storagePath,
+          "source:api",
+          "invalid-kind",
+          "API",
+        ],
+        issueCode: "cli.environment.source.kind.invalid",
+        stderr: [
+          "Environment source kind is not valid.",
+          "Validation issue: environment_source.kind.unsupported",
+        ],
+      },
+    ] as const;
+
+    for (const { argv, issueCode, stderr } of missingCases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toEqual({
+        success: false,
+        commandName: "environment",
+        issueCode,
+        stdout: [],
+        stderr,
+        exitCode: 1,
+        unknownArguments: [],
+      });
+      expect(afterFailure).toBe(beforeFailure);
+      expect(result.stderr).toEqual(stderr);
+    }
+
+    await runCli([
+      "environment",
+      "source",
+      "create",
+      storagePath,
+      "source:duplicate",
+      "local-environment",
+      "Duplicate",
+    ]);
+
+    const beforeDuplicate = await readFile(storagePath, "utf8");
+    const duplicate = await runCli([
+      "environment",
+      "source",
+      "create",
+      storagePath,
+      " Source:Duplicate ",
+      "local-environment",
+      "Duplicate",
+    ]);
+    const afterDuplicate = await readFile(storagePath, "utf8");
+
+    expect(duplicate).toEqual({
+      success: false,
+      commandName: "environment",
+      issueCode: "cli.environment.source.source.duplicate",
+      stdout: [],
+      stderr: [
+        "Environment source ID already exists in the command library.",
+        "Environment source create will not save duplicate environment source ids.",
+      ],
+      exitCode: 1,
+      unknownArguments: [],
+    });
+    expect(afterDuplicate).toBe(beforeDuplicate);
+  });
+
+  it("list is read-only, preserves order, handles empty environment source collections, and prints safe summaries only", async () => {
+    const emptyStoragePath = nextStorageFilePath("list-empty-source");
+    await initializeCliCommandLibrary({ storagePath: emptyStoragePath });
+    const beforeEmptyList = await readFile(emptyStoragePath, "utf8");
+
+    const emptyList = await runCli([
+      "environment",
+      "source",
+      "list",
+      emptyStoragePath,
+    ]);
+
+    expect(emptyList).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.list.ok",
+      stdout: [
+        "Environment source count: 0",
+        "No environment sources saved yet.",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(await readFile(emptyStoragePath, "utf8")).toBe(beforeEmptyList);
+
+    const storagePath = nextStorageFilePath("list-order-source");
+    const snapshot = createEmptyCliCommandLibrarySnapshot();
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: {
+        ...snapshot,
+        library: {
+          ...snapshot.library,
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:beta",
+              kind: "custom",
+              label: "Beta",
+            }),
+            defineEnvironmentSource({
+              id: "source:alpha",
+              kind: "environment-file",
+              label: "Alpha",
+              description: "Alpha env source",
+            }),
+            defineEnvironmentSource({
+              id: "source:gamma",
+              kind: "user-provided",
+              label: "Gamma",
+            }),
+          ],
+        },
+      },
+    });
+    const beforeList = await readFile(storagePath, "utf8");
+    const result = await runCli([
+      "environment",
+      "source",
+      "list",
+      storagePath,
+    ]);
+    const afterList = await readFile(storagePath, "utf8");
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.list.ok",
+      stdout: [
+        "Environment source count: 3",
+        "- source:beta - custom - Beta",
+        "- source:alpha - environment-file - Alpha",
+        "  Description: Alpha env source",
+        "- source:gamma - user-provided - Gamma",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(afterList).toBe(beforeList);
+    expectSafeEnvironmentOutput(result.stdout.join("\n"));
+  });
+
+  it("show is read-only, normalizes source id, fails for missing source, and stays safe", async () => {
+    const storagePath = nextStorageFilePath("source-show");
+    const snapshot = createEmptyCliCommandLibrarySnapshot();
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: {
+        ...snapshot,
+        library: {
+          ...snapshot.library,
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:beta",
+              kind: "custom",
+              label: "Safe source label",
+            }),
+          ],
+        },
+      },
+    });
+    const beforeShow = await readFile(storagePath, "utf8");
+
+    const result = await runCli([
+      "environment",
+      "source",
+      "show",
+      storagePath,
+      " SOURCE:BETA ",
+    ]);
+    const missing = await runCli([
+      "environment",
+      "source",
+      "show",
+      storagePath,
+      "source:missing",
+    ]);
+    const afterShow = await readFile(storagePath, "utf8");
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "environment",
+      issueCode: "cli.environment.source.show.ok",
+      stdout: [
+        "Source ID: source:beta",
+        "Kind: custom",
+        "Label: Safe source label",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(missing).toMatchObject({
+      success: false,
+      commandName: "environment",
+      issueCode: "cli.environment.source.source.not-found",
+      exitCode: 1,
+    });
+    expect(afterShow).toBe(beforeShow);
+    expectSafeEnvironmentOutput(result.stdout.join("\n"));
   });
 
   it("fails safely when environment command or subcommand input is unsupported", async () => {
@@ -811,16 +1296,42 @@ describe("cli environment command", () => {
   });
 
   it("keeps out-of-scope metadata association, filter, environment-source, and execution commands unavailable", async () => {
-    expect(await runCli(["environment", "source"])).toMatchObject({
+    expect(await runCli(["environment", "source"])).toEqual({
       success: false,
       commandName: "environment",
-      issueCode: "cli.environment.subcommand.unsupported",
+      issueCode: "cli.environment.source.subcommand.required",
+      stdout: [],
+      stderr: [
+        "Environment source requires a subcommand.",
+        ENVIRONMENT_SOURCE_USAGE_OUTPUT,
+      ],
+      exitCode: 1,
+      unknownArguments: [],
+    });
+    expect(await runCli(["environment", "source", "edit", "./library.json"])).toMatchObject({
+      success: false,
+      commandName: "environment",
+      issueCode: "cli.environment.source.subcommand.unsupported",
       exitCode: 1,
     });
+    expect(await runCli(["environment", "source", "delete", "./library.json"])).toMatchObject({
+      success: false,
+      commandName: "environment",
+      issueCode: "cli.environment.source.subcommand.unsupported",
+      exitCode: 1,
+    });
+    expect(await runCli(["environment", "source", "unknown", "./library.json"]))
+      .toMatchObject({
+        success: false,
+        commandName: "environment",
+        issueCode: "cli.environment.source.subcommand.unsupported",
+        exitCode: 1,
+      });
 
     const unavailableCommands = [
       ["environment-source"],
       ["command", "environment"],
+      ["command", "environment-source"],
       ["copy"],
       ["run"],
       ["import"],
@@ -863,6 +1374,22 @@ describe("cli environment command", () => {
     );
     expect(helpText).toContain("  cmdry environment list <storage-path>");
     expect(helpText).toContain(
+      "  cmdry environment source create <storage-path> <source-id> <kind> <label>",
+    );
+    expect(helpText).toContain(
+      "  commandary environment source create <storage-path> <source-id> <kind> <label>",
+    );
+    expect(helpText).toContain("  cmdry environment source list <storage-path>");
+    expect(helpText).toContain(
+      "  commandary environment source list <storage-path>",
+    );
+    expect(helpText).toContain(
+      "  cmdry environment source show <storage-path> <source-id>",
+    );
+    expect(helpText).toContain(
+      "  commandary environment source show <storage-path> <source-id>",
+    );
+    expect(helpText).toContain(
       "  commandary environment delete <storage-path> <environment-id>",
     );
     expect(helpText).toContain(
@@ -879,7 +1406,8 @@ describe("cli environment command", () => {
     ].forEach((command) => {
       expect(helpText).not.toMatch(new RegExp(`^\\s+${command}\\s`, "m"));
     });
-    expect(helpText).not.toContain("cmdry environment source");
+    expect(helpText).not.toContain("cmdry environment source edit");
+    expect(helpText).not.toContain("cmdry environment source delete");
     expect(helpText).not.toContain("cmdry command environment");
   });
 });

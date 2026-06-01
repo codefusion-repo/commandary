@@ -143,8 +143,8 @@ The CLI package tests include the internal storage foundation helpers. These
 helpers use caller-provided storage file paths only and do not select a default
 app data directory or environment-variable storage path. The user-facing init,
 add, edit, delete, inspect, list, search, show, workspace metadata commands,
-tag metadata commands, and environment metadata commands also require explicit
-caller-provided storage file paths.
+tag metadata commands, environment metadata commands, and environment source
+commands also require explicit caller-provided storage file paths.
 
 Run shared core package tests:
 
@@ -405,6 +405,43 @@ pnpm --silent --filter @commandary/cli cmdry environment delete ./commandary-lib
 
 The long executable name exposes the same environment list, show, edit, and
 delete behavior through `commandary environment ...`.
+
+Create one environment source record in an initialized command library from an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment source create ./commandary-library.json source:cliapi custom "CLI API Source"
+```
+
+The long executable name exposes the same environment source create behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary environment source create ./commandary-library.json source:cliapi custom "CLI API Source"
+```
+
+List saved environment source metadata from an initialized command library at an
+explicit storage file path:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment source list ./commandary-library.json
+```
+
+Show one saved environment source record from an initialized command library at an
+explicit storage file path and explicit source id:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry environment source show ./commandary-library.json source:cliapi
+```
+
+`environment source create` appends a normalized source id, kind, and optional
+label to the existing environment source collection, validates the updated
+command library, saves only after successful validation, and prints the created
+source id, kind, and label only. `environment source list` and
+`environment source show` are read-only and print safe environment source metadata
+only: source count or selected source id, kind, label, and optional
+non-sensitive description. They do not read environment values, env-file
+contents, raw storage snapshots, hidden paths, secrets, raw JSON, or unrelated
+command details.
 
 `environment create` appends normalized environment metadata to the existing
 environment collection, validates the updated command library, saves only
