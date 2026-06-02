@@ -86,7 +86,8 @@ The following surfaces are excluded unless separately authorized:
   explicit-path tag metadata CRUD foundation, explicit-path environment
   metadata CRUD foundation, explicit-path environment source create/list/show,
   explicit-path command workspace set/clear, explicit-path command tags
-  set/add/remove/clear, and explicit-path command environment set/clear; shell
+  set/add/remove/clear, explicit-path command environment set/clear, and
+  explicit-path command environment-source set/clear; shell
   execution, clipboard integration, dynamic selection adapters, broader
   command packs, secrets vault encryption, or desktop/interface behavior
   remain out of scope unless separately authorized.
