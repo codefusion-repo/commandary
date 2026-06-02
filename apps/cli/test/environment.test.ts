@@ -1295,7 +1295,7 @@ describe("cli environment command", () => {
     expectSafeEnvironmentOutput(result.stderr.join("\n"));
   });
 
-  it("keeps out-of-scope metadata association, filter, environment-source, and execution commands unavailable", async () => {
+  it("keeps out-of-scope source edit/delete, top-level environment-source, filter, and execution commands unavailable", async () => {
     expect(await runCli(["environment", "source"])).toEqual({
       success: false,
       commandName: "environment",
@@ -1344,18 +1344,6 @@ describe("cli environment command", () => {
         exitCode: 1,
       });
     }
-
-    for (const argv of [
-      ["command", "environment-source"],
-    ]) {
-      expect(await runCli(argv)).toMatchObject({
-        success: false,
-        commandName: "command",
-        issueCode: "cli.command.subcommand.unsupported",
-        exitCode: 1,
-      });
-    }
-
     expect(await runCli(["list", "environment", "storage.json"]))
       .toMatchObject({
         success: false,
@@ -1372,7 +1360,7 @@ describe("cli environment command", () => {
       });
   });
 
-  it("documents environment commands in help without advertising deferred environment-source or execution commands", () => {
+  it("documents environment commands in help without advertising deferred source edit/delete or execution commands", () => {
     const helpText = HELP_LINES.join("\n");
 
     expect(helpText).toContain(
@@ -1400,6 +1388,12 @@ describe("cli environment command", () => {
     );
     expect(helpText).toContain(
       "  commandary environment delete <storage-path> <environment-id>",
+    );
+    expect(helpText).toContain(
+      "  cmdry command environment-source set <storage-path> <command-id> <source-id>",
+    );
+    expect(helpText).toContain(
+      "  commandary command environment-source clear <storage-path> <command-id>",
     );
     expect(helpText).toContain(
       "  environment Manage environment metadata with explicit storage paths.",

@@ -63,10 +63,12 @@ export interface ParsedCliCommand {
   readonly commandWorkspaceSubcommand?: string;
   readonly commandTagsSubcommand?: string;
   readonly commandEnvironmentSubcommand?: string;
+  readonly commandEnvironmentSourceSubcommand?: string;
   readonly commandCommandId?: string;
   readonly commandWorkspaceId?: string;
   readonly commandTagIds?: readonly string[];
   readonly commandEnvironmentId?: string;
+  readonly commandEnvironmentSourceId?: string;
   readonly workspaceSubcommand?: string;
   readonly workspaceId?: string;
   readonly workspaceName?: string;
@@ -362,6 +364,12 @@ export async function routeCliCommand(
         ...(parsed.commandEnvironmentSubcommand === undefined
           ? {}
           : { environmentSubcommand: parsed.commandEnvironmentSubcommand }),
+        ...(parsed.commandEnvironmentSourceSubcommand === undefined
+          ? {}
+          : {
+              environmentSourceSubcommand:
+                parsed.commandEnvironmentSourceSubcommand,
+            }),
         ...(parsed.storagePath === undefined
           ? {}
           : { storagePath: parsed.storagePath }),
@@ -377,6 +385,9 @@ export async function routeCliCommand(
         ...(parsed.commandEnvironmentId === undefined
           ? {}
           : { environmentId: parsed.commandEnvironmentId }),
+        ...(parsed.commandEnvironmentSourceId === undefined
+          ? {}
+          : { environmentSourceId: parsed.commandEnvironmentSourceId }),
       });
     case "version":
       return createVersionResult();
@@ -796,7 +807,7 @@ function parseCommandMetadataCommand(
       issueCode: "cli.argument.unknown",
       message:
         `Flags are not supported for command: ${subcommand}. ` +
-        "Use `cmdry command <workspace|tags|environment> ...`.",
+        "Use `cmdry command <workspace|tags|environment|environment-source> ...`.",
       rawArguments,
       unknownArguments: [subcommand],
     });
@@ -816,6 +827,13 @@ function parseCommandMetadataCommand(
 
   if (subcommand === "environment") {
     return parseCommandMetadataEnvironmentCommand(
+      remainingArguments,
+      rawArguments,
+    );
+  }
+
+  if (subcommand === "environment-source") {
+    return parseCommandMetadataEnvironmentSourceCommand(
       remainingArguments,
       rawArguments,
     );
@@ -1214,6 +1232,143 @@ function parseCommandMetadataEnvironmentCommand(
   );
 }
 
+function parseCommandMetadataEnvironmentSourceCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [
+    _,
+    subcommand,
+    storagePath,
+    commandId,
+    sourceId,
+    unexpectedArgument,
+  ] = remainingArguments;
+
+  if (subcommand?.trim().startsWith("-") === true) {
+    return failedParse({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for command environment-source: ${subcommand}. ` +
+        "Use `cmdry command environment-source <set|clear> ...`.",
+      rawArguments,
+      unknownArguments: [subcommand],
+    });
+  }
+
+  if (subcommand === undefined) {
+    return parsedCommandMetadataEnvironmentSourceCommand(rawArguments);
+  }
+
+  if (subcommand === "set") {
+    if (storagePath?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command environment-source set: ${storagePath}. ` +
+          "Use `cmdry command environment-source <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [storagePath],
+      });
+    }
+
+    if (commandId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command environment-source set command id: ${commandId}. ` +
+          "Use `cmdry command environment-source <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [commandId],
+      });
+    }
+
+    if (sourceId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command environment-source set source id: ${sourceId}. ` +
+          "Use `cmdry command environment-source set <storage-path> <command-id> <source-id>`.",
+        rawArguments,
+        unknownArguments: [sourceId],
+      });
+    }
+
+    if (unexpectedArgument !== undefined) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for command environment-source set.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedCommandMetadataEnvironmentSourceCommand(
+      rawArguments,
+      subcommand,
+      storagePath,
+      commandId,
+      sourceId,
+    );
+  }
+
+  if (subcommand === "clear") {
+    if (storagePath?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command environment-source clear: ${storagePath}. ` +
+          "Use `cmdry command environment-source <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [storagePath],
+      });
+    }
+
+    if (commandId?.trim().startsWith("-") === true) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unknown",
+        message:
+          `Flags are not supported for command environment-source clear command id: ${commandId}. ` +
+          "Use `cmdry command environment-source <set|clear> ...`.",
+        rawArguments,
+        unknownArguments: [commandId],
+      });
+    }
+
+    if (sourceId !== undefined || unexpectedArgument !== undefined) {
+      return failedParse({
+        commandName: "command",
+        issueCode: "cli.argument.unexpected",
+        message: "Unexpected extra argument for command environment-source clear.",
+        rawArguments,
+        unknownArguments: [],
+      });
+    }
+
+    return parsedCommandMetadataEnvironmentSourceCommand(
+      rawArguments,
+      subcommand,
+      storagePath,
+      commandId,
+    );
+  }
+
+  return parsedCommandMetadataEnvironmentSourceCommand(
+    rawArguments,
+    subcommand,
+    storagePath,
+    commandId,
+    sourceId,
+  );
+}
+
 function parsedCommandMetadataWorkspaceCommand(
   rawArguments: readonly string[],
   commandWorkspaceSubcommand?: string,
@@ -1276,6 +1431,29 @@ function parsedCommandMetadataEnvironmentCommand(
     ...(commandEnvironmentId === undefined
       ? {}
       : { commandEnvironmentId }),
+  });
+}
+
+function parsedCommandMetadataEnvironmentSourceCommand(
+  rawArguments: readonly string[],
+  commandEnvironmentSourceSubcommand?: string,
+  storagePath?: string,
+  commandCommandId?: string,
+  commandEnvironmentSourceId?: string,
+): ParsedCliCommand {
+  return Object.freeze({
+    ok: true,
+    commandName: "command",
+    source: "command",
+    rawArguments: Object.freeze([...rawArguments]),
+    ...(commandEnvironmentSourceSubcommand === undefined
+      ? {}
+      : { commandEnvironmentSourceSubcommand }),
+    ...(storagePath === undefined ? {} : { storagePath }),
+    ...(commandCommandId === undefined ? {} : { commandCommandId }),
+    ...(commandEnvironmentSourceId === undefined
+      ? {}
+      : { commandEnvironmentSourceId }),
   });
 }
 
