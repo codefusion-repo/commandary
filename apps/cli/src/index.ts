@@ -41,6 +41,9 @@ export {
   COMMAND_ENVIRONMENT_USAGE_OUTPUT,
   COMMAND_ENVIRONMENT_SET_USAGE_OUTPUT,
   COMMAND_ENVIRONMENT_CLEAR_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_SOURCE_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_SOURCE_SET_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_SOURCE_CLEAR_USAGE_OUTPUT,
   createCommandResult,
 } from "./commands/command.ts";
 export type {
@@ -48,6 +51,7 @@ export type {
   CommandWorkspaceSubcommand,
   CommandTagsSubcommand,
   CommandEnvironmentSubcommand,
+  CommandEnvironmentSourceSubcommand,
 } from "./commands/command.ts";
 export {
   ENVIRONMENT_CREATE_USAGE_OUTPUT,

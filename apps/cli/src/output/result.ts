@@ -53,7 +53,9 @@ export type CliSuccessIssueCode =
   | "cli.command.tags.remove.ok"
   | "cli.command.tags.clear.ok"
   | "cli.command.environment.set.ok"
-  | "cli.command.environment.clear.ok";
+  | "cli.command.environment.clear.ok"
+  | "cli.command.environment-source.set.ok"
+  | "cli.command.environment-source.clear.ok";
 
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
@@ -101,6 +103,11 @@ export type CliFailureIssueCode =
   | "cli.command.environment-id.invalid"
   | "cli.command.environment.missing"
   | "cli.command.environment.noop"
+  | "cli.command.environment-source-id.required"
+  | "cli.command.environment-source-id.blank"
+  | "cli.command.environment-source-id.invalid"
+  | "cli.command.environment-source.missing"
+  | "cli.command.environment-source.noop"
   | "cli.command.library.invalid"
   | "cli.delete.command-id.blank"
   | "cli.delete.command-id.required"
