@@ -7,9 +7,12 @@ import type {
 import {
   createCommandMetadataDetail,
   createWorkspaceMetadataView,
+  validateMetadataReferentialIntegrity,
 } from "@commandary/core";
 import type {
   CommandMetadataDetail,
+  MetadataReferentialIntegrityIssue,
+  MetadataReferentialIntegrityIssueCode,
   WorkspaceMetadataView,
 } from "@commandary/core";
 
@@ -156,6 +159,17 @@ function createShowOutput(
   library: CommandLibrary,
   command: CommandRecord,
 ): ShowOutputResult {
+  const selectedReferenceFailure = validateSelectedCommandMetadataReferences(
+    library,
+    command.id,
+  );
+  if (selectedReferenceFailure !== undefined) {
+    return {
+      ok: false,
+      failure: selectedReferenceFailure,
+    };
+  }
+
   const metadata = createCommandMetadataDetail(command);
   if (!metadata.valid) {
     return {
@@ -176,6 +190,41 @@ function createShowOutput(
       ...createShowMetadataOutput(library, metadata.view),
     ],
   };
+}
+
+function validateSelectedCommandMetadataReferences(
+  library: CommandLibrary,
+  commandId: string,
+): CliResult | undefined {
+  const result = validateMetadataReferentialIntegrity(library);
+  const issue = result.issues.find((candidate) =>
+    isSelectedMissingMetadataReferenceIssue(candidate, commandId)
+  );
+
+  if (issue === undefined) {
+    return undefined;
+  }
+
+  return unresolvedCommandMetadataFailure(issue.code);
+}
+
+function isSelectedMissingMetadataReferenceIssue(
+  issue: MetadataReferentialIntegrityIssue,
+  commandId: string,
+): boolean {
+  return issue.commandId === commandId &&
+    isMissingMetadataReferenceIssueCode(issue.code);
+}
+
+function isMissingMetadataReferenceIssueCode(
+  code: MetadataReferentialIntegrityIssueCode,
+): boolean {
+  return (
+    code === "metadata_reference.workspace.missing" ||
+    code === "metadata_reference.tag.missing" ||
+    code === "metadata_reference.environment.missing" ||
+    code === "metadata_reference.environment_source.missing"
+  );
 }
 
 function createShowMetadataOutput(
@@ -294,6 +343,17 @@ function invalidCommandMetadataFailure(issueCode: string): CliResult {
     issueCode: "cli.show.metadata.invalid",
     stderr: [
       "Command metadata could not be rendered safely.",
+      `Validation issue: ${issueCode}`,
+    ],
+  });
+}
+
+function unresolvedCommandMetadataFailure(issueCode: string): CliResult {
+  return cliFailure({
+    commandName: "show",
+    issueCode: "cli.show.metadata.invalid",
+    stderr: [
+      "Command metadata references could not be resolved safely.",
       `Validation issue: ${issueCode}`,
     ],
   });

@@ -201,6 +201,31 @@ describe("cli show command", () => {
             context: "SHOULD_NOT_PRINT_WORKSPACE_PATH",
           }),
         ],
+        tags: [
+          defineTag({
+            id: "tag:deploy",
+            label: "Deploy",
+            description: "SHOULD_NOT_PRINT_LIBRARY_TAG_DESCRIPTION",
+          }),
+        ],
+        environments: [
+          {
+            ...defineBaselineEnvironment("production"),
+            description: "SHOULD_NOT_PRINT_LIBRARY_ENVIRONMENT_VALUE",
+          },
+        ],
+        environmentSources: [
+          {
+            ...defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Library production source",
+              description:
+                "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS /home/me/.env",
+            }),
+            rawValue: "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
+          } as ReturnType<typeof defineEnvironmentSource>,
+        ],
       }),
     });
     await saveCliCommandLibrary({ storagePath, snapshot });
@@ -237,9 +262,13 @@ describe("cli show command", () => {
     [
       "SHOULD_NOT_PRINT_DESCRIPTION",
       "SHOULD_NOT_PRINT_TAG_DESCRIPTION",
+      "SHOULD_NOT_PRINT_LIBRARY_TAG_DESCRIPTION",
       "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_ENVIRONMENT_VALUE",
       "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
       "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
       "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
       "SHOULD_NOT_PRINT_SECRET_LABEL",
       "SHOULD_NOT_PRINT_PROMPT_LABEL",
@@ -323,6 +352,11 @@ describe("cli show command", () => {
               tags: [defineTag({ id: "tag:test", label: "Test" })],
             }),
           ],
+          tags: [
+            defineTag({ id: "tag:deploy", label: "Deploy" }),
+            defineTag({ id: "tag:api", label: "API" }),
+            defineTag({ id: "tag:test", label: "Test" }),
+          ],
         }),
       }),
     });
@@ -362,6 +396,7 @@ describe("cli show command", () => {
               },
             }),
           ],
+          environments: [defineBaselineEnvironment("production")],
         }),
       }),
     });
@@ -408,6 +443,14 @@ describe("cli show command", () => {
                 }),
                 rawValue: "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
               } as ReturnType<typeof defineEnvironmentSource>,
+            }),
+          ],
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Library production source",
+              description: "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
             }),
           ],
         }),
@@ -474,6 +517,138 @@ describe("cli show command", () => {
       stderr: [],
       exitCode: 0,
     });
+  });
+
+  it("fails safely when selected command metadata references missing targets", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly expectedIssue: string;
+      readonly snapshot: () => CommandLibraryStorageSnapshot;
+      readonly forbiddenOutput: readonly string[];
+    }[] = [
+      {
+        label: "missing-workspace",
+        expectedIssue: "metadata_reference.workspace.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              workspace: { workspaceId: "workspace:missing" },
+            }),
+          ),
+        forbiddenOutput: [
+          "workspace:missing",
+          "Workspace ID:",
+          "Workspace name:",
+        ],
+      },
+      {
+        label: "missing-tag",
+        expectedIssue: "metadata_reference.tag.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              tags: [
+                defineTag({
+                  id: "tag:missing",
+                  label: "Missing tag target",
+                }),
+              ],
+            }),
+          ),
+        forbiddenOutput: [
+          "tag:missing",
+          "Missing tag target",
+          "Tag IDs:",
+          "Tag labels:",
+        ],
+      },
+      {
+        label: "missing-environment",
+        expectedIssue: "metadata_reference.environment.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environment: defineBaselineEnvironment("production"),
+            }),
+          ),
+        forbiddenOutput: [
+          "environment:production",
+          "production",
+          "Environment ID:",
+          "Environment name:",
+        ],
+      },
+      {
+        label: "missing-environment-source",
+        expectedIssue: "metadata_reference.environment_source.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environmentSource: defineEnvironmentSource({
+                id: "source:missing",
+                kind: "user-provided",
+                label: "Missing source target",
+                description: "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+              }),
+            }),
+          ),
+        forbiddenOutput: [
+          "source:missing",
+          "Missing source target",
+          "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+          "Environment source ID:",
+          "Environment source label:",
+        ],
+      },
+    ];
+
+    for (const { label, expectedIssue, snapshot, forbiddenOutput } of cases) {
+      const storagePath = nextStorageFilePath(label);
+      await saveCliCommandLibrary({ storagePath, snapshot: snapshot() });
+      const beforeShow = await readFile(storagePath, "utf8");
+
+      const result = await runCli(["show", storagePath, "command:deploy"]);
+      const afterShow = await readFile(storagePath, "utf8");
+      const outputText = [...result.stdout, ...result.stderr].join("\n");
+
+      expect(result).toEqual({
+        success: false,
+        commandName: "show",
+        issueCode: "cli.show.metadata.invalid",
+        stdout: [],
+        stderr: [
+          "Command metadata references could not be resolved safely.",
+          `Validation issue: ${expectedIssue}`,
+        ],
+        exitCode: 1,
+        unknownArguments: [],
+      });
+      [
+        ...forbiddenOutput,
+        "pnpm deploy",
+        "SHOULD_NOT_PRINT_UNRELATED_TITLE",
+        "SHOULD_NOT_PRINT_UNRELATED_TEMPLATE",
+        "storageVersion",
+        "sensitiveDataPolicy",
+        "{",
+        "}",
+      ].forEach((forbidden) => {
+        expect(outputText).not.toContain(forbidden);
+      });
+      expect(afterShow).toBe(beforeShow);
+    }
   });
 
   it("keeps list and search metadata summaries and filters out of scope", async () => {
@@ -1152,6 +1327,25 @@ function runCommandaryScript(
 function outputLines(output: string): readonly string[] {
   const trimmed = output.trimEnd();
   return trimmed.length === 0 ? [] : Object.freeze(trimmed.split(/\r?\n/u));
+}
+
+function snapshotWithSelectedCommand(
+  selectedCommand: ReturnType<typeof defineCommand>,
+): CommandLibraryStorageSnapshot {
+  return defineCommandLibraryStorageSnapshot({
+    library: defineCommandLibrary({
+      id: "library:team",
+      name: "Team command library",
+      commands: [
+        selectedCommand,
+        defineCommand({
+          id: "command:test",
+          title: "SHOULD_NOT_PRINT_UNRELATED_TITLE",
+          commandTemplate: "SHOULD_NOT_PRINT_UNRELATED_TEMPLATE",
+        }),
+      ],
+    }),
+  });
 }
 
 async function readStoredSnapshot(
