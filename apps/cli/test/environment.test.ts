@@ -1346,7 +1346,6 @@ describe("cli environment command", () => {
     }
 
     for (const argv of [
-      ["command", "environment"],
       ["command", "environment-source"],
     ]) {
       expect(await runCli(argv)).toMatchObject({
@@ -1418,7 +1417,8 @@ describe("cli environment command", () => {
     });
     expect(helpText).not.toContain("cmdry environment source edit");
     expect(helpText).not.toContain("cmdry environment source delete");
-    expect(helpText).not.toContain("cmdry command environment");
+    expect(helpText).toContain("cmdry command environment set");
+    expect(helpText).toContain("cmdry command environment clear");
   });
 });
 

@@ -38,12 +38,16 @@ export {
   COMMAND_TAGS_ADD_USAGE_OUTPUT,
   COMMAND_TAGS_REMOVE_USAGE_OUTPUT,
   COMMAND_TAGS_CLEAR_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_SET_USAGE_OUTPUT,
+  COMMAND_ENVIRONMENT_CLEAR_USAGE_OUTPUT,
   createCommandResult,
 } from "./commands/command.ts";
 export type {
   CreateCommandResultInput,
   CommandWorkspaceSubcommand,
   CommandTagsSubcommand,
+  CommandEnvironmentSubcommand,
 } from "./commands/command.ts";
 export {
   ENVIRONMENT_CREATE_USAGE_OUTPUT,
