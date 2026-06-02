@@ -23,8 +23,9 @@ behavior. The Node storage package provides a JSON file persistence adapter
 behind the shared storage contract. The CLI foundation currently exposes
 help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
-listing, safe command id/title search, minimal command detail show, minimal
-command edit, minimal command delete, read-only command pack JSON inspection,
+listing, safe command id/title search, selected command detail show with safe
+metadata detail, minimal command edit, minimal command delete, read-only
+command pack JSON inspection,
 explicit-path workspace create/list/show/edit/delete, explicit-path tag
 create/list/show/edit/delete, explicit-path environment metadata
 create/list/show/edit/delete, explicit-path environment source
@@ -699,7 +700,8 @@ The current CLI foundation supports:
   command summaries with match count and matching command id/title lines only.
 - `show <storage-path> <command-id>` to read an initialized command-library
   storage snapshot from an explicit caller-provided file path and print one
-  selected command's id, title, and command template only.
+  selected command's id, title, command template, and safe selected-command
+  metadata detail or deterministic `Metadata: none`.
 - `edit <storage-path> <command-id> <title> <command-template>` to read an
   initialized command-library storage snapshot from an explicit
   caller-provided file path, replace one selected command's title and command
@@ -857,13 +859,15 @@ prompt for variables, select a default storage path, read an environment
 variable for a storage path, print full command content in inspect output,
 print command templates in normal add success output, print command templates
 or other command detail in list or search output, search command templates or
-metadata beyond command id/title, print variable/default/environment metadata
-in show output, print command templates in normal edit or delete success
-output, print command templates or workspace context in workspace metadata
-output, print command templates or unrelated command details in tag metadata
-output, print command templates, raw environment values, raw environment-source
-values, or unrelated command details in environment metadata output, copy or run
-from show output, copy or run from edit output, copy or run from delete output,
+metadata beyond command id/title, print variable/default metadata, raw
+environment values, raw environment-source values, env file contents, or
+unrelated command metadata in show output, print command templates in normal
+edit or delete success output, print command templates or workspace context in
+workspace metadata output, print command templates or unrelated command details
+in tag metadata output, print command templates, raw environment values, raw
+environment-source values, or unrelated command details in environment metadata
+output, copy or run from show output, copy or run from edit output, copy or run
+from delete output,
 print command templates or unrelated command details in command workspace
 association output, print command templates or unrelated command details in
 command tags association output, print command templates, raw environment
@@ -889,8 +893,9 @@ Future CLI behavior at product level includes:
   foundation.
 - Richer search behavior beyond the current minimal id/title search
   foundation.
-- Richer show command details beyond the current minimal id/title/template
-  output.
+- Richer show command details beyond current selected id/title/template and
+  safe selected-command metadata detail, such as variable, validation, and
+  safety metadata detail.
 - Guided variable and option prompts.
 - Non-sensitive default selection and override.
 - Sensitive hidden prompts and future secret-reference resolution.

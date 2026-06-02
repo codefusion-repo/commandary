@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -29,6 +31,8 @@ import {
 } from "../src/index.js";
 
 const testRoot = join("test", ".tmp", "cli-show");
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const pnpmExecutable = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 let testCounter = 0;
 
 beforeEach(async () => {
@@ -84,6 +88,7 @@ describe("cli show command", () => {
         "Title: Deploy",
         "Command template:",
         commandTemplate,
+        "Metadata: none",
       ],
       stderr: [],
       exitCode: 0,
@@ -103,6 +108,11 @@ describe("cli show command", () => {
     ]);
 
     const result = await runCli(["show", storagePath, "command:test"]);
+    const scriptResult = await runCommandaryScript([
+      "show",
+      storagePath,
+      "command:test",
+    ]);
 
     expect(result).toEqual({
       success: true,
@@ -113,13 +123,19 @@ describe("cli show command", () => {
         "Title: Run tests",
         "Command template:",
         "pnpm test",
+        "Metadata: none",
       ],
       stderr: [],
       exitCode: 0,
     });
+    expect(scriptResult).toEqual({
+      exitCode: 0,
+      stdout: result.stdout,
+      stderr: [],
+    });
   });
 
-  it("prints only the selected command id, title, and command template", async () => {
+  it("prints selected command safe metadata detail only", async () => {
     const storagePath = nextStorageFilePath("safe-detail");
     const snapshot = defineCommandLibraryStorageSnapshot({
       library: defineCommandLibrary({
@@ -135,15 +151,24 @@ describe("cli show command", () => {
             tags: [
               defineTag({
                 id: "tag:deploy",
-                label: "SHOULD_NOT_PRINT_TAG_LABEL",
+                label: "Deploy",
+                description: "SHOULD_NOT_PRINT_TAG_DESCRIPTION",
               }),
             ],
-            environment: defineBaselineEnvironment("production"),
-            environmentSource: defineEnvironmentSource({
-              id: "source:manual-production",
-              kind: "user-provided",
-              label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
-            }),
+            environment: {
+              ...defineBaselineEnvironment("production"),
+              description: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
+            },
+            environmentSource: {
+              ...defineEnvironmentSource({
+                id: "source:manual-production",
+                kind: "user-provided",
+                label: "Manual production source",
+                description:
+                  "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS /home/me/.env.production",
+              }),
+              rawValue: "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+            } as ReturnType<typeof defineEnvironmentSource>,
             variables: [
               defineVariable({
                 name: "SECRET_TOKEN",
@@ -176,6 +201,31 @@ describe("cli show command", () => {
             context: "SHOULD_NOT_PRINT_WORKSPACE_PATH",
           }),
         ],
+        tags: [
+          defineTag({
+            id: "tag:deploy",
+            label: "Deploy",
+            description: "SHOULD_NOT_PRINT_LIBRARY_TAG_DESCRIPTION",
+          }),
+        ],
+        environments: [
+          {
+            ...defineBaselineEnvironment("production"),
+            description: "SHOULD_NOT_PRINT_LIBRARY_ENVIRONMENT_VALUE",
+          },
+        ],
+        environmentSources: [
+          {
+            ...defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Library production source",
+              description:
+                "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS /home/me/.env",
+            }),
+            rawValue: "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
+          } as ReturnType<typeof defineEnvironmentSource>,
+        ],
       }),
     });
     await saveCliCommandLibrary({ storagePath, snapshot });
@@ -192,14 +242,33 @@ describe("cli show command", () => {
         "Title: Deploy",
         "Command template:",
         "pnpm deploy",
+        "Metadata:",
+        "Workspace ID: workspace:api",
+        "Workspace name: API",
+        "Tag IDs: tag:deploy",
+        "Tag labels: Deploy",
+        "Environment ID: environment:production",
+        "Environment name: production",
+        "Environment kind: baseline",
+        "Production-like: yes (advisory only)",
+        "Environment source ID: source:manual-production",
+        "Environment source kind: user-provided",
+        "Environment source label: Manual production source",
+        "Metadata context: display only; show does not enforce run safety or read or resolve environment/source values.",
       ],
       stderr: [],
       exitCode: 0,
     });
     [
       "SHOULD_NOT_PRINT_DESCRIPTION",
-      "SHOULD_NOT_PRINT_TAG_LABEL",
+      "SHOULD_NOT_PRINT_TAG_DESCRIPTION",
+      "SHOULD_NOT_PRINT_LIBRARY_TAG_DESCRIPTION",
       "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_ENVIRONMENT_VALUE",
+      "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
       "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
       "SHOULD_NOT_PRINT_SECRET_LABEL",
       "SHOULD_NOT_PRINT_PROMPT_LABEL",
@@ -215,6 +284,509 @@ describe("cli show command", () => {
     ].forEach((sensitiveOutput) => {
       expect(outputText).not.toContain(sensitiveOutput);
     });
+  });
+
+  it("prints selected command safe workspace metadata detail", async () => {
+    const storagePath = nextStorageFilePath("workspace-detail");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              workspace: { workspaceId: "workspace:api" },
+            }),
+          ],
+          workspaces: [
+            defineWorkspace({
+              id: "workspace:api",
+              name: "API",
+              context: "/home/me/SHOULD_NOT_PRINT_WORKSPACE_PATH",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toContain("Workspace ID: workspace:api");
+    expect(result.stdout).toContain("Workspace name: API");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_WORKSPACE_PATH");
+  });
+
+  it("prints selected command safe tag metadata detail", async () => {
+    const storagePath = nextStorageFilePath("tag-detail");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              tags: [
+                defineTag({ id: "tag:deploy", label: "Deploy" }),
+                defineTag({ id: "tag:api", label: "API" }),
+              ],
+            }),
+            defineCommand({
+              id: "command:test",
+              title: "SHOULD_NOT_PRINT_UNRELATED_TITLE",
+              commandTemplate: "SHOULD_NOT_PRINT_UNRELATED_TEMPLATE",
+              tags: [defineTag({ id: "tag:test", label: "Test" })],
+            }),
+          ],
+          tags: [
+            defineTag({ id: "tag:deploy", label: "Deploy" }),
+            defineTag({ id: "tag:api", label: "API" }),
+            defineTag({ id: "tag:test", label: "Test" }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toContain("Tag IDs: tag:deploy, tag:api");
+    expect(result.stdout).toContain("Tag labels: Deploy, API");
+    expect(outputText).not.toContain("tag:test");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_UNRELATED_TITLE");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_UNRELATED_TEMPLATE");
+  });
+
+  it("prints selected command safe environment metadata detail", async () => {
+    const storagePath = nextStorageFilePath("environment-detail");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environment: {
+                ...defineBaselineEnvironment("production"),
+                description: "SHOULD_NOT_PRINT_RAW_ENVIRONMENT_VALUE",
+              },
+            }),
+          ],
+          environments: [defineBaselineEnvironment("production")],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toContain("Environment ID: environment:production");
+    expect(result.stdout).toContain("Environment name: production");
+    expect(result.stdout).toContain("Environment kind: baseline");
+    expect(result.stdout).toContain("Production-like: yes (advisory only)");
+    expect(result.stdout).toContain(
+      "Metadata context: display only; show does not enforce run safety or read or resolve environment/source values.",
+    );
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_RAW_ENVIRONMENT_VALUE");
+  });
+
+  it("prints selected command safe environment-source metadata detail", async () => {
+    const storagePath = nextStorageFilePath("environment-source-detail");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environmentSource: {
+                ...defineEnvironmentSource({
+                  id: "source:manual-production",
+                  kind: "user-provided",
+                  label: "Manual production source",
+                  description:
+                    "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS /home/me/.env",
+                }),
+                rawValue: "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+              } as ReturnType<typeof defineEnvironmentSource>,
+            }),
+          ],
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Library production source",
+              description: "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toContain(
+      "Environment source ID: source:manual-production",
+    );
+    expect(result.stdout).toContain(
+      "Environment source kind: user-provided",
+    );
+    expect(result.stdout).toContain(
+      "Environment source label: Manual production source",
+    );
+    expect(result.stdout).toContain(
+      "Metadata context: display only; show does not enforce run safety or read or resolve environment/source values.",
+    );
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_ENV_FILE_CONTENTS");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_RAW_SOURCE_VALUE");
+  });
+
+  it("handles commands without metadata deterministically", async () => {
+    const storagePath = nextStorageFilePath("no-metadata");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      stdout: [
+        "Command ID: command:deploy",
+        "Title: Deploy",
+        "Command template:",
+        "pnpm deploy",
+        "Metadata: none",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+  });
+
+  it("fails safely when selected command metadata references missing targets", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly expectedIssue: string;
+      readonly snapshot: () => CommandLibraryStorageSnapshot;
+      readonly forbiddenOutput: readonly string[];
+    }[] = [
+      {
+        label: "missing-workspace",
+        expectedIssue: "metadata_reference.workspace.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              workspace: { workspaceId: "workspace:missing" },
+            }),
+          ),
+        forbiddenOutput: [
+          "workspace:missing",
+          "Workspace ID:",
+          "Workspace name:",
+        ],
+      },
+      {
+        label: "missing-tag",
+        expectedIssue: "metadata_reference.tag.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              tags: [
+                defineTag({
+                  id: "tag:missing",
+                  label: "Missing tag target",
+                }),
+              ],
+            }),
+          ),
+        forbiddenOutput: [
+          "tag:missing",
+          "Missing tag target",
+          "Tag IDs:",
+          "Tag labels:",
+        ],
+      },
+      {
+        label: "missing-environment",
+        expectedIssue: "metadata_reference.environment.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environment: defineBaselineEnvironment("production"),
+            }),
+          ),
+        forbiddenOutput: [
+          "environment:production",
+          "production",
+          "Environment ID:",
+          "Environment name:",
+        ],
+      },
+      {
+        label: "missing-environment-source",
+        expectedIssue: "metadata_reference.environment_source.missing",
+        snapshot: () =>
+          snapshotWithSelectedCommand(
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              environmentSource: defineEnvironmentSource({
+                id: "source:missing",
+                kind: "user-provided",
+                label: "Missing source target",
+                description: "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+              }),
+            }),
+          ),
+        forbiddenOutput: [
+          "source:missing",
+          "Missing source target",
+          "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+          "Environment source ID:",
+          "Environment source label:",
+        ],
+      },
+    ];
+
+    for (const { label, expectedIssue, snapshot, forbiddenOutput } of cases) {
+      const storagePath = nextStorageFilePath(label);
+      await saveCliCommandLibrary({ storagePath, snapshot: snapshot() });
+      const beforeShow = await readFile(storagePath, "utf8");
+
+      const result = await runCli(["show", storagePath, "command:deploy"]);
+      const afterShow = await readFile(storagePath, "utf8");
+      const outputText = [...result.stdout, ...result.stderr].join("\n");
+
+      expect(result).toEqual({
+        success: false,
+        commandName: "show",
+        issueCode: "cli.show.metadata.invalid",
+        stdout: [],
+        stderr: [
+          "Command metadata references could not be resolved safely.",
+          `Validation issue: ${expectedIssue}`,
+        ],
+        exitCode: 1,
+        unknownArguments: [],
+      });
+      [
+        ...forbiddenOutput,
+        "pnpm deploy",
+        "SHOULD_NOT_PRINT_UNRELATED_TITLE",
+        "SHOULD_NOT_PRINT_UNRELATED_TEMPLATE",
+        "storageVersion",
+        "sensitiveDataPolicy",
+        "{",
+        "}",
+      ].forEach((forbidden) => {
+        expect(outputText).not.toContain(forbidden);
+      });
+      expect(afterShow).toBe(beforeShow);
+    }
+  });
+
+  it("keeps list and search metadata summaries and filters out of scope", async () => {
+    const storagePath = nextStorageFilePath("list-search-out-of-scope");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "pnpm deploy",
+              workspace: { workspaceId: "workspace:api" },
+              tags: [defineTag({ id: "tag:deploy", label: "Deploy" })],
+              environment: defineBaselineEnvironment("production"),
+              environmentSource: defineEnvironmentSource({
+                id: "source:manual-production",
+                kind: "user-provided",
+                label: "Manual production source",
+              }),
+            }),
+          ],
+          workspaces: [
+            defineWorkspace({
+              id: "workspace:api",
+              name: "API",
+              context: "/home/me/SHOULD_NOT_PRINT_WORKSPACE_PATH",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const listResult = await runCli(["list", storagePath]);
+    const searchResult = await runCli(["search", storagePath, "deploy"]);
+    const listFilterResult = await runCli(["list", storagePath, "workspace"]);
+    const searchFilterResult = await runCli([
+      "search",
+      storagePath,
+      "deploy",
+      "workspace:api",
+    ]);
+    const outputText = [
+      ...listResult.stdout,
+      ...searchResult.stdout,
+    ].join("\n");
+
+    expect(listResult).toEqual({
+      success: true,
+      commandName: "list",
+      issueCode: "cli.list.ok",
+      stdout: ["Command count: 1", "- command:deploy - Deploy"],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(searchResult).toEqual({
+      success: true,
+      commandName: "search",
+      issueCode: "cli.search.ok",
+      stdout: ["Match count: 1", "- command:deploy - Deploy"],
+      stderr: [],
+      exitCode: 0,
+    });
+    [
+      "Metadata:",
+      "Workspace ID:",
+      "workspace:api",
+      "Tag IDs:",
+      "tag:deploy",
+      "Environment ID:",
+      "environment:production",
+      "Environment source ID:",
+      "source:manual-production",
+      "Manual production source",
+      "SHOULD_NOT_PRINT_WORKSPACE_PATH",
+    ].forEach((metadataOutput) => {
+      expect(outputText).not.toContain(metadataOutput);
+    });
+    expect(listFilterResult).toMatchObject({
+      success: false,
+      commandName: "list",
+      issueCode: "cli.argument.unexpected",
+      exitCode: 1,
+    });
+    expect(searchFilterResult).toMatchObject({
+      success: false,
+      commandName: "search",
+      issueCode: "cli.argument.unexpected",
+      exitCode: 1,
+    });
+  });
+
+  it("keeps add and edit metadata collection out of scope", async () => {
+    const storagePath = nextStorageFilePath("add-edit-out-of-scope");
+    await initializeCliCommandLibrary({ storagePath });
+    await runCli([
+      "add",
+      storagePath,
+      "command:deploy",
+      "Deploy",
+      "pnpm deploy",
+    ]);
+    const beforeOutOfScopeAttempts = await readFile(storagePath, "utf8");
+
+    const addResult = await runCli([
+      "add",
+      storagePath,
+      "command:new",
+      "New",
+      "echo new",
+      "workspace:api",
+    ]);
+    const editResult = await runCli([
+      "edit",
+      storagePath,
+      "command:deploy",
+      "Deploy",
+      "pnpm deploy",
+      "workspace:api",
+    ]);
+    const afterOutOfScopeAttempts = await readFile(storagePath, "utf8");
+
+    expect(addResult).toMatchObject({
+      success: false,
+      commandName: "add",
+      issueCode: "cli.argument.unexpected",
+      exitCode: 1,
+    });
+    expect(editResult).toMatchObject({
+      success: false,
+      commandName: "edit",
+      issueCode: "cli.argument.unexpected",
+      exitCode: 1,
+    });
+    expect(afterOutOfScopeAttempts).toBe(beforeOutOfScopeAttempts);
   });
 
   it("fails when required show inputs are missing without mutating storage", async () => {
@@ -420,6 +992,60 @@ describe("cli show command", () => {
     );
   });
 
+  it("fails safely for unsupported stored metadata association shapes", async () => {
+    const storagePath = nextStorageFilePath("invalid-metadata-shape");
+    const snapshot = defineCommandLibraryStorageSnapshot({
+      library: defineCommandLibrary({
+        id: "library:team",
+        name: "Team command library",
+        commands: [
+          defineCommand({
+            id: "command:deploy",
+            title: "Deploy",
+            commandTemplate: "pnpm deploy",
+            workspace: { workspaceId: "workspace:api" },
+          }),
+        ],
+      }),
+    });
+    const invalidSnapshot = {
+      ...snapshot,
+      library: {
+        ...snapshot.library,
+        commands: [
+          {
+            ...snapshot.library.commands[0],
+            workspace: {
+              workspaceId: ["workspace:api"],
+              rawValue: "SHOULD_NOT_PRINT_INVALID_METADATA_VALUE",
+            },
+          },
+        ],
+      },
+    };
+    await writeJson(storagePath, invalidSnapshot);
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = [...result.stdout, ...result.stderr].join("\n");
+
+    expect(result).toEqual({
+      success: false,
+      commandName: "show",
+      issueCode: "cli.show.storage.invalid",
+      stdout: [],
+      stderr: [
+        "Storage file is not a valid initialized Commandary library.",
+        "Storage error: storage.snapshot.invalid",
+      ],
+      exitCode: 1,
+      unknownArguments: [],
+    });
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_INVALID_METADATA_VALUE");
+    expect(outputText).not.toContain("workspace:api");
+    expect(outputText).not.toContain("{");
+    expect(outputText).not.toContain("}");
+  });
+
   it("fails when the storage file has an unsupported storage version", async () => {
     const storagePath = nextStorageFilePath("future-version");
     await writeJson(storagePath, {
@@ -546,6 +1172,31 @@ describe("cli show command", () => {
     }
   });
 
+  it("does not add runtime execution, clipboard, env discovery, or source readers to show", async () => {
+    const showSource = await readFile(
+      new URL("../src/commands/show.ts", import.meta.url),
+      "utf8",
+    );
+
+    [
+      "node:child_process",
+      "child_process",
+      "clipboard",
+      "process.env",
+      "dotenv",
+      "readFile",
+      "keychain",
+      "vault",
+      "fetch(",
+      "node:http",
+      "node:https",
+      "http://",
+      "https://",
+    ].forEach((forbiddenRuntimeCode) => {
+      expect(showSource).not.toContain(forbiddenRuntimeCode);
+    });
+  });
+
   it("documents show in help without advertising deferred product commands", () => {
     const helpText = HELP_LINES.join("\n");
 
@@ -625,6 +1276,76 @@ describe("cli show command", () => {
 function nextStorageFilePath(label: string): string {
   testCounter += 1;
   return join(testRoot, `${label}-${testCounter}`, "library.json");
+}
+
+interface CommandaryScriptResult {
+  readonly exitCode: number | null;
+  readonly stdout: readonly string[];
+  readonly stderr: readonly string[];
+}
+
+function runCommandaryScript(
+  args: readonly string[],
+): Promise<CommandaryScriptResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      pnpmExecutable,
+      [
+        "--silent",
+        "--filter",
+        "@commandary/cli",
+        "commandary",
+        ...args,
+      ],
+      {
+        cwd: repoRoot,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      resolve({
+        exitCode,
+        stdout: outputLines(stdout),
+        stderr: outputLines(stderr),
+      });
+    });
+  });
+}
+
+function outputLines(output: string): readonly string[] {
+  const trimmed = output.trimEnd();
+  return trimmed.length === 0 ? [] : Object.freeze(trimmed.split(/\r?\n/u));
+}
+
+function snapshotWithSelectedCommand(
+  selectedCommand: ReturnType<typeof defineCommand>,
+): CommandLibraryStorageSnapshot {
+  return defineCommandLibraryStorageSnapshot({
+    library: defineCommandLibrary({
+      id: "library:team",
+      name: "Team command library",
+      commands: [
+        selectedCommand,
+        defineCommand({
+          id: "command:test",
+          title: "SHOULD_NOT_PRINT_UNRELATED_TITLE",
+          commandTemplate: "SHOULD_NOT_PRINT_UNRELATED_TEMPLATE",
+        }),
+      ],
+    }),
+  });
 }
 
 async function readStoredSnapshot(

@@ -678,10 +678,17 @@ The long executable name exposes the same show behavior:
 pnpm --silent --filter @commandary/cli commandary show ./commandary-library.json command:deploy
 ```
 
-`show` prints one selected command only. It includes the command id, title, and
-command template. It does not copy, execute, resolve variables, access the
-clipboard, print unrelated commands, print variable/default/environment
-metadata, print secret references, print raw sensitive values, print storage
+`show` prints one selected command only. It includes the command id, title,
+command template, and deterministic safe selected-command metadata detail.
+Commands without metadata print `Metadata: none`. Commands with metadata may
+print selected workspace id and safe workspace name, tag ids and labels,
+environment id/name/kind with production-like advisory context, and environment
+source id/kind with a safe source label. Environment and source metadata is
+display context only; `show` does not enforce run safety or read or resolve
+environment/source values. It does not copy, execute, resolve variables, access
+the clipboard, print unrelated commands, print variable/default metadata, print
+raw environment values, print raw environment-source values, print env file
+contents, print secret references, print raw sensitive values, print storage
 metadata, or print a full JSON snapshot.
 
 Inspect one command pack JSON file from an explicit pack path:
@@ -881,7 +888,7 @@ Operational documentation for storage should preserve these boundaries:
   id/title search summaries only.
 - The current user-facing show workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints one selected command's
-  id, title, and command template only.
+  id, title, command template, and safe selected-command metadata detail only.
 - File permissions or access expectations should be expanded when additional
   user-facing storage workflows exist.
 - Migration procedures should be documented when real migrations exist.
