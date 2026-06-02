@@ -21,20 +21,23 @@ import { cliFailure, cliSuccess } from "../output/result.ts";
 export type CommandWorkspaceSubcommand = "set" | "clear";
 export type CommandTagsSubcommand = "set" | "add" | "remove" | "clear";
 export type CommandEnvironmentSubcommand = "set" | "clear";
+export type CommandEnvironmentSourceSubcommand = "set" | "clear";
 
 export interface CreateCommandResultInput {
   readonly workspaceSubcommand?: string;
   readonly tagsSubcommand?: string;
   readonly environmentSubcommand?: string;
+  readonly environmentSourceSubcommand?: string;
   readonly storagePath?: string;
   readonly commandId?: string;
   readonly workspaceId?: string;
   readonly tagIds?: readonly string[];
   readonly environmentId?: string;
+  readonly environmentSourceId?: string;
 }
 
 export const COMMAND_USAGE_OUTPUT =
-  "Usage: cmdry command <workspace|tags|environment> ...";
+  "Usage: cmdry command <workspace|tags|environment|environment-source> ...";
 export const COMMAND_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry command workspace <set|clear> ...";
 export const COMMAND_WORKSPACE_SET_USAGE_OUTPUT =
@@ -57,10 +60,17 @@ export const COMMAND_ENVIRONMENT_SET_USAGE_OUTPUT =
   "Usage: cmdry command environment set <storage-path> <command-id> <environment-id>";
 export const COMMAND_ENVIRONMENT_CLEAR_USAGE_OUTPUT =
   "Usage: cmdry command environment clear <storage-path> <command-id>";
+export const COMMAND_ENVIRONMENT_SOURCE_USAGE_OUTPUT =
+  "Usage: cmdry command environment-source <set|clear> ...";
+export const COMMAND_ENVIRONMENT_SOURCE_SET_USAGE_OUTPUT =
+  "Usage: cmdry command environment-source set <storage-path> <command-id> <source-id>";
+export const COMMAND_ENVIRONMENT_SOURCE_CLEAR_USAGE_OUTPUT =
+  "Usage: cmdry command environment-source clear <storage-path> <command-id>";
 
 const COMMAND_WORKSPACE_SUBCOMMANDS = ["set", "clear"] as const;
 const COMMAND_TAGS_SUBCOMMANDS = ["set", "add", "remove", "clear"] as const;
 const COMMAND_ENVIRONMENT_SUBCOMMANDS = ["set", "clear"] as const;
+const COMMAND_ENVIRONMENT_SOURCE_SUBCOMMANDS = ["set", "clear"] as const;
 
 export async function createCommandResult(
   input: CreateCommandResultInput,
@@ -69,6 +79,7 @@ export async function createCommandResult(
     input.workspaceSubcommand,
     input.tagsSubcommand,
     input.environmentSubcommand,
+    input.environmentSourceSubcommand,
   ].filter((subcommand) => subcommand !== undefined).length;
 
   if (associationFamilyCount > 1) {
@@ -129,6 +140,25 @@ export async function createCommandResult(
     }
 
     return createCommandEnvironmentClearResult(input);
+  }
+
+  if (input.environmentSourceSubcommand !== undefined) {
+    if (!isCommandEnvironmentSourceSubcommand(input.environmentSourceSubcommand)) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        stderr: [
+          "Command subcommand is not supported.",
+          COMMAND_USAGE_OUTPUT,
+        ],
+      });
+    }
+
+    if (input.environmentSourceSubcommand === "set") {
+      return createCommandEnvironmentSourceSetResult(input);
+    }
+
+    return createCommandEnvironmentSourceClearResult(input);
   }
 
   if (
@@ -865,6 +895,228 @@ async function createCommandEnvironmentClearResult(
   });
 }
 
+async function createCommandEnvironmentSourceSetResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateCommandEnvironmentSourceSetInput(
+    input,
+    COMMAND_ENVIRONMENT_SOURCE_SET_USAGE_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, commandId, environmentSourceId } =
+    inputFailureFreeCommandEnvironmentSourceSet(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return storageFailureToCliResult(loadResult, "load");
+  }
+
+  const associationResult = planCommandMetadataAssociation({
+    library: loadResult.value.library,
+    intent: {
+      kind: "environment-source.set",
+      commandId,
+      sourceId: environmentSourceId,
+    },
+  });
+
+  if (!associationResult.valid) {
+    const issue = associationResult.issues[0];
+    if (issue === undefined) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          "Command environment-source set planning did not return a valid change.",
+          "Please retry the command.",
+        ],
+      });
+    }
+
+    const issueFailure = commandEnvironmentSourceAssociationFailure(issue, "set");
+    if (issueFailure !== undefined) {
+      return issueFailure;
+    }
+
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command environment-source set inputs were not valid.",
+        `Validation issue: ${issue.code}`,
+      ],
+    });
+  }
+
+  if (associationResult.noOp) {
+    return commandEnvironmentSourceNoopFailure("set");
+  }
+
+  if (associationResult.plan === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command environment-source set plan was not generated.",
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const plannedEnvironmentSource = associationResult.plan.patch.environmentSource;
+  if (
+    plannedEnvironmentSource === undefined ||
+    plannedEnvironmentSource === null
+  ) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command environment-source set plan did not include an environment source association.",
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const updatedLibraryResult = applyEnvironmentSourceAssociationPlan(
+    loadResult.value.library,
+    associationResult.plan.commandId,
+    associationResult.plan.patch,
+  );
+  if (!updatedLibraryResult.ok) {
+    return updatedLibraryResult.value;
+  }
+
+  const saveResult = await saveCliCommandLibrary({
+    storagePath,
+    snapshot: {
+      ...loadResult.value,
+      library: updatedLibraryResult.value,
+    },
+  });
+
+  if (!saveResult.ok) {
+    return storageFailureToCliResult(saveResult, "save");
+  }
+
+  return cliSuccess({
+    commandName: "command",
+    issueCode: "cli.command.environment-source.set.ok",
+    stdout: [
+      "Updated command environment source.",
+      `Command ID: ${associationResult.plan.commandId}`,
+      `Source ID: ${plannedEnvironmentSource.id}`,
+    ],
+  });
+}
+
+async function createCommandEnvironmentSourceClearResult(
+  input: CreateCommandResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateCommandEnvironmentSourceClearInput(
+    input,
+    COMMAND_ENVIRONMENT_SOURCE_CLEAR_USAGE_OUTPUT,
+  );
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const { storagePath, commandId } =
+    inputFailureFreeCommandEnvironmentSourceClear(input);
+  const loadResult = await loadCliCommandLibrary({ storagePath });
+
+  if (!loadResult.ok) {
+    return storageFailureToCliResult(loadResult, "load");
+  }
+
+  const associationResult = planCommandMetadataAssociation({
+    library: loadResult.value.library,
+    intent: {
+      kind: "environment-source.clear",
+      commandId,
+    },
+  });
+
+  if (!associationResult.valid) {
+    const issue = associationResult.issues[0];
+    if (issue === undefined) {
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          "Command environment-source clear planning did not return a valid change.",
+          "Please retry the command.",
+        ],
+      });
+    }
+
+    const issueFailure = commandEnvironmentSourceAssociationFailure(
+      issue,
+      "clear",
+    );
+    if (issueFailure !== undefined) {
+      return issueFailure;
+    }
+
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command environment-source clear inputs were not valid.",
+        `Validation issue: ${issue.code}`,
+      ],
+    });
+  }
+
+  if (associationResult.noOp) {
+    return commandEnvironmentSourceNoopFailure("clear");
+  }
+
+  if (associationResult.plan === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.library.invalid",
+      stderr: [
+        "Command environment-source clear plan was not generated.",
+        "Please retry the command.",
+      ],
+    });
+  }
+
+  const updatedLibraryResult = applyEnvironmentSourceAssociationPlan(
+    loadResult.value.library,
+    associationResult.plan.commandId,
+    associationResult.plan.patch,
+  );
+  if (!updatedLibraryResult.ok) {
+    return updatedLibraryResult.value;
+  }
+
+  const saveResult = await saveCliCommandLibrary({
+    storagePath,
+    snapshot: {
+      ...loadResult.value,
+      library: updatedLibraryResult.value,
+    },
+  });
+
+  if (!saveResult.ok) {
+    return storageFailureToCliResult(saveResult, "save");
+  }
+
+  return cliSuccess({
+    commandName: "command",
+    issueCode: "cli.command.environment-source.clear.ok",
+    stdout: [
+      "Cleared command environment source.",
+      `Command ID: ${associationResult.plan.commandId}`,
+    ],
+  });
+}
+
 function validateCommandWorkspaceSetInput(
   input: CreateCommandResultInput,
   usage: string,
@@ -1397,6 +1649,183 @@ function validateCommandEnvironmentStoragePath(
   return undefined;
 }
 
+function validateCommandEnvironmentSourceSetInput(
+  input: CreateCommandResultInput,
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateCommandEnvironmentSourceStoragePath(
+    input.storagePath,
+    "set",
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  const commandIdFailure = validateCommandEnvironmentSourceCommandId(
+    input.commandId,
+    "set",
+    usage,
+  );
+  if (commandIdFailure !== undefined) {
+    return commandIdFailure;
+  }
+
+  if (input.environmentSourceId === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.environment-source-id.required",
+      stderr: [
+        "Command environment-source set requires an explicit source id.",
+        usage,
+      ],
+    });
+  }
+
+  if (input.environmentSourceId.trim().length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.environment-source-id.blank",
+      stderr: [
+        "Command environment-source set source id must not be blank.",
+        usage,
+      ],
+    });
+  }
+
+  if (input.environmentSourceId.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        "Flags are not supported for command environment-source set source id.",
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [input.environmentSourceId],
+    });
+  }
+
+  return undefined;
+}
+
+function validateCommandEnvironmentSourceClearInput(
+  input: CreateCommandResultInput,
+  usage: string,
+): CliResult | undefined {
+  const storageFailure = validateCommandEnvironmentSourceStoragePath(
+    input.storagePath,
+    "clear",
+    usage,
+  );
+  if (storageFailure !== undefined) {
+    return storageFailure;
+  }
+
+  return validateCommandEnvironmentSourceCommandId(
+    input.commandId,
+    "clear",
+    usage,
+  );
+}
+
+function validateCommandEnvironmentSourceCommandId(
+  commandId: string | undefined,
+  action: "set" | "clear",
+  usage: string,
+): CliResult | undefined {
+  if (commandId === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.command-id.required",
+      stderr: [
+        `Command environment-source ${action} requires an explicit command id.`,
+        usage,
+      ],
+    });
+  }
+
+  if (commandId.trim().length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.command-id.blank",
+      stderr: [
+        `Command environment-source ${action} command id must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (commandId.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for command environment-source ${action} command id.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [commandId],
+    });
+  }
+
+  return undefined;
+}
+
+function validateCommandEnvironmentSourceStoragePath(
+  storagePath: unknown,
+  action: "set" | "clear",
+  usage: string,
+): CliResult | undefined {
+  if (storagePath === undefined) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage-path.required",
+      stderr: [
+        `Command environment-source ${action} requires an explicit storage path.`,
+        usage,
+      ],
+    });
+  }
+
+  if (typeof storagePath !== "string") {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage.failed",
+      stderr: [
+        `Command environment-source ${action} storage path must be a string.`,
+        usage,
+      ],
+    });
+  }
+
+  if (storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.command.storage-path.blank",
+      stderr: [
+        `Command environment-source ${action} storage path must not be blank.`,
+        usage,
+      ],
+    });
+  }
+
+  if (storagePath.startsWith("-")) {
+    return cliFailure({
+      commandName: "command",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for command environment-source ${action} storage path.`,
+        usage,
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [storagePath],
+    });
+  }
+
+  return undefined;
+}
+
 function inputFailureFreeCommandWorkspaceSet(
   input: CreateCommandResultInput,
 ): {
@@ -1514,6 +1943,48 @@ function inputFailureFreeCommandEnvironmentClear(
   if (input.storagePath === undefined || input.commandId === undefined) {
     throw new Error(
       "Command environment clear input must be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath,
+    commandId: input.commandId,
+  };
+}
+
+function inputFailureFreeCommandEnvironmentSourceSet(
+  input: CreateCommandResultInput,
+): {
+  readonly storagePath: string;
+  readonly commandId: string;
+  readonly environmentSourceId: string;
+} {
+  if (
+    input.storagePath === undefined ||
+    input.commandId === undefined ||
+    input.environmentSourceId === undefined
+  ) {
+    throw new Error(
+      "Command environment-source set input must be normalized after validation.",
+    );
+  }
+
+  return {
+    storagePath: input.storagePath,
+    commandId: input.commandId,
+    environmentSourceId: input.environmentSourceId,
+  };
+}
+
+function inputFailureFreeCommandEnvironmentSourceClear(
+  input: CreateCommandResultInput,
+): {
+  readonly storagePath: string;
+  readonly commandId: string;
+} {
+  if (input.storagePath === undefined || input.commandId === undefined) {
+    throw new Error(
+      "Command environment-source clear input must be normalized after validation.",
     );
   }
 
@@ -1724,6 +2195,70 @@ function commandTagsAssociationFailure(
   }
 }
 
+function commandEnvironmentSourceAssociationFailure(
+  issue: CommandMetadataAssociationIssue,
+  action: "set" | "clear",
+): CliResult | undefined {
+  switch (issue.code) {
+    case "command_metadata_association.command_id.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command-id.invalid",
+        stderr: [
+          `Command environment-source ${action} command id is not valid.`,
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.command.missing":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command environment-source ${action} command was not found in the command library.`,
+          "Please retry with a valid command id.",
+        ],
+      });
+    case "command_metadata_association.environment_source_id.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.environment-source-id.invalid",
+        stderr: [
+          "Command environment-source set source id is not valid.",
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.environment_source.missing":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.environment-source.missing",
+        stderr: [
+          "Command environment-source set target source was not found in the command library.",
+          "Use an existing environment source id from the selected storage file.",
+        ],
+      });
+    case "command_metadata_association.library.invalid":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.library.invalid",
+        stderr: [
+          "Command library is not valid for environment-source association planning.",
+          `Validation issue: ${issue.code}`,
+        ],
+      });
+    case "command_metadata_association.intent.unsupported":
+      return cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        stderr: [
+          "Command subcommand is not supported.",
+          COMMAND_USAGE_OUTPUT,
+        ],
+      });
+    default:
+      return undefined;
+  }
+}
+
 function commandTagsNoopFailure(
   action: "set" | "add" | "remove" | "clear",
 ): CliResult {
@@ -1758,6 +2293,19 @@ function commandEnvironmentNoopFailure(action: "set" | "clear"): CliResult {
       action === "set"
         ? "Command environment association is already set as requested."
         : "Command environment association is already cleared.",
+      "No command library update was needed.",
+    ],
+  });
+}
+
+function commandEnvironmentSourceNoopFailure(action: "set" | "clear"): CliResult {
+  return cliFailure({
+    commandName: "command",
+    issueCode: "cli.command.environment-source.noop",
+    stderr: [
+      action === "set"
+        ? "Command environment source association is already set as requested."
+        : "Command environment source association is already cleared.",
       "No command library update was needed.",
     ],
   });
@@ -2033,6 +2581,92 @@ function applyEnvironmentPatch(
   };
 }
 
+function applyEnvironmentSourceAssociationPlan(
+  library: CommandLibrary,
+  commandId: string,
+  patch: {
+    readonly environmentSource?: CommandRecord["environmentSource"] | null;
+  },
+): { readonly ok: true; readonly value: CommandLibrary } | {
+  readonly ok: false;
+  readonly value: CliResult;
+} {
+  const selectedIndex = library.commands.findIndex(
+    (command) => command.id === commandId,
+  );
+
+  if (selectedIndex === -1) {
+    return {
+      ok: false,
+      value: cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command environment-source operation could not resolve ${commandId} after planning.`,
+          "No command library update was performed.",
+        ],
+      }),
+    };
+  }
+
+  const selectedCommand = library.commands[selectedIndex];
+  if (selectedCommand === undefined) {
+    return {
+      ok: false,
+      value: cliFailure({
+        commandName: "command",
+        issueCode: "cli.command.command.not-found",
+        stderr: [
+          `Command environment-source operation could not resolve ${commandId}.`,
+          "No command library update was performed.",
+        ],
+      }),
+    };
+  }
+
+  const updatedCommand = applyEnvironmentSourcePatch(selectedCommand, patch);
+  const updatedLibrary = defineCommandLibrary({
+    ...library,
+    commands: library.commands.map((command, index) =>
+      index === selectedIndex ? updatedCommand : command,
+    ),
+  });
+
+  const validationFailure = validateUpdatedCommandLibrary(updatedLibrary);
+  if (validationFailure !== undefined) {
+    return {
+      ok: false,
+      value: validationFailure,
+    };
+  }
+
+  return {
+    ok: true,
+    value: updatedLibrary,
+  };
+}
+
+function applyEnvironmentSourcePatch(
+  command: CommandRecord,
+  patch: {
+    readonly environmentSource?: CommandRecord["environmentSource"] | null;
+  },
+): CommandRecord {
+  if (patch.environmentSource === undefined) {
+    return command;
+  }
+
+  if (patch.environmentSource === null) {
+    const { environmentSource, ...rest } = command;
+    return rest as CommandRecord;
+  }
+
+  return {
+    ...command,
+    environmentSource: patch.environmentSource,
+  };
+}
+
 function validateUpdatedCommandLibrary(
   library: CommandLibrary,
 ): CliResult | undefined {
@@ -2125,4 +2759,12 @@ function isCommandEnvironmentSubcommand(
   value: string,
 ): value is CommandEnvironmentSubcommand {
   return (COMMAND_ENVIRONMENT_SUBCOMMANDS as readonly string[]).includes(value);
+}
+
+function isCommandEnvironmentSourceSubcommand(
+  value: string,
+): value is CommandEnvironmentSourceSubcommand {
+  return (
+    COMMAND_ENVIRONMENT_SOURCE_SUBCOMMANDS as readonly string[]
+  ).includes(value);
 }

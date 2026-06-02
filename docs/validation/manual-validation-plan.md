@@ -349,6 +349,22 @@ terminal report.
   templates, raw environment values, raw environment-source values, raw JSON,
   storage snapshots, hidden paths, secrets, validation objects, or unrelated
   command details.
+- Confirm `command environment-source set <storage-path> <command-id>
+  <source-id>` requires an explicit storage path, command id, and source id;
+  plans through shared core helpers; fails safely when the command or target
+  environment source is missing; updates only the selected command environment
+  source association; validates before saving; preserves library environment
+  source records; and prints only the command id and source id.
+- Confirm `command environment-source clear <storage-path> <command-id>`
+  requires an explicit storage path and command id; plans through shared core
+  helpers; fails safely when the command is missing; removes only the selected
+  command environment source association; validates before saving; preserves
+  library environment source records; and prints only the command id.
+- Confirm command environment-source association output does not print command
+  templates, raw environment values, raw environment-source values, env file
+  contents, raw JSON, storage snapshots, hidden paths, secrets, validation
+  objects, or unrelated command details, and does not imply environment values
+  were read or resolved.
 - Confirm `tag create <storage-path> <tag-id> <label>` requires an explicit
   storage path, normalizes the tag id and label through shared core helpers,
   rejects invalid and duplicate ids before saving, validates the updated
@@ -414,9 +430,7 @@ terminal report.
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.
 - Confirm help output advertises only implemented commands and does not
-  advertise unimplemented environment source metadata association commands,
-  command environment association subcommands, command environment-source
-  association subcommands, metadata list/search filter subcommands, copy, run,
+  advertise unimplemented metadata list/search filter subcommands, copy, run,
   import, export, unsupported pack workflows, or secret behavior.
 - Confirm `pack inspect <pack-json-path>` loads only an explicit command pack
   JSON file path, prints a safe load/parse/validation summary, delegates parse
@@ -509,11 +523,11 @@ Documentation review should also confirm:
 For this validation scope, CLI foundation scenarios cover existing CLI package
 behavior and deferred-command boundaries. Product commands for copy, run,
 import, export, prompts, clipboard access, shell execution,
-environment source metadata association CLI behavior, command metadata
-association subcommands other than command workspace set/clear and command
-tags set/add/remove/clear and command environment set/clear, metadata
-list/search filters, command packs except read-only explicit-path pack
-inspection, secrets, default storage discovery, and package or release
+command metadata association subcommands other than command workspace
+set/clear, command tags set/add/remove/clear, command environment set/clear,
+and command environment-source set/clear, metadata list/search filters, command
+packs except read-only explicit-path pack inspection, secrets, default storage
+discovery, and package or release
 behavior are deferred until separately scoped.
 
 Shared core safety classification is advisory and does not make arbitrary

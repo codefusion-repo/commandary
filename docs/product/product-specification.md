@@ -30,8 +30,8 @@ create/list/show/edit/delete, explicit-path environment metadata
 create/list/show/edit/delete, explicit-path environment source
 create/list/show, explicit-path command workspace set/clear, explicit-path
 command tags set/add/remove/clear, explicit-path command environment
-set/clear, and unknown-command failure; broader product commands remain future
-behavior.
+set/clear, explicit-path command environment-source set/clear, and
+unknown-command failure; broader product commands remain future behavior.
 
 ## 2. Product Goals
 
@@ -86,7 +86,8 @@ The following surfaces are excluded unless separately authorized:
   explicit-path tag metadata CRUD foundation, explicit-path environment
   metadata CRUD foundation, explicit-path environment source create/list/show,
   explicit-path command workspace set/clear, explicit-path command tags
-  set/add/remove/clear, and explicit-path command environment set/clear; shell
+  set/add/remove/clear, explicit-path command environment set/clear, and
+  explicit-path command environment-source set/clear; shell
   execution, clipboard integration, dynamic selection adapters, broader
   command packs, secrets vault encryption, or desktop/interface behavior
   remain out of scope unless separately authorized.
@@ -830,6 +831,19 @@ The current CLI foundation supports:
   core behavior, remove only the selected command environment association,
   validate the updated library, save the valid updated snapshot, preserve
   library environment records, and print the command id only.
+- `command environment-source set <storage-path> <command-id> <source-id>` to
+  read an initialized command-library storage snapshot from an explicit
+  caller-provided file path, plan the environment source association through
+  shared core behavior, update only the selected command environment source
+  association, validate the updated library, save the valid updated snapshot,
+  preserve library environment source records, and print the command id and
+  source id only.
+- `command environment-source clear <storage-path> <command-id>` to read an
+  initialized command-library storage snapshot from an explicit
+  caller-provided file path, plan the environment source disassociation through
+  shared core behavior, remove only the selected command environment source
+  association, validate the updated library, save the valid updated snapshot,
+  preserve library environment source records, and print the command id only.
 - `pack inspect <pack-json-path>` to load one explicit command pack JSON file
   through the Node adapter, delegate parse and validation behavior to shared
   core, and print a safe deterministic load, parse, and validation summary
@@ -854,11 +868,12 @@ print command templates or unrelated command details in command workspace
 association output, print command templates or unrelated command details in
 command tags association output, print command templates, raw environment
 values, raw environment-source values, or unrelated command details in command
-environment association output, implement command environment-source
-association subcommands, implement list/search metadata filter subcommands,
-call import/export behavior, install command packs, add/apply command packs,
-select a default pack path, or read an environment variable for pack path
-discovery.
+environment association output, print command templates, raw environment
+values, raw environment-source values, env file contents, or unrelated command
+details in command environment-source association output, implement
+list/search metadata filter subcommands, call import/export behavior, install
+command packs, add/apply command packs, select a default pack path, or read an
+environment variable for pack path discovery.
 
 Future CLI behavior at product level includes:
 

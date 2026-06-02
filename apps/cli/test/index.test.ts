@@ -141,6 +141,12 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary command environment clear <storage-path> <command-id>",
     );
+    expect(helpText).toContain(
+      "  cmdry command environment-source set <storage-path> <command-id> <source-id>",
+    );
+    expect(helpText).toContain(
+      "  commandary command environment-source clear <storage-path> <command-id>",
+    );
     expect(helpText).toContain("  cmdry --help");
     expect(helpText).toContain("  cmdry --version");
     expect(helpText).toContain(
@@ -358,7 +364,7 @@ describe("cli foundation", () => {
     expect(helpText).toContain("  search     Search command id and title");
     expect(helpText).toContain("  show       Show one command's id");
     expect(helpText).toContain(
-      "  command    Update selected command workspace, tag, and environment associations.",
+      "  command    Update selected command workspace, tag, environment, and environment source associations.",
     );
 
     const unavailableCommands = [
