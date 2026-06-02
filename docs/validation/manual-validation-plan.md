@@ -127,7 +127,7 @@ The command matrix names existing commands only.
 | `pnpm test` | Run tests across workspace packages. | Package-local tests complete through the root recursive test script. | Command run, package summary, and any failing test names if failure occurs. |
 | `pnpm --filter @commandary/core test` | Run shared core package tests. | Core domain, validation, safety, variables, storage contracts, and import/export tests complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/core typecheck` | Run shared core package TypeScript validation. | Core package TypeScript checks complete. | Command run and summarized result. |
-| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, environment source create/list/show, command workspace association, command tag association, and core dependency boundary. | Command run and summarized result. |
+| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, environment source create/list/show, command workspace association, command tag association, command environment association, and core dependency boundary. | Command run and summarized result. |
 | `pnpm --filter @commandary/cli typecheck` | Run CLI package TypeScript validation. | CLI package TypeScript checks complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node test` | Run Node storage adapter tests. | Storage-node tests complete for adapter contract, round trip, missing file, invalid JSON, unsupported version, and sensitivity handling. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node typecheck` | Run Node storage adapter package TypeScript validation. | Storage-node package TypeScript checks complete. | Command run and summarized result. |
@@ -334,6 +334,21 @@ terminal report.
   environment values, raw environment-source values, raw JSON, storage
   snapshots, hidden paths, secrets, validation objects, or unrelated command
   details.
+- Confirm `command environment set <storage-path> <command-id>
+  <environment-id>` requires an explicit storage path, command id, and
+  environment id; plans through shared core helpers; fails safely when the
+  command or target environment is missing; updates only the selected command
+  environment association; validates before saving; preserves library
+  environment records; and prints only the command id and environment id.
+- Confirm `command environment clear <storage-path> <command-id>` requires an
+  explicit storage path and command id; plans through shared core helpers;
+  fails safely when the command is missing; removes only the selected command
+  environment association; validates before saving; preserves library
+  environment records; and prints only the command id.
+- Confirm command environment association output does not print command
+  templates, raw environment values, raw environment-source values, raw JSON,
+  storage snapshots, hidden paths, secrets, validation objects, or unrelated
+  command details.
 - Confirm `tag create <storage-path> <tag-id> <label>` requires an explicit
   storage path, normalizes the tag id and label through shared core helpers,
   rejects invalid and duplicate ids before saving, validates the updated
@@ -496,9 +511,10 @@ behavior and deferred-command boundaries. Product commands for copy, run,
 import, export, prompts, clipboard access, shell execution,
 environment source metadata association CLI behavior, command metadata
 association subcommands other than command workspace set/clear and command
-tags set/add/remove/clear, metadata list/search filters, command packs except
-read-only explicit-path pack inspection, secrets, default storage discovery,
-and package or release behavior are deferred until separately scoped.
+tags set/add/remove/clear and command environment set/clear, metadata
+list/search filters, command packs except read-only explicit-path pack
+inspection, secrets, default storage discovery, and package or release
+behavior are deferred until separately scoped.
 
 Shared core safety classification is advisory and does not make arbitrary
 shell commands safe. It must not be described as a sandbox or execution

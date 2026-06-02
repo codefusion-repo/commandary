@@ -767,7 +767,7 @@ describe("cli workspace command", () => {
     expect(await runCli(["command", "environment"])).toMatchObject({
       success: false,
       commandName: "command",
-      issueCode: "cli.command.subcommand.unsupported",
+      issueCode: "cli.command.subcommand.required",
       exitCode: 1,
     });
     expect(await runCli(["list", "workspace", "storage.json"])).toMatchObject({

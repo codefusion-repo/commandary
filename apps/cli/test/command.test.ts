@@ -42,7 +42,7 @@ afterEach(async () => {
 });
 
 describe("cli command metadata association", () => {
-  it("parses command workspace and command tags argument shapes", () => {
+  it("parses command workspace, command tags, and command environment argument shapes", () => {
     const parsedSet = parseCliArguments([
       "command",
       "workspace",
@@ -78,6 +78,21 @@ describe("cli command metadata association", () => {
     const parsedTagsClear = parseCliArguments([
       "command",
       "tags",
+      "clear",
+      "./library.json",
+      "command:deploy",
+    ]);
+    const parsedEnvironmentSet = parseCliArguments([
+      "command",
+      "environment",
+      "set",
+      "./library.json",
+      "command:deploy",
+      "environment:staging",
+    ]);
+    const parsedEnvironmentClear = parseCliArguments([
+      "command",
+      "environment",
       "clear",
       "./library.json",
       "command:deploy",
@@ -132,6 +147,25 @@ describe("cli command metadata association", () => {
       commandCommandId: "command:deploy",
     });
 
+    expect(parsedEnvironmentSet).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandEnvironmentSubcommand: "set",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+      commandEnvironmentId: "environment:staging",
+    });
+
+    expect(parsedEnvironmentClear).toMatchObject({
+      ok: true,
+      commandName: "command",
+      source: "command",
+      commandEnvironmentSubcommand: "clear",
+      storagePath: "./library.json",
+      commandCommandId: "command:deploy",
+    });
+
     expect(parsedCommandRoot).toMatchObject({
       ok: true,
       commandName: "command",
@@ -162,6 +196,13 @@ describe("cli command metadata association", () => {
         issueCode: "cli.command.subcommand.required",
         exitCode: 1,
       });
+    expect(await runCli(["command", "environment"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.required",
+        exitCode: 1,
+      });
     expect(await runCli(["command", "unknown"]))
       .toMatchObject({
         success: false,
@@ -177,6 +218,13 @@ describe("cli command metadata association", () => {
         exitCode: 1,
       });
     expect(await runCli(["command", "tags", "unknown"]))
+      .toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode: "cli.command.subcommand.unsupported",
+        exitCode: 1,
+      });
+    expect(await runCli(["command", "environment", "unknown"]))
       .toMatchObject({
         success: false,
         commandName: "command",
@@ -849,6 +897,409 @@ describe("cli command metadata association", () => {
     expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
   });
 
+  it("sets command environment by updating only the selected command environment association", async () => {
+    const storagePath = nextStorageFilePath("environment-set");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "environment",
+      "set",
+      storagePath,
+      "command:deploy",
+      "staging",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const afterTarget = after.library.commands[0];
+    if (beforeTarget === undefined || afterTarget === undefined) {
+      throw new Error("Expected command environment set fixture commands.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.environment.set.ok",
+      stdout: [
+        "Updated command environment.",
+        "Command ID: command:deploy",
+        "Environment ID: environment:staging",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(afterTarget).toMatchObject({
+      ...withoutEnvironment(beforeTarget),
+      environment: {
+        id: "environment:staging",
+        kind: "baseline",
+        name: "staging",
+      },
+    });
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.workspaces).toEqual(before.library.workspaces);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expect(after.library.environments).toEqual(before.library.environments);
+    expect(after.library.environmentSources).toEqual(before.library.environmentSources);
+    expect(after.library.localStorage).toEqual(before.library.localStorage);
+    expect(after.sensitiveDataPolicy).toEqual(before.sensitiveDataPolicy);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("clears only selected command environment association", async () => {
+    const storagePath = nextStorageFilePath("environment-clear");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const before = await readStoredSnapshot(storagePath);
+    const result = await runCli([
+      "command",
+      "environment",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const after = await readStoredSnapshot(storagePath);
+    const beforeTarget = before.library.commands[0];
+    const afterTarget = after.library.commands[0];
+    if (beforeTarget === undefined || afterTarget === undefined) {
+      throw new Error("Expected command environment clear fixture commands.");
+    }
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.environment.clear.ok",
+      stdout: [
+        "Cleared command environment.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(afterTarget).toMatchObject(withoutEnvironment(beforeTarget));
+    expect(afterTarget.environment).toBeUndefined();
+    expect(after.library.commands[1]).toEqual(before.library.commands[1]);
+    expect(after.library.workspaces).toEqual(before.library.workspaces);
+    expect(after.library.tags).toEqual(before.library.tags);
+    expect(after.library.environments).toEqual(before.library.environments);
+    expect(after.library.environmentSources).toEqual(before.library.environmentSources);
+    expectSafeCommandWorkspaceOutput(result.stdout.join("\n"));
+  });
+
+  it("invokes the commandary script for command environment set and clear behavior", async () => {
+    const storagePath = absoluteStorageFilePath("commandary-environment-process");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const set = await runCommandaryScript([
+      "command",
+      "environment",
+      "set",
+      storagePath,
+      "command:deploy",
+      "environment:staging",
+    ]);
+    const clear = await runCommandaryScript([
+      "command",
+      "environment",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const stored = await readStoredSnapshot(storagePath);
+
+    expect(set).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Updated command environment.",
+        "Command ID: command:deploy",
+        "Environment ID: environment:staging",
+      ],
+      stderr: [],
+    });
+    expect(clear).toEqual({
+      exitCode: 0,
+      stdout: [
+        "Cleared command environment.",
+        "Command ID: command:deploy",
+      ],
+      stderr: [],
+    });
+    expect(stored.library.commands[0]?.environment).toBeUndefined();
+    expect(stored.library.environments).toHaveLength(2);
+    expectSafeCommandWorkspaceOutput(set.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(clear.stdout.join("\n"));
+  });
+
+  it("fails command environment set safely for invalid input without saving", async () => {
+    const storagePath = nextStorageFilePath("environment-set-validation");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const cases = [
+      {
+        argv: ["command", "environment", "set"],
+        issueCode: "cli.command.storage-path.required",
+      },
+      {
+        argv: ["command", "environment", "set", storagePath],
+        issueCode: "cli.command.command-id.required",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:deploy",
+        ],
+        issueCode: "cli.command.environment-id.required",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "   ",
+          "environment:staging",
+        ],
+        issueCode: "cli.command.command-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:deploy",
+          "   ",
+        ],
+        issueCode: "cli.command.environment-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:deploy",
+          "environment/staging",
+        ],
+        issueCode: "cli.command.environment-id.invalid",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:missing",
+          "environment:staging",
+        ],
+        issueCode: "cli.command.command.not-found",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:deploy",
+          "environment:missing",
+        ],
+        issueCode: "cli.command.environment.missing",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "set",
+          storagePath,
+          "command:deploy",
+          "environment:staging",
+          "extra",
+        ],
+        issueCode: "cli.argument.unexpected",
+      },
+    ] as const;
+
+    for (const { argv, issueCode } of cases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode,
+        exitCode: 1,
+      });
+      expect(afterFailure).toBe(beforeFailure);
+      expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+    }
+
+    const brokenStoragePath = nextStorageFilePath("environment-bad-shape");
+    const base = commandMetadataRichSnapshot();
+    await writeJson(brokenStoragePath, {
+      ...createEmptyCliCommandLibrarySnapshot(),
+      library: {
+        ...(createEmptyCliCommandLibrarySnapshot().library),
+        ...base.library,
+        environments: [
+          {
+            kind: "custom",
+            id: 123,
+            name: "Bad",
+          },
+        ],
+      },
+    });
+
+    const beforeBad = await readFile(brokenStoragePath, "utf8");
+    const badResult = await runCli([
+      "command",
+      "environment",
+      "set",
+      brokenStoragePath,
+      "command:deploy",
+      "environment:production",
+    ]);
+    const afterBad = await readFile(brokenStoragePath, "utf8");
+
+    expect(badResult).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.storage.invalid",
+      exitCode: 1,
+    });
+    expect(afterBad).toBe(beforeBad);
+    expectSafeCommandWorkspaceOutput(badResult.stderr.join("\n"));
+  });
+
+  it("fails command environment clear safely and handles no-op environment operations deterministically without saving", async () => {
+    const storagePath = nextStorageFilePath("environment-clear-validation");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: commandMetadataRichSnapshot(),
+    });
+
+    const clearCases = [
+      {
+        argv: ["command", "environment", "clear"],
+        issueCode: "cli.command.storage-path.required",
+      },
+      {
+        argv: ["command", "environment", "clear", storagePath],
+        issueCode: "cli.command.command-id.required",
+      },
+      {
+        argv: ["command", "environment", "clear", storagePath, "   "],
+        issueCode: "cli.command.command-id.blank",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "clear",
+          storagePath,
+          "command:missing",
+        ],
+        issueCode: "cli.command.command.not-found",
+      },
+      {
+        argv: [
+          "command",
+          "environment",
+          "clear",
+          storagePath,
+          "command:deploy",
+          "environment:production",
+        ],
+        issueCode: "cli.argument.unexpected",
+      },
+    ] as const;
+
+    for (const { argv, issueCode } of clearCases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await runCli(argv);
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "command",
+        issueCode,
+        exitCode: 1,
+      });
+      expect(afterFailure).toBe(beforeFailure);
+      expectSafeCommandWorkspaceOutput(result.stderr.join("\n"));
+    }
+
+    const beforeSetNoop = await readStoredSnapshot(storagePath);
+    const setNoop = await runCli([
+      "command",
+      "environment",
+      "set",
+      storagePath,
+      "command:deploy",
+      "environment:production",
+    ]);
+    const afterSetNoop = await readStoredSnapshot(storagePath);
+
+    expect(setNoop).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.environment.noop",
+      exitCode: 1,
+    });
+    expect(afterSetNoop).toEqual(beforeSetNoop);
+
+    const clear = await runCli([
+      "command",
+      "environment",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    expect(clear).toMatchObject({
+      success: true,
+      commandName: "command",
+      issueCode: "cli.command.environment.clear.ok",
+      exitCode: 0,
+    });
+
+    const beforeClearNoop = await readStoredSnapshot(storagePath);
+    const clearNoop = await runCli([
+      "command",
+      "environment",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
+    const afterClearNoop = await readStoredSnapshot(storagePath);
+
+    expect(clearNoop).toMatchObject({
+      success: false,
+      commandName: "command",
+      issueCode: "cli.command.environment.noop",
+      exitCode: 1,
+    });
+    expect(afterClearNoop).toEqual(beforeClearNoop);
+    expectSafeCommandWorkspaceOutput(setNoop.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(clearNoop.stderr.join("\n"));
+  });
+
   it("invokes the commandary script for command tags set, add, remove, and clear behavior", async () => {
     const storagePath = absoluteStorageFilePath("commandary-tags-process");
     await saveCliCommandLibrary({
@@ -1214,7 +1665,6 @@ describe("cli command metadata association", () => {
 
     for (const argv of [
       ["command", "tag"],
-      ["command", "environment"],
       ["command", "environment-source"],
     ]) {
       expect(await runCli(argv)).toMatchObject({
@@ -1278,6 +1728,21 @@ describe("cli command metadata association", () => {
       storagePath,
       "command:deploy",
     ]);
+    const environmentSetResult = await runCli([
+      "command",
+      "environment",
+      "set",
+      storagePath,
+      "command:deploy",
+      "environment:staging",
+    ]);
+    const environmentClearResult = await runCli([
+      "command",
+      "environment",
+      "clear",
+      storagePath,
+      "command:deploy",
+    ]);
 
     expectSafeCommandWorkspaceOutput(setResult.stdout.join("\n"));
     expectSafeCommandWorkspaceOutput(setResult.stderr.join("\n"));
@@ -1287,6 +1752,10 @@ describe("cli command metadata association", () => {
     expectSafeCommandWorkspaceOutput(tagsSetResult.stderr.join("\n"));
     expectSafeCommandWorkspaceOutput(tagsClearResult.stdout.join("\n"));
     expectSafeCommandWorkspaceOutput(tagsClearResult.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(environmentSetResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(environmentSetResult.stderr.join("\n"));
+    expectSafeCommandWorkspaceOutput(environmentClearResult.stdout.join("\n"));
+    expectSafeCommandWorkspaceOutput(environmentClearResult.stderr.join("\n"));
   });
 
   it("preserves existing search/list/show behavior", async () => {
@@ -1370,6 +1839,7 @@ function commandMetadataRichSnapshot(input: {
   const tags = [deployTag, testTag, databaseTag];
   const tagById = new Map(tags.map((tag) => [tag.id, tag]));
   const environment = defineBaselineEnvironment("production");
+  const stagingEnvironment = defineBaselineEnvironment("staging");
   const environmentSource = defineEnvironmentSource({
     id: "source:manual-production",
     kind: "user-provided",
@@ -1419,7 +1889,7 @@ function commandMetadataRichSnapshot(input: {
       ],
       workspaces: [apiWorkspace, webWorkspace],
       tags,
-      environments: [environment],
+      environments: [environment, stagingEnvironment],
       environmentSources: [environmentSource],
       localStorage: defineLocalStorageReference({
         label: "Local label",
@@ -1448,6 +1918,13 @@ function withoutWorkspace(
 ) {
   const { workspace: _workspace, ...withoutWorkspaceField } = command;
   return withoutWorkspaceField;
+}
+
+function withoutEnvironment(
+  command: CommandLibraryStorageSnapshot["library"]["commands"][number],
+) {
+  const { environment: _environment, ...withoutEnvironmentField } = command;
+  return withoutEnvironmentField;
 }
 
 function tagsForFixtureIds(
