@@ -1,7 +1,16 @@
 import type {
+  CommandLibrary,
   CommandLibraryStorageSnapshot,
   CommandRecord,
   StorageResult,
+} from "@commandary/core";
+import {
+  createCommandMetadataDetail,
+  createWorkspaceMetadataView,
+} from "@commandary/core";
+import type {
+  CommandMetadataDetail,
+  WorkspaceMetadataView,
 } from "@commandary/core";
 
 import { loadCliCommandLibrary } from "../storage/index.ts";
@@ -45,10 +54,15 @@ export async function createShowResult(
     });
   }
 
+  const output = createShowOutput(result.value.library, command);
+  if (!output.ok) {
+    return output.failure;
+  }
+
   return cliSuccess({
     commandName: "show",
     issueCode: "cli.show.ok",
-    stdout: createShowOutput(command),
+    stdout: output.stdout,
   });
 }
 
@@ -128,13 +142,161 @@ function validateShowInput(
   return undefined;
 }
 
-function createShowOutput(command: CommandRecord): readonly string[] {
-  return [
-    `Command ID: ${command.id}`,
-    `Title: ${command.title}`,
-    "Command template:",
-    command.commandTemplate,
+type ShowOutputResult =
+  | {
+      readonly ok: true;
+      readonly stdout: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly failure: CliResult;
+    };
+
+function createShowOutput(
+  library: CommandLibrary,
+  command: CommandRecord,
+): ShowOutputResult {
+  const metadata = createCommandMetadataDetail(command);
+  if (!metadata.valid) {
+    return {
+      ok: false,
+      failure: invalidCommandMetadataFailure(
+        metadata.issues[0]?.code ?? "metadata_view.command.invalid",
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    stdout: [
+      `Command ID: ${command.id}`,
+      `Title: ${command.title}`,
+      "Command template:",
+      command.commandTemplate,
+      ...createShowMetadataOutput(library, metadata.view),
+    ],
+  };
+}
+
+function createShowMetadataOutput(
+  library: CommandLibrary,
+  metadata: CommandMetadataDetail,
+): readonly string[] {
+  const hasMetadata =
+    metadata.workspace !== null ||
+    metadata.tags.length > 0 ||
+    metadata.environment !== null ||
+    metadata.environmentSource !== null;
+
+  if (!hasMetadata) {
+    return ["Metadata: none"];
+  }
+
+  const output: string[] = ["Metadata:"];
+
+  if (metadata.workspace !== null) {
+    output.push(`Workspace ID: ${metadata.workspace.id}`);
+
+    const workspaceView = findWorkspaceView(library, metadata.workspace.id);
+    if (workspaceView !== undefined) {
+      output.push(`Workspace name: ${workspaceView.detail.name}`);
+    }
+  }
+
+  if (metadata.tags.length > 0) {
+    output.push(
+      `Tag IDs: ${metadata.tags.map((tag) => tag.id).join(", ")}`,
+      `Tag labels: ${metadata.tags.map((tag) => tag.label).join(", ")}`,
+    );
+  }
+
+  if (metadata.environment !== null) {
+    output.push(
+      `Environment ID: ${metadata.environment.id}`,
+      `Environment name: ${metadata.environment.name}`,
+      `Environment kind: ${metadata.environment.kind}`,
+    );
+
+    if (metadata.environment.productionLikeAdvisory.productionLike) {
+      output.push("Production-like: yes (advisory only)");
+    }
+  }
+
+  if (metadata.environmentSource !== null) {
+    output.push(
+      `Environment source ID: ${metadata.environmentSource.id}`,
+      `Environment source kind: ${metadata.environmentSource.kind}`,
+    );
+
+    if (
+      metadata.environmentSource.label !== undefined &&
+      isSafeEnvironmentSourceLabelForShow(metadata.environmentSource.label)
+    ) {
+      output.push(
+        `Environment source label: ${metadata.environmentSource.label}`,
+      );
+    }
+  }
+
+  if (metadata.environment !== null || metadata.environmentSource !== null) {
+    output.push(
+      "Metadata context: display only; show does not enforce run safety or read or resolve environment/source values.",
+    );
+  }
+
+  return output;
+}
+
+function findWorkspaceView(
+  library: CommandLibrary,
+  workspaceId: string,
+): WorkspaceMetadataView | undefined {
+  for (const workspace of library.workspaces) {
+    const view = createWorkspaceMetadataView(workspace);
+    if (!view.valid) {
+      continue;
+    }
+
+    if (view.view.detail.id === workspaceId) {
+      return view.view;
+    }
+  }
+
+  return undefined;
+}
+
+function isSafeEnvironmentSourceLabelForShow(label: string): boolean {
+  const normalized = label.trim().toLowerCase();
+  const sensitiveTerms = [
+    "secret",
+    "token",
+    "password",
+    "credential",
+    "private",
+    "api key",
+    "apikey",
+    "key",
   ];
+
+  return (
+    normalized.length > 0 &&
+    !normalized.startsWith(".") &&
+    !normalized.startsWith("~") &&
+    !normalized.startsWith("$") &&
+    !/[\\/=\n\r]/u.test(label) &&
+    !sensitiveTerms.some((term) => normalized.includes(term))
+  );
+}
+
+function invalidCommandMetadataFailure(issueCode: string): CliResult {
+  return cliFailure({
+    commandName: "show",
+    issueCode: "cli.show.metadata.invalid",
+    stderr: [
+      "Command metadata could not be rendered safely.",
+      `Validation issue: ${issueCode}`,
+    ],
+  });
 }
 
 function inputFailureFree(

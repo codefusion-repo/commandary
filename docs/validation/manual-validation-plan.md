@@ -426,6 +426,16 @@ terminal report.
   hidden paths, secrets, validation objects, or unrelated command details.
 - Confirm production-like environment metadata is shown only as advisory
   context and does not imply environment values were read or resolved.
+- Confirm `show <storage-path> <command-id>` is read-only, preserves selected
+  command template output, prints safe selected-command metadata detail or
+  deterministic `Metadata: none`, and does not print unrelated command details,
+  variable/default metadata, raw environment values, raw environment-source
+  values, env file contents, hidden paths, secrets, raw JSON, storage snapshots,
+  validation objects, or imply run safety enforcement or value resolution.
+- Confirm `show` does not add metadata summaries or metadata filter subcommands
+  to `list` or `search`, does not collect metadata through `add` or `edit`, and
+  does not add copy, run, shell execution, clipboard, or source value-reading
+  behavior.
 - Confirm a deliberately unsupported product command argument returns a
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.

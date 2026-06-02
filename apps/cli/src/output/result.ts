@@ -205,6 +205,7 @@ export type CliFailureIssueCode =
   | "cli.show.command-id.blank"
   | "cli.show.command-id.required"
   | "cli.show.command.not-found"
+  | "cli.show.metadata.invalid"
   | "cli.show.storage-path.blank"
   | "cli.show.storage-path.required"
   | "cli.show.storage.failed"
