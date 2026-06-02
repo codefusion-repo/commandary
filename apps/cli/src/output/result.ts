@@ -51,7 +51,9 @@ export type CliSuccessIssueCode =
   | "cli.command.tags.set.ok"
   | "cli.command.tags.add.ok"
   | "cli.command.tags.remove.ok"
-  | "cli.command.tags.clear.ok";
+  | "cli.command.tags.clear.ok"
+  | "cli.command.environment.set.ok"
+  | "cli.command.environment.clear.ok";
 
 export type CliFailureIssueCode =
   | "cli.argument.unexpected"
@@ -94,6 +96,11 @@ export type CliFailureIssueCode =
   | "cli.command.tag.duplicate"
   | "cli.command.tag.missing"
   | "cli.command.tags.noop"
+  | "cli.command.environment-id.required"
+  | "cli.command.environment-id.blank"
+  | "cli.command.environment-id.invalid"
+  | "cli.command.environment.missing"
+  | "cli.command.environment.noop"
   | "cli.command.library.invalid"
   | "cli.delete.command-id.blank"
   | "cli.delete.command-id.required"

@@ -842,7 +842,6 @@ describe("cli tag command", () => {
 
     for (const argv of [
       ["command", "tag"],
-      ["command", "environment"],
     ]) {
       expect(await runCli(argv)).toMatchObject({
         success: false,
