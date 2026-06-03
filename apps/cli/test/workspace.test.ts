@@ -773,14 +773,14 @@ describe("cli workspace command", () => {
     expect(await runCli(["list", "workspace", "storage.json"])).toMatchObject({
       success: false,
       commandName: "list",
-      issueCode: "cli.argument.unexpected",
+      issueCode: "cli.list.workspace-id.required",
       exitCode: 1,
     });
     expect(await runCli(["search", "workspace", "storage.json", "api"]))
       .toMatchObject({
         success: false,
         commandName: "search",
-        issueCode: "cli.argument.unexpected",
+        issueCode: "cli.search.query.required",
         exitCode: 1,
       });
     expect(await runCli(["environment", "source"])).toMatchObject({
