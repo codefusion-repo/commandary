@@ -1,8 +1,12 @@
 import type {
+  CommandLibrary,
   CommandLibraryStorageSnapshot,
   CommandRecord,
+  CommandMetadataFilterIssueCode,
+  CommandMetadataFilterResult,
   StorageResult,
 } from "@commandary/core";
+import { filterCommandMetadataSummaries } from "@commandary/core";
 
 import { loadCliCommandLibrary } from "../storage/index.ts";
 import type { CliResult } from "../output/result.ts";
@@ -11,13 +15,21 @@ import { createCommandSummaryOutput } from "./command-summary-output.ts";
 
 export interface CreateListResultInput {
   readonly storagePath?: string;
+  readonly filterSubcommand?: string;
+  readonly workspaceId?: string;
 }
 
 export const LIST_USAGE_OUTPUT = "Usage: cmdry list <storage-path>";
+export const LIST_WORKSPACE_USAGE_OUTPUT =
+  "Usage: cmdry list workspace <storage-path> <workspace-id>";
 
 export async function createListResult(
   input: CreateListResultInput,
 ): Promise<CliResult> {
+  if (input.filterSubcommand !== undefined) {
+    return createFilteredListResult(input);
+  }
+
   if (input.storagePath === undefined) {
     return cliFailure({
       commandName: "list",
@@ -60,8 +72,113 @@ export async function createListResult(
   return storageFailureToCliResult(result);
 }
 
+async function createFilteredListResult(
+  input: CreateListResultInput,
+): Promise<CliResult> {
+  const inputFailure = validateWorkspaceFilterInput(input);
+  if (inputFailure !== undefined) {
+    return inputFailure;
+  }
+
+  const storagePath = input.storagePath as string;
+  const workspaceId = input.workspaceId as string;
+  const result = await loadCliCommandLibrary({ storagePath });
+
+  if (!result.ok) {
+    return storageFailureToCliResult(result);
+  }
+
+  const filterResult = filterCommandMetadataSummaries({
+    library: result.value.library,
+    filter: {
+      kind: "workspace",
+      workspaceId,
+    },
+  });
+
+  if (!filterResult.valid) {
+    return workspaceFilterFailure(filterResult);
+  }
+
+  const output = createListOutput(
+    result.value,
+    selectFilteredCommands(result.value.library, filterResult),
+  );
+  if (!output.ok) {
+    return invalidCommandMetadataFailure(output.issueCode);
+  }
+
+  return cliSuccess({
+    commandName: "list",
+    issueCode: "cli.list.ok",
+    stdout: output.stdout,
+  });
+}
+
+function validateWorkspaceFilterInput(
+  input: CreateListResultInput,
+): CliResult | undefined {
+  if (input.filterSubcommand !== "workspace") {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.subcommand.unsupported",
+      stderr: [
+        "List metadata filter is not supported.",
+        "Supported list filter: workspace.",
+      ],
+    });
+  }
+
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.required",
+      stderr: [
+        "List workspace requires explicit storage path and workspace id.",
+        LIST_WORKSPACE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.blank",
+      stderr: [
+        "List workspace storage path must not be blank.",
+        LIST_WORKSPACE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.workspaceId === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.workspace-id.required",
+      stderr: [
+        "List workspace requires an explicit workspace id.",
+        LIST_WORKSPACE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.workspaceId.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.workspace-id.blank",
+      stderr: [
+        "List workspace id must not be blank.",
+        LIST_WORKSPACE_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
 function createListOutput(
   snapshot: CommandLibraryStorageSnapshot,
+  selectedCommands: readonly CommandRecord[] = snapshot.library.commands,
 ):
   | {
       readonly ok: true;
@@ -71,7 +188,7 @@ function createListOutput(
       readonly ok: false;
       readonly issueCode: string;
     } {
-  const { commands } = snapshot.library;
+  const commands = selectedCommands;
   const countLine = `Command count: ${commands.length}`;
 
   if (commands.length === 0) {
@@ -79,12 +196,60 @@ function createListOutput(
       ok: true,
       stdout: [
       countLine,
-      "No commands saved yet.",
+      snapshot.library.commands.length === 0
+        ? "No commands saved yet."
+        : "No matching commands found.",
       ],
     };
   }
 
   return createCommandListOutput(snapshot, commands, countLine);
+}
+
+function selectFilteredCommands(
+  library: CommandLibrary,
+  filterResult: CommandMetadataFilterResult,
+): readonly CommandRecord[] {
+  const returnedCommandIds = new Set(
+    filterResult.commandSummaries.map((summary) => summary.commandId),
+  );
+
+  return library.commands.filter((command) =>
+    returnedCommandIds.has(command.id)
+  );
+}
+
+function workspaceFilterFailure(result: CommandMetadataFilterResult): CliResult {
+  const issueCode = firstFilterIssueCode(result);
+
+  switch (issueCode) {
+    case "command_metadata_filter.workspace_id.invalid":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.workspace-id.invalid",
+        stderr: [
+          "List workspace id is invalid.",
+          "Validation issue: command_metadata_filter.workspace_id.invalid",
+        ],
+      });
+    case "command_metadata_filter.workspace.missing":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.workspace.missing",
+        stderr: [
+          "Workspace metadata was not found in the command library.",
+          "Validation issue: command_metadata_filter.workspace.missing",
+        ],
+      });
+    default:
+      return invalidCommandMetadataFailure(issueCode);
+  }
+}
+
+function firstFilterIssueCode(
+  result: CommandMetadataFilterResult,
+): CommandMetadataFilterIssueCode {
+  return result.issues[0]?.code ?? "command_metadata_filter.library.invalid";
 }
 
 function createCommandListOutput(

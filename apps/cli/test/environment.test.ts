@@ -1348,14 +1348,14 @@ describe("cli environment command", () => {
       .toMatchObject({
         success: false,
         commandName: "list",
-        issueCode: "cli.argument.unexpected",
+        issueCode: "cli.list.subcommand.unsupported",
         exitCode: 1,
       });
     expect(await runCli(["search", "environment", "storage.json", "prod"]))
       .toMatchObject({
         success: false,
         commandName: "search",
-        issueCode: "cli.argument.unexpected",
+        issueCode: "cli.search.subcommand.unsupported",
         exitCode: 1,
       });
   });
