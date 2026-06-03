@@ -24,10 +24,11 @@ behind the shared storage contract. The CLI foundation currently exposes
 help/version behavior, explicit command-library storage initialization,
 minimal command add, safe initialized-library inspection, safe command summary
 listing with safe returned-command metadata summaries, workspace-filtered
-command summary listing, safe command id/title search with safe
-returned-command metadata summaries, workspace-filtered command id/title
-search, selected command detail show with safe metadata detail, minimal command
-edit, minimal command delete,
+command summary listing, tag-filtered command summary listing, safe command
+id/title search with safe returned-command metadata summaries,
+workspace-filtered command id/title search, tag-filtered command id/title
+search, selected command detail show with safe metadata detail, minimal
+command edit, minimal command delete,
 read-only
 command pack JSON inspection,
 explicit-path workspace create/list/show/edit/delete, explicit-path tag
@@ -880,7 +881,7 @@ values, raw environment-source values, or unrelated command details in command
 environment association output, print command templates, raw environment
 values, raw environment-source values, env file contents, or unrelated command
 details in command environment-source association output, implement
-tag/environment list/search metadata filter subcommands, call import/export behavior, install
+environment list/search metadata filter subcommands, call import/export behavior, install
 command packs, add/apply command packs, select a default pack path, or read an
 environment variable for pack path discovery.
 

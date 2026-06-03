@@ -543,11 +543,9 @@ describe("cli list/search workspace filters", () => {
     }
   });
 
-  it("keeps tag, environment, multi-filter, add/edit metadata, copy, and run out of scope", async () => {
+  it("keeps environment, multi-filter, add/edit metadata, copy, and run out of scope", async () => {
     const unsupportedCases = [
-      ["list", "tag"],
       ["list", "environment"],
-      ["search", "tag"],
       ["search", "environment"],
     ];
 
