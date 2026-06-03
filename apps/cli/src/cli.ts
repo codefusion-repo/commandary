@@ -326,6 +326,7 @@ export async function routeCliCommand(
         ...(parsed.workspaceId === undefined
           ? {}
           : { workspaceId: parsed.workspaceId }),
+        ...(parsed.tagId === undefined ? {} : { tagId: parsed.tagId }),
       });
     case "pack":
       return createPackResult({
@@ -345,6 +346,7 @@ export async function routeCliCommand(
         ...(parsed.workspaceId === undefined
           ? {}
           : { workspaceId: parsed.workspaceId }),
+        ...(parsed.tagId === undefined ? {} : { tagId: parsed.tagId }),
         ...(parsed.query === undefined ? {} : { query: parsed.query }),
       });
     case "show":
@@ -1734,10 +1736,12 @@ function parseSearchMetadataFilterCommand(
   const [
     filterSubcommand,
     storagePath,
-    workspaceId,
+    filterId,
     query,
     unexpectedArgument,
   ] = remainingArguments;
+  const filterUsage = searchMetadataFilterUsage(filterSubcommand);
+  const filterIdName = metadataFilterIdName(filterSubcommand);
 
   if (storagePath?.trim().startsWith("-") === true) {
     return failedParse({
@@ -1745,21 +1749,21 @@ function parseSearchMetadataFilterCommand(
       issueCode: "cli.argument.unknown",
       message:
         `Flags are not supported for search ${filterSubcommand}: ${storagePath}. ` +
-        "Use `cmdry search workspace <storage-path> <workspace-id> <query>`.",
+        `Use \`${filterUsage}\`.`,
       rawArguments,
       unknownArguments: [storagePath],
     });
   }
 
-  if (workspaceId?.trim().startsWith("-") === true) {
+  if (filterId?.trim().startsWith("-") === true) {
     return failedParse({
       commandName: "search",
       issueCode: "cli.argument.unknown",
       message:
-        `Flags are not supported for search ${filterSubcommand} workspace id: ${workspaceId}. ` +
-        "Use `cmdry search workspace <storage-path> <workspace-id> <query>`.",
+        `Flags are not supported for search ${filterSubcommand} ${filterIdName}: ${filterId}. ` +
+        `Use \`${filterUsage}\`.`,
       rawArguments,
-      unknownArguments: [workspaceId],
+      unknownArguments: [filterId],
     });
   }
 
@@ -1769,7 +1773,7 @@ function parseSearchMetadataFilterCommand(
       issueCode: "cli.argument.unknown",
       message:
         `Flags are not supported for search ${filterSubcommand} query: ${query}. ` +
-        "Use `cmdry search workspace <storage-path> <workspace-id> <query>`.",
+        `Use \`${filterUsage}\`.`,
       rawArguments,
       unknownArguments: [query],
     });
@@ -1788,7 +1792,12 @@ function parseSearchMetadataFilterCommand(
   return parsedSearchCommand({
     rawArguments,
     ...(storagePath === undefined ? {} : { storagePath }),
-    ...(workspaceId === undefined ? {} : { workspaceId }),
+    ...(filterSubcommand === "workspace" && filterId !== undefined
+      ? { workspaceId: filterId }
+      : {}),
+    ...(filterSubcommand === "tag" && filterId !== undefined
+      ? { tagId: filterId }
+      : {}),
     ...(query === undefined ? {} : { query }),
     ...(filterSubcommand === undefined ? {} : { filterSubcommand }),
   });
@@ -1905,9 +1914,11 @@ function parseListMetadataFilterCommand(
   const [
     filterSubcommand,
     storagePath,
-    workspaceId,
+    filterId,
     unexpectedArgument,
   ] = remainingArguments;
+  const filterUsage = listMetadataFilterUsage(filterSubcommand);
+  const filterIdName = metadataFilterIdName(filterSubcommand);
 
   if (storagePath?.trim().startsWith("-") === true) {
     return failedParse({
@@ -1915,21 +1926,21 @@ function parseListMetadataFilterCommand(
       issueCode: "cli.argument.unknown",
       message:
         `Flags are not supported for list ${filterSubcommand}: ${storagePath}. ` +
-        "Use `cmdry list workspace <storage-path> <workspace-id>`.",
+        `Use \`${filterUsage}\`.`,
       rawArguments,
       unknownArguments: [storagePath],
     });
   }
 
-  if (workspaceId?.trim().startsWith("-") === true) {
+  if (filterId?.trim().startsWith("-") === true) {
     return failedParse({
       commandName: "list",
       issueCode: "cli.argument.unknown",
       message:
-        `Flags are not supported for list ${filterSubcommand} workspace id: ${workspaceId}. ` +
-        "Use `cmdry list workspace <storage-path> <workspace-id>`.",
+        `Flags are not supported for list ${filterSubcommand} ${filterIdName}: ${filterId}. ` +
+        `Use \`${filterUsage}\`.`,
       rawArguments,
-      unknownArguments: [workspaceId],
+      unknownArguments: [filterId],
     });
   }
 
@@ -1946,7 +1957,12 @@ function parseListMetadataFilterCommand(
   return parsedListCommand({
     rawArguments,
     ...(storagePath === undefined ? {} : { storagePath }),
-    ...(workspaceId === undefined ? {} : { workspaceId }),
+    ...(filterSubcommand === "workspace" && filterId !== undefined
+      ? { workspaceId: filterId }
+      : {}),
+    ...(filterSubcommand === "tag" && filterId !== undefined
+      ? { tagId: filterId }
+      : {}),
     ...(filterSubcommand === undefined ? {} : { filterSubcommand }),
   });
 }
@@ -1955,6 +1971,24 @@ function isListSearchMetadataFilterSubcommand(
   value: string | undefined,
 ): value is "workspace" | "tag" | "environment" {
   return value === "workspace" || value === "tag" || value === "environment";
+}
+
+function metadataFilterIdName(filterSubcommand: string | undefined): string {
+  return filterSubcommand === "tag" ? "tag id" : "workspace id";
+}
+
+function listMetadataFilterUsage(filterSubcommand: string | undefined): string {
+  return filterSubcommand === "tag"
+    ? "cmdry list tag <storage-path> <tag-id>"
+    : "cmdry list workspace <storage-path> <workspace-id>";
+}
+
+function searchMetadataFilterUsage(
+  filterSubcommand: string | undefined,
+): string {
+  return filterSubcommand === "tag"
+    ? "cmdry search tag <storage-path> <tag-id> <query>"
+    : "cmdry search workspace <storage-path> <workspace-id> <query>";
 }
 
 function parseGlobalFlag(
@@ -2002,6 +2036,7 @@ function parsedListCommand(input: {
   readonly rawArguments: readonly string[];
   readonly storagePath?: string;
   readonly workspaceId?: string;
+  readonly tagId?: string;
   readonly filterSubcommand?: string;
 }): ParsedCliCommand {
   return Object.freeze({
@@ -2011,6 +2046,7 @@ function parsedListCommand(input: {
     rawArguments: Object.freeze([...input.rawArguments]),
     ...(input.storagePath === undefined ? {} : { storagePath: input.storagePath }),
     ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
+    ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
     ...(input.filterSubcommand === undefined
       ? {}
       : { listFilterSubcommand: input.filterSubcommand }),
@@ -2021,6 +2057,7 @@ function parsedSearchCommand(input: {
   readonly rawArguments: readonly string[];
   readonly storagePath?: string;
   readonly workspaceId?: string;
+  readonly tagId?: string;
   readonly query?: string;
   readonly filterSubcommand?: string;
 }): ParsedCliCommand {
@@ -2031,6 +2068,7 @@ function parsedSearchCommand(input: {
     rawArguments: Object.freeze([...input.rawArguments]),
     ...(input.storagePath === undefined ? {} : { storagePath: input.storagePath }),
     ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
+    ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
     ...(input.query === undefined ? {} : { query: input.query }),
     ...(input.filterSubcommand === undefined
       ? {}

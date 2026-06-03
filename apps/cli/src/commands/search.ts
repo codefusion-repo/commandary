@@ -18,11 +18,14 @@ export interface CreateSearchResultInput {
   readonly query?: string;
   readonly filterSubcommand?: string;
   readonly workspaceId?: string;
+  readonly tagId?: string;
 }
 
 export const SEARCH_USAGE_OUTPUT = "Usage: cmdry search <storage-path> <query>";
 export const SEARCH_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry search workspace <storage-path> <workspace-id> <query>";
+export const SEARCH_TAG_USAGE_OUTPUT =
+  "Usage: cmdry search tag <storage-path> <tag-id> <query>";
 
 export async function createSearchResult(
   input: CreateSearchResultInput,
@@ -58,13 +61,12 @@ export async function createSearchResult(
 async function createFilteredSearchResult(
   input: CreateSearchResultInput,
 ): Promise<CliResult> {
-  const inputFailure = validateWorkspaceFilterSearchInput(input);
+  const inputFailure = validateMetadataFilterSearchInput(input);
   if (inputFailure !== undefined) {
     return inputFailure;
   }
 
   const storagePath = input.storagePath as string;
-  const workspaceId = input.workspaceId as string;
   const query = input.query as string;
   const result = await loadCliCommandLibrary({ storagePath });
 
@@ -74,14 +76,11 @@ async function createFilteredSearchResult(
 
   const filterResult = filterCommandMetadataSummaries({
     library: result.value.library,
-    filter: {
-      kind: "workspace",
-      workspaceId,
-    },
+    filter: createMetadataFilter(input),
   });
 
   if (!filterResult.valid) {
-    return workspaceFilterFailure(filterResult);
+    return metadataFilterFailure(filterResult);
   }
 
   const output = createSearchOutput(
@@ -100,20 +99,30 @@ async function createFilteredSearchResult(
   });
 }
 
-function validateWorkspaceFilterSearchInput(
+function validateMetadataFilterSearchInput(
   input: CreateSearchResultInput,
 ): CliResult | undefined {
-  if (input.filterSubcommand !== "workspace") {
+  if (input.filterSubcommand !== "workspace" && input.filterSubcommand !== "tag") {
     return cliFailure({
       commandName: "search",
       issueCode: "cli.search.subcommand.unsupported",
       stderr: [
         "Search metadata filter is not supported.",
-        "Supported search filter: workspace.",
+        "Supported search filters: workspace, tag.",
       ],
     });
   }
 
+  if (input.filterSubcommand === "tag") {
+    return validateTagFilterSearchInput(input);
+  }
+
+  return validateWorkspaceFilterSearchInput(input);
+}
+
+function validateWorkspaceFilterSearchInput(
+  input: CreateSearchResultInput,
+): CliResult | undefined {
   if (input.storagePath === undefined) {
     return cliFailure({
       commandName: "search",
@@ -181,6 +190,94 @@ function validateWorkspaceFilterSearchInput(
   }
 
   return undefined;
+}
+
+function validateTagFilterSearchInput(
+  input: CreateSearchResultInput,
+): CliResult | undefined {
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.storage-path.required",
+      stderr: [
+        "Search tag requires explicit storage path, tag id, and query.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.storage-path.blank",
+      stderr: [
+        "Search tag storage path must not be blank.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.tagId === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.tag-id.required",
+      stderr: [
+        "Search tag requires an explicit tag id.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.tagId.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.tag-id.blank",
+      stderr: [
+        "Search tag id must not be blank.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.query === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.query.required",
+      stderr: [
+        "Search tag requires an explicit query.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.query.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.query.blank",
+      stderr: [
+        "Search tag query must not be blank.",
+        SEARCH_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
+function createMetadataFilter(input: CreateSearchResultInput):
+  | { readonly kind: "workspace"; readonly workspaceId: string }
+  | { readonly kind: "tag"; readonly tagId: string } {
+  if (input.filterSubcommand === "tag") {
+    return {
+      kind: "tag",
+      tagId: input.tagId as string,
+    };
+  }
+
+  return {
+    kind: "workspace",
+    workspaceId: input.workspaceId as string,
+  };
 }
 
 function validateSearchInput(
@@ -304,7 +401,7 @@ function selectFilteredCommands(
   );
 }
 
-function workspaceFilterFailure(result: CommandMetadataFilterResult): CliResult {
+function metadataFilterFailure(result: CommandMetadataFilterResult): CliResult {
   const issueCode = firstFilterIssueCode(result);
 
   switch (issueCode) {
@@ -324,6 +421,24 @@ function workspaceFilterFailure(result: CommandMetadataFilterResult): CliResult 
         stderr: [
           "Workspace metadata was not found in the command library.",
           "Validation issue: command_metadata_filter.workspace.missing",
+        ],
+      });
+    case "command_metadata_filter.tag_id.invalid":
+      return cliFailure({
+        commandName: "search",
+        issueCode: "cli.search.tag-id.invalid",
+        stderr: [
+          "Search tag id is invalid.",
+          "Validation issue: command_metadata_filter.tag_id.invalid",
+        ],
+      });
+    case "command_metadata_filter.tag.missing":
+      return cliFailure({
+        commandName: "search",
+        issueCode: "cli.search.tag.missing",
+        stderr: [
+          "Tag metadata was not found in the command library.",
+          "Validation issue: command_metadata_filter.tag.missing",
         ],
       });
     default:

@@ -17,11 +17,14 @@ export interface CreateListResultInput {
   readonly storagePath?: string;
   readonly filterSubcommand?: string;
   readonly workspaceId?: string;
+  readonly tagId?: string;
 }
 
 export const LIST_USAGE_OUTPUT = "Usage: cmdry list <storage-path>";
 export const LIST_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry list workspace <storage-path> <workspace-id>";
+export const LIST_TAG_USAGE_OUTPUT =
+  "Usage: cmdry list tag <storage-path> <tag-id>";
 
 export async function createListResult(
   input: CreateListResultInput,
@@ -75,13 +78,12 @@ export async function createListResult(
 async function createFilteredListResult(
   input: CreateListResultInput,
 ): Promise<CliResult> {
-  const inputFailure = validateWorkspaceFilterInput(input);
+  const inputFailure = validateMetadataFilterInput(input);
   if (inputFailure !== undefined) {
     return inputFailure;
   }
 
   const storagePath = input.storagePath as string;
-  const workspaceId = input.workspaceId as string;
   const result = await loadCliCommandLibrary({ storagePath });
 
   if (!result.ok) {
@@ -90,14 +92,11 @@ async function createFilteredListResult(
 
   const filterResult = filterCommandMetadataSummaries({
     library: result.value.library,
-    filter: {
-      kind: "workspace",
-      workspaceId,
-    },
+    filter: createMetadataFilter(input),
   });
 
   if (!filterResult.valid) {
-    return workspaceFilterFailure(filterResult);
+    return metadataFilterFailure(filterResult);
   }
 
   const output = createListOutput(
@@ -115,20 +114,30 @@ async function createFilteredListResult(
   });
 }
 
-function validateWorkspaceFilterInput(
+function validateMetadataFilterInput(
   input: CreateListResultInput,
 ): CliResult | undefined {
-  if (input.filterSubcommand !== "workspace") {
+  if (input.filterSubcommand !== "workspace" && input.filterSubcommand !== "tag") {
     return cliFailure({
       commandName: "list",
       issueCode: "cli.list.subcommand.unsupported",
       stderr: [
         "List metadata filter is not supported.",
-        "Supported list filter: workspace.",
+        "Supported list filters: workspace, tag.",
       ],
     });
   }
 
+  if (input.filterSubcommand === "tag") {
+    return validateTagFilterInput(input);
+  }
+
+  return validateWorkspaceFilterInput(input);
+}
+
+function validateWorkspaceFilterInput(
+  input: CreateListResultInput,
+): CliResult | undefined {
   if (input.storagePath === undefined) {
     return cliFailure({
       commandName: "list",
@@ -176,6 +185,72 @@ function validateWorkspaceFilterInput(
   return undefined;
 }
 
+function validateTagFilterInput(
+  input: CreateListResultInput,
+): CliResult | undefined {
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.required",
+      stderr: [
+        "List tag requires explicit storage path and tag id.",
+        LIST_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.blank",
+      stderr: [
+        "List tag storage path must not be blank.",
+        LIST_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.tagId === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.tag-id.required",
+      stderr: [
+        "List tag requires an explicit tag id.",
+        LIST_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.tagId.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.tag-id.blank",
+      stderr: [
+        "List tag id must not be blank.",
+        LIST_TAG_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
+function createMetadataFilter(input: CreateListResultInput):
+  | { readonly kind: "workspace"; readonly workspaceId: string }
+  | { readonly kind: "tag"; readonly tagId: string } {
+  if (input.filterSubcommand === "tag") {
+    return {
+      kind: "tag",
+      tagId: input.tagId as string,
+    };
+  }
+
+  return {
+    kind: "workspace",
+    workspaceId: input.workspaceId as string,
+  };
+}
+
 function createListOutput(
   snapshot: CommandLibraryStorageSnapshot,
   selectedCommands: readonly CommandRecord[] = snapshot.library.commands,
@@ -219,7 +294,7 @@ function selectFilteredCommands(
   );
 }
 
-function workspaceFilterFailure(result: CommandMetadataFilterResult): CliResult {
+function metadataFilterFailure(result: CommandMetadataFilterResult): CliResult {
   const issueCode = firstFilterIssueCode(result);
 
   switch (issueCode) {
@@ -239,6 +314,24 @@ function workspaceFilterFailure(result: CommandMetadataFilterResult): CliResult 
         stderr: [
           "Workspace metadata was not found in the command library.",
           "Validation issue: command_metadata_filter.workspace.missing",
+        ],
+      });
+    case "command_metadata_filter.tag_id.invalid":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.tag-id.invalid",
+        stderr: [
+          "List tag id is invalid.",
+          "Validation issue: command_metadata_filter.tag_id.invalid",
+        ],
+      });
+    case "command_metadata_filter.tag.missing":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.tag.missing",
+        stderr: [
+          "Tag metadata was not found in the command library.",
+          "Validation issue: command_metadata_filter.tag.missing",
         ],
       });
     default:

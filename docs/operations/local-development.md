@@ -651,6 +651,18 @@ The long executable name exposes the same workspace-filtered list behavior:
 pnpm --silent --filter @commandary/cli commandary list workspace ./commandary-library.json workspace:api
 ```
 
+List saved command summaries associated with one existing tag metadata record:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry list tag ./commandary-library.json tag:deploy
+```
+
+The long executable name exposes the same tag-filtered list behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary list tag ./commandary-library.json tag:deploy
+```
+
 `list` prints safe command summaries only. It includes the command count and
 one command id/title line per command, followed by deterministic safe metadata
 summary lines for that returned command. Commands without metadata print
@@ -663,8 +675,12 @@ file contents, storage metadata, or a full JSON snapshot.
 `list workspace` requires an explicit storage path and workspace id, validates
 the workspace id through shared core metadata filtering behavior, fails safely
 when the workspace is missing from the command library, preserves stored command
-order for returned commands, and remains read-only. Tag, environment, and
-multi-filter list subcommands remain unimplemented.
+order for returned commands, and remains read-only.
+`list tag` requires an explicit storage path and tag id, validates the tag id
+through shared core metadata filtering behavior, fails safely when the tag is
+missing from the command library, preserves stored command order for returned
+commands, and remains read-only. Environment and multi-filter list subcommands
+remain unimplemented.
 
 Search saved command summaries from an initialized command library at an
 explicit storage file path with an explicit query:
@@ -692,6 +708,19 @@ The long executable name exposes the same workspace-filtered search behavior:
 pnpm --silent --filter @commandary/cli commandary search workspace ./commandary-library.json workspace:api deploy
 ```
 
+Search saved command summaries associated with one existing tag metadata record
+while keeping the query explicit:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry search tag ./commandary-library.json tag:deploy deploy
+```
+
+The long executable name exposes the same tag-filtered search behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary search tag ./commandary-library.json tag:deploy deploy
+```
+
 `search` matches command id and title only with a case-insensitive substring
 match. It trims the query for matching, preserves stored command order, and
 prints safe command summaries only: match count plus matching command id/title
@@ -706,8 +735,12 @@ default app data directory.
 `search workspace` requires an explicit storage path, workspace id, and query;
 applies the workspace filter to returned commands; preserves the same command
 id/title query semantics and result ordering; and remains read-only. It does
-not search command templates or metadata fields. Tag, environment, and
-multi-filter search subcommands remain unimplemented.
+not search command templates or metadata fields.
+`search tag` requires an explicit storage path, tag id, and query; applies the
+tag filter to returned commands; preserves the same command id/title query
+semantics and result ordering; and remains read-only. It does not search
+command templates or metadata fields. Environment and multi-filter search
+subcommands remain unimplemented.
 
 Show one saved command from an initialized command library at an explicit
 storage file path and explicit command id:
@@ -762,7 +795,7 @@ command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
 `init`, `add`, `edit`, `delete`, `inspect`, `list`, `list workspace`,
-`search`, `search workspace`, `show`,
+`list tag`, `search`, `search workspace`, `search tag`, `show`,
 `workspace` subcommands, `tag` subcommands, `environment` subcommands,
 `command workspace` subcommands, `command tags` subcommands, and `command
 environment` subcommands, and `command environment-source` subcommands do not
@@ -934,6 +967,11 @@ Operational documentation for storage should preserve these boundaries:
   workspace id through shared core metadata filtering behavior, remains
   read-only, and prints safe returned-command metadata summary lines only for
   commands associated with that workspace.
+- The current user-facing list tag workflow reads an initialized snapshot from
+  the explicit file path supplied by the caller, validates one existing tag id
+  through shared core metadata filtering behavior, remains read-only, and
+  prints safe returned-command metadata summary lines only for commands
+  associated with that tag.
 - The current user-facing search workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe command
   id/title search summaries with safe returned-command metadata summary lines
@@ -944,6 +982,12 @@ Operational documentation for storage should preserve these boundaries:
   preserves explicit command id/title query matching, remains read-only, and
   prints safe returned-command metadata summary lines only for commands that
   match both the workspace filter and query.
+- The current user-facing search tag workflow reads an initialized snapshot
+  from the explicit file path supplied by the caller, validates one existing
+  tag id through shared core metadata filtering behavior, preserves explicit
+  command id/title query matching, remains read-only, and prints safe
+  returned-command metadata summary lines only for commands that match both the
+  tag filter and query.
 - The current user-facing show workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints one selected command's
   id, title, command template, and safe selected-command metadata detail only.
