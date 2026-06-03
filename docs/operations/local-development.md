@@ -38,9 +38,10 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   `packages/storage-node`, and `apps/cli`.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
-  command summary listing, safe command id/title search, minimal command
-  detail show, minimal command edit, minimal command delete, read-only command
-  pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
+  command summary listing, workspace-filtered command summary listing, safe
+  command id/title search, workspace-filtered command id/title search, minimal
+  command detail show, minimal command edit, minimal command delete, read-only
+  command pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
   explicit-path tag create/list/show/edit/delete, explicit-path environment
   metadata create/list/show/edit/delete, explicit-path environment source
   create/list/show, explicit-path command workspace set/clear, and
@@ -637,6 +638,19 @@ The long executable name exposes the same list behavior:
 pnpm --silent --filter @commandary/cli commandary list ./commandary-library.json
 ```
 
+List saved command summaries associated with one existing workspace metadata
+record:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry list workspace ./commandary-library.json workspace:api
+```
+
+The long executable name exposes the same workspace-filtered list behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary list workspace ./commandary-library.json workspace:api
+```
+
 `list` prints safe command summaries only. It includes the command count and
 one command id/title line per command, followed by deterministic safe metadata
 summary lines for that returned command. Commands without metadata print
@@ -646,6 +660,11 @@ production-like advisory context, and environment source id/kind with a safe
 source label. It does not print command templates, variables, defaults,
 environment values, secret references, raw sensitive values, workspace paths,
 file contents, storage metadata, or a full JSON snapshot.
+`list workspace` requires an explicit storage path and workspace id, validates
+the workspace id through shared core metadata filtering behavior, fails safely
+when the workspace is missing from the command library, preserves stored command
+order for returned commands, and remains read-only. Tag, environment, and
+multi-filter list subcommands remain unimplemented.
 
 Search saved command summaries from an initialized command library at an
 explicit storage file path with an explicit query:
@@ -660,6 +679,19 @@ The long executable name exposes the same search behavior:
 pnpm --silent --filter @commandary/cli commandary search ./commandary-library.json deploy
 ```
 
+Search saved command summaries associated with one existing workspace metadata
+record while keeping the query explicit:
+
+```sh
+pnpm --silent --filter @commandary/cli cmdry search workspace ./commandary-library.json workspace:api deploy
+```
+
+The long executable name exposes the same workspace-filtered search behavior:
+
+```sh
+pnpm --silent --filter @commandary/cli commandary search workspace ./commandary-library.json workspace:api deploy
+```
+
 `search` matches command id and title only with a case-insensitive substring
 match. It trims the query for matching, preserves stored command order, and
 prints safe command summaries only: match count plus matching command id/title
@@ -671,6 +703,11 @@ defaults, environment values, secret references, raw sensitive values,
 workspace paths, file contents, storage metadata, or a full JSON snapshot. It
 does not copy, execute, resolve variables, access the clipboard, or use a
 default app data directory.
+`search workspace` requires an explicit storage path, workspace id, and query;
+applies the workspace filter to returned commands; preserves the same command
+id/title query semantics and result ordering; and remains read-only. It does
+not search command templates or metadata fields. Tag, environment, and
+multi-filter search subcommands remain unimplemented.
 
 Show one saved command from an initialized command library at an explicit
 storage file path and explicit command id:
@@ -724,15 +761,17 @@ path discovery.
 command id, title, and command template input only. Normal add success output
 prints the command id and title, not the command template.
 
-`init`, `add`, `edit`, `delete`, `inspect`, `list`, `search`, `show`,
+`init`, `add`, `edit`, `delete`, `inspect`, `list`, `list workspace`,
+`search`, `search workspace`, `show`,
 `workspace` subcommands, `tag` subcommands, `environment` subcommands,
 `command workspace` subcommands, `command tags` subcommands, and `command
 environment` subcommands, and `command environment-source` subcommands do not
 select a default app data directory or read an environment variable for the
 storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
-top-level environment-source CLI commands, metadata list/search filters,
-copy/run, import/export, and secrets are not implemented yet.
+top-level environment-source CLI commands, tag/environment metadata
+list/search filters, multi-filter behavior, copy/run, import/export, and
+secrets are not implemented yet.
 
 No build command is currently defined.
 
@@ -890,10 +929,21 @@ Operational documentation for storage should preserve these boundaries:
 - The current user-facing list workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints safe command summaries
   with safe returned-command metadata summary lines only.
+- The current user-facing list workspace workflow reads an initialized snapshot
+  from the explicit file path supplied by the caller, validates one existing
+  workspace id through shared core metadata filtering behavior, remains
+  read-only, and prints safe returned-command metadata summary lines only for
+  commands associated with that workspace.
 - The current user-facing search workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe command
   id/title search summaries with safe returned-command metadata summary lines
   only.
+- The current user-facing search workspace workflow reads an initialized
+  snapshot from the explicit file path supplied by the caller, validates one
+  existing workspace id through shared core metadata filtering behavior,
+  preserves explicit command id/title query matching, remains read-only, and
+  prints safe returned-command metadata summary lines only for commands that
+  match both the workspace filter and query.
 - The current user-facing show workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints one selected command's
   id, title, command template, and safe selected-command metadata detail only.

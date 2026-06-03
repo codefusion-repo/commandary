@@ -854,14 +854,14 @@ describe("cli tag command", () => {
     expect(await runCli(["list", "tag", "storage.json"])).toMatchObject({
       success: false,
       commandName: "list",
-      issueCode: "cli.argument.unexpected",
+      issueCode: "cli.list.subcommand.unsupported",
       exitCode: 1,
     });
     expect(await runCli(["search", "tag", "storage.json", "api"]))
       .toMatchObject({
         success: false,
         commandName: "search",
-        issueCode: "cli.argument.unexpected",
+        issueCode: "cli.search.subcommand.unsupported",
         exitCode: 1,
       });
     expect(await runCli(["environment", "source"])).toMatchObject({
