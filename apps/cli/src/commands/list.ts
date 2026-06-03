@@ -1,11 +1,13 @@
 import type {
   CommandLibraryStorageSnapshot,
+  CommandRecord,
   StorageResult,
 } from "@commandary/core";
 
 import { loadCliCommandLibrary } from "../storage/index.ts";
 import type { CliResult } from "../output/result.ts";
 import { cliFailure, cliSuccess } from "../output/result.ts";
+import { createCommandSummaryOutput } from "./command-summary-output.ts";
 
 export interface CreateListResultInput {
   readonly storagePath?: string;
@@ -43,10 +45,15 @@ export async function createListResult(
   });
 
   if (result.ok) {
+    const output = createListOutput(result.value);
+    if (!output.ok) {
+      return invalidCommandMetadataFailure(output.issueCode);
+    }
+
     return cliSuccess({
       commandName: "list",
       issueCode: "cli.list.ok",
-      stdout: createListOutput(result.value),
+      stdout: output.stdout,
     });
   }
 
@@ -55,21 +62,67 @@ export async function createListResult(
 
 function createListOutput(
   snapshot: CommandLibraryStorageSnapshot,
-): readonly string[] {
+):
+  | {
+      readonly ok: true;
+      readonly stdout: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly issueCode: string;
+    } {
   const { commands } = snapshot.library;
   const countLine = `Command count: ${commands.length}`;
 
   if (commands.length === 0) {
-    return [
+    return {
+      ok: true,
+      stdout: [
       countLine,
       "No commands saved yet.",
-    ];
+      ],
+    };
   }
 
-  return [
-    countLine,
-    ...commands.map((command) => `- ${command.id} - ${command.title}`),
-  ];
+  return createCommandListOutput(snapshot, commands, countLine);
+}
+
+function createCommandListOutput(
+  snapshot: CommandLibraryStorageSnapshot,
+  commands: readonly CommandRecord[],
+  countLine: string,
+):
+  | {
+      readonly ok: true;
+      readonly stdout: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly issueCode: string;
+    } {
+  const stdout: string[] = [countLine];
+
+  for (const command of commands) {
+    const output = createCommandSummaryOutput(snapshot.library, command);
+    if (!output.ok) {
+      return { ok: false, issueCode: output.issueCode };
+    }
+
+    stdout.push(...output.lines);
+  }
+
+  return { ok: true, stdout };
+}
+
+function invalidCommandMetadataFailure(issueCode: string): CliResult {
+  return cliFailure({
+    commandName: "list",
+    issueCode: "cli.list.metadata.invalid",
+    stderr: [
+      "Command metadata could not be rendered safely.",
+      `Validation issue: ${issueCode}`,
+    ],
+  });
 }
 
 function storageFailureToCliResult(

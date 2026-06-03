@@ -309,6 +309,15 @@ describe("cli show command", () => {
               context: "/home/me/SHOULD_NOT_PRINT_WORKSPACE_PATH",
             }),
           ],
+          tags: [defineTag({ id: "tag:deploy", label: "Deploy" })],
+          environments: [defineBaselineEnvironment("production")],
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Manual production source",
+            }),
+          ],
         }),
       }),
     });
@@ -651,7 +660,7 @@ describe("cli show command", () => {
     }
   });
 
-  it("keeps list and search metadata summaries and filters out of scope", async () => {
+  it("keeps list and search metadata filters out of scope while summaries are available", async () => {
     const storagePath = nextStorageFilePath("list-search-out-of-scope");
     await saveCliCommandLibrary({
       storagePath,
@@ -681,6 +690,15 @@ describe("cli show command", () => {
               context: "/home/me/SHOULD_NOT_PRINT_WORKSPACE_PATH",
             }),
           ],
+          tags: [defineTag({ id: "tag:deploy", label: "Deploy" })],
+          environments: [defineBaselineEnvironment("production")],
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Manual production source",
+            }),
+          ],
         }),
       }),
     });
@@ -703,7 +721,14 @@ describe("cli show command", () => {
       success: true,
       commandName: "list",
       issueCode: "cli.list.ok",
-      stdout: ["Command count: 1", "- command:deploy - Deploy"],
+      stdout: [
+        "Command count: 1",
+        "- command:deploy - Deploy",
+        "  Workspace: workspace:api (API)",
+        "  Tags: tag:deploy (Deploy)",
+        "  Environment: environment:production (production, baseline, production-like advisory)",
+        "  Environment source: source:manual-production (user-provided, Manual production source)",
+      ],
       stderr: [],
       exitCode: 0,
     });
@@ -711,21 +736,18 @@ describe("cli show command", () => {
       success: true,
       commandName: "search",
       issueCode: "cli.search.ok",
-      stdout: ["Match count: 1", "- command:deploy - Deploy"],
+      stdout: [
+        "Match count: 1",
+        "- command:deploy - Deploy",
+        "  Workspace: workspace:api (API)",
+        "  Tags: tag:deploy (Deploy)",
+        "  Environment: environment:production (production, baseline, production-like advisory)",
+        "  Environment source: source:manual-production (user-provided, Manual production source)",
+      ],
       stderr: [],
       exitCode: 0,
     });
     [
-      "Metadata:",
-      "Workspace ID:",
-      "workspace:api",
-      "Tag IDs:",
-      "tag:deploy",
-      "Environment ID:",
-      "environment:production",
-      "Environment source ID:",
-      "source:manual-production",
-      "Manual production source",
       "SHOULD_NOT_PRINT_WORKSPACE_PATH",
     ].forEach((metadataOutput) => {
       expect(outputText).not.toContain(metadataOutput);

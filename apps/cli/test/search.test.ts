@@ -93,6 +93,7 @@ describe("cli search command", () => {
       stdout: [
         "Match count: 1",
         "- command:test - Run tests",
+        "  Metadata: none",
       ],
       stderr: [],
       exitCode: 0,
@@ -121,6 +122,7 @@ describe("cli search command", () => {
     expect((await runCli(["search", storagePath, "deploy"])).stdout).toEqual([
       "Match count: 1",
       "- command:deploy - Release",
+      "  Metadata: none",
     ]);
     expect(
       (await runCli(["search", storagePath, "SHOULD_NOT_MATCH_TEMPLATE"]))
@@ -161,6 +163,7 @@ describe("cli search command", () => {
     expect(result.stdout).toEqual([
       "Match count: 1",
       "- command:release - Deploy Production",
+      "  Metadata: none",
     ]);
   });
 
@@ -198,11 +201,13 @@ describe("cli search command", () => {
     expect(result.stdout).toEqual([
       "Match count: 2",
       "- command:deploy - Deploy",
+      "  Metadata: none",
       "- command:deploy-staging - Deploy staging",
+      "  Metadata: none",
     ]);
   });
 
-  it("prints match count and id/title only without sensitive or unrelated details", async () => {
+  it("prints safe metadata summaries for returned commands only without sensitive or unrelated details", async () => {
     const storagePath = nextStorageFilePath("safe-summary");
     const snapshot = defineCommandLibraryStorageSnapshot({
       library: defineCommandLibrary({
@@ -219,15 +224,19 @@ describe("cli search command", () => {
             tags: [
               defineTag({
                 id: "tag:deploy",
-                label: "SHOULD_NOT_PRINT_TAG_LABEL",
+                label: "Deploy",
               }),
             ],
             environment: defineBaselineEnvironment("production"),
-            environmentSource: defineEnvironmentSource({
-              id: "source:manual-production",
-              kind: "user-provided",
-              label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
-            }),
+            environmentSource: {
+              ...defineEnvironmentSource({
+                id: "source:manual-production",
+                kind: "user-provided",
+                label: "Secret token source",
+                description: "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+              }),
+              rawValue: "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+            } as ReturnType<typeof defineEnvironmentSource>,
             variables: [
               defineVariable({
                 name: "SECRET_TOKEN",
@@ -260,6 +269,19 @@ describe("cli search command", () => {
             context: "SHOULD_NOT_PRINT_WORKSPACE_PATH",
           }),
         ],
+        tags: [defineTag({ id: "tag:deploy", label: "Deploy" })],
+        environments: [defineBaselineEnvironment("production")],
+        environmentSources: [
+          {
+            ...defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Secret token source",
+              description: "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+            }),
+            rawValue: "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
+          } as ReturnType<typeof defineEnvironmentSource>,
+        ],
       }),
     });
     await saveCliCommandLibrary({ storagePath, snapshot });
@@ -274,6 +296,10 @@ describe("cli search command", () => {
       stdout: [
         "Match count: 1",
         "- command:deploy - Deploy",
+        "  Workspace: workspace:api (API)",
+        "  Tags: tag:deploy (Deploy)",
+        "  Environment: environment:production (production, baseline, production-like advisory)",
+        "  Environment source: source:manual-production (user-provided)",
       ],
       stderr: [],
       exitCode: 0,
@@ -282,8 +308,11 @@ describe("cli search command", () => {
       "SHOULD_NOT_PRINT_TEMPLATE",
       "SHOULD_NOT_PRINT_TOKEN",
       "SHOULD_NOT_PRINT_DESCRIPTION",
-      "SHOULD_NOT_PRINT_TAG_LABEL",
-      "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
+      "Secret token source",
+      "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
       "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
       "SHOULD_NOT_PRINT_SECRET_LABEL",
       "SHOULD_NOT_PRINT_PROMPT_LABEL",
@@ -300,6 +329,104 @@ describe("cli search command", () => {
     ].forEach((sensitiveOutput) => {
       expect(outputText).not.toContain(sensitiveOutput);
     });
+  });
+
+  it("does not search metadata fields while printing metadata for returned commands", async () => {
+    const storagePath = nextStorageFilePath("metadata-not-searchable");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "SHOULD_NOT_MATCH_TEMPLATE",
+              workspace: { workspaceId: "workspace:api" },
+              tags: [defineTag({ id: "tag:release", label: "Release" })],
+            }),
+          ],
+          workspaces: [defineWorkspace({ id: "workspace:api", name: "API" })],
+          tags: [defineTag({ id: "tag:release", label: "Release" })],
+        }),
+      }),
+    });
+
+    expect((await runCli(["search", storagePath, "api"])).stdout).toEqual([
+      "Match count: 0",
+      "No matching commands found.",
+    ]);
+    expect((await runCli(["search", storagePath, "release"])).stdout).toEqual([
+      "Match count: 0",
+      "No matching commands found.",
+    ]);
+    expect(
+      (await runCli(["search", storagePath, "SHOULD_NOT_MATCH_TEMPLATE"]))
+        .stdout,
+    ).toEqual([
+      "Match count: 0",
+      "No matching commands found.",
+    ]);
+    expect((await runCli(["search", storagePath, "deploy"])).stdout).toEqual([
+      "Match count: 1",
+      "- command:deploy - Deploy",
+      "  Workspace: workspace:api (API)",
+      "  Tags: tag:release (Release)",
+    ]);
+  });
+
+  it("fails safely when returned search match metadata references cannot be resolved", async () => {
+    const storagePath = nextStorageFilePath("missing-reference");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE",
+              workspace: { workspaceId: "workspace:missing" },
+            }),
+            defineCommand({
+              id: "command:test",
+              title: "Test",
+              commandTemplate: "pnpm test",
+            }),
+          ],
+        }),
+      }),
+    });
+    const beforeSearch = await readFile(storagePath, "utf8");
+
+    const result = await runCli(["search", storagePath, "deploy"]);
+    const afterSearch = await readFile(storagePath, "utf8");
+    const outputText = [...result.stdout, ...result.stderr].join("\n");
+
+    expect(result).toEqual({
+      success: false,
+      commandName: "search",
+      issueCode: "cli.search.metadata.invalid",
+      stdout: [],
+      stderr: [
+        "Command metadata could not be rendered safely.",
+        "Validation issue: metadata_reference.workspace.missing",
+      ],
+      exitCode: 1,
+      unknownArguments: [],
+    });
+    expect(outputText).not.toContain("workspace:missing");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_TEMPLATE");
+    expect(afterSearch).toBe(beforeSearch);
+    expect((await runCli(["search", storagePath, "test"])).stdout).toEqual([
+      "Match count: 1",
+      "- command:test - Test",
+      "  Metadata: none",
+    ]);
   });
 
   it("fails when required search inputs are missing without mutating storage", async () => {

@@ -426,16 +426,35 @@ terminal report.
   hidden paths, secrets, validation objects, or unrelated command details.
 - Confirm production-like environment metadata is shown only as advisory
   context and does not imply environment values were read or resolved.
+- Confirm `list <storage-path>` is read-only, preserves stored command order,
+  preserves the command count line, and prints deterministic safe metadata
+  summary lines only for returned commands. Commands without metadata should
+  have deterministic output. Metadata summaries may include workspace id and
+  safe workspace name, tag ids and safe tag labels, environment id/name/kind
+  with production-like advisory context, and environment source id/kind with a
+  safe source label.
+- Confirm `search <storage-path> <query>` is read-only, requires an explicit
+  query, preserves existing command id/title matching semantics and result
+  ordering, does not search metadata fields, and prints deterministic safe
+  metadata summary lines only for returned commands.
+- Confirm `list` and `search` output does not print command templates,
+  unrelated command details, raw environment values, raw environment-source
+  values, env file contents, hidden paths, secrets, variables/defaults, raw
+  JSON, storage snapshots, or validation objects, and does not imply source
+  value reading or value resolution.
+- Confirm `list` and `search` do not add metadata filter subcommands, flags,
+  JSON output, add/edit metadata collection, copy, run, shell execution,
+  clipboard, or source value-reading behavior.
 - Confirm `show <storage-path> <command-id>` is read-only, preserves selected
   command template output, prints safe selected-command metadata detail or
   deterministic `Metadata: none`, and does not print unrelated command details,
   variable/default metadata, raw environment values, raw environment-source
   values, env file contents, hidden paths, secrets, raw JSON, storage snapshots,
   validation objects, or imply run safety enforcement or value resolution.
-- Confirm `show` does not add metadata summaries or metadata filter subcommands
-  to `list` or `search`, does not collect metadata through `add` or `edit`, and
-  does not add copy, run, shell execution, clipboard, or source value-reading
-  behavior.
+- Confirm `show` does not change its selected-command detail behavior, does not
+  add metadata filter subcommands to `list` or `search`, does not collect
+  metadata through `add` or `edit`, and does not add copy, run, shell
+  execution, clipboard, or source value-reading behavior.
 - Confirm a deliberately unsupported product command argument returns a
   non-zero exit code and a structured unknown-command failure through the CLI
   result model.
