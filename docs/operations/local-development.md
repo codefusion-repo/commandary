@@ -638,10 +638,14 @@ pnpm --silent --filter @commandary/cli commandary list ./commandary-library.json
 ```
 
 `list` prints safe command summaries only. It includes the command count and
-one line per command with command id and title only. It does not print command
-templates, variables, defaults, environment values, secret references, raw
-sensitive values, workspace paths, file contents, storage metadata, or a full
-JSON snapshot.
+one command id/title line per command, followed by deterministic safe metadata
+summary lines for that returned command. Commands without metadata print
+`Metadata: none`. Commands with metadata may print workspace id and safe
+workspace name, tag ids and safe tag labels, environment id/name/kind with
+production-like advisory context, and environment source id/kind with a safe
+source label. It does not print command templates, variables, defaults,
+environment values, secret references, raw sensitive values, workspace paths,
+file contents, storage metadata, or a full JSON snapshot.
 
 Search saved command summaries from an initialized command library at an
 explicit storage file path with an explicit query:
@@ -659,11 +663,14 @@ pnpm --silent --filter @commandary/cli commandary search ./commandary-library.js
 `search` matches command id and title only with a case-insensitive substring
 match. It trims the query for matching, preserves stored command order, and
 prints safe command summaries only: match count plus matching command id/title
-lines. It does not print command templates, variables, defaults, environment
-values, secret references, raw sensitive values, workspace paths, file
-contents, storage metadata, or a full JSON snapshot. It does not copy,
-execute, resolve variables, access the clipboard, or use a default app data
-directory.
+lines and deterministic safe metadata summary lines for returned commands
+only. Commands without metadata print `Metadata: none`. Search metadata
+summaries use the same safe output boundary as `list`; metadata fields are not
+searched by this workflow. It does not print command templates, variables,
+defaults, environment values, secret references, raw sensitive values,
+workspace paths, file contents, storage metadata, or a full JSON snapshot. It
+does not copy, execute, resolve variables, access the clipboard, or use a
+default app data directory.
 
 Show one saved command from an initialized command library at an explicit
 storage file path and explicit command id:
@@ -882,10 +889,11 @@ Operational documentation for storage should preserve these boundaries:
   metadata only.
 - The current user-facing list workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints safe command summaries
-  only.
+  with safe returned-command metadata summary lines only.
 - The current user-facing search workflow reads an initialized snapshot from
   the explicit file path supplied by the caller and prints safe command
-  id/title search summaries only.
+  id/title search summaries with safe returned-command metadata summary lines
+  only.
 - The current user-facing show workflow reads an initialized snapshot from the
   explicit file path supplied by the caller and prints one selected command's
   id, title, command template, and safe selected-command metadata detail only.

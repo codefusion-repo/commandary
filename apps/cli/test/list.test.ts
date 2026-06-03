@@ -93,10 +93,11 @@ describe("cli list command", () => {
     expect(result.stdout).toEqual([
       "Command count: 1",
       "- command:test - Run tests",
+      "  Metadata: none",
     ]);
   });
 
-  it("prints command id and title only for a saved command", async () => {
+  it("prints safe metadata summaries without command templates or unsafe details", async () => {
     const storagePath = nextStorageFilePath("safe-summary");
     const snapshot = defineCommandLibraryStorageSnapshot({
       library: defineCommandLibrary({
@@ -113,15 +114,19 @@ describe("cli list command", () => {
             tags: [
               defineTag({
                 id: "tag:deploy",
-                label: "SHOULD_NOT_PRINT_TAG_LABEL",
+                label: "Deploy",
               }),
             ],
             environment: defineBaselineEnvironment("production"),
-            environmentSource: defineEnvironmentSource({
-              id: "source:manual-production",
-              kind: "user-provided",
-              label: "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
-            }),
+            environmentSource: {
+              ...defineEnvironmentSource({
+                id: "source:manual-production",
+                kind: "user-provided",
+                label: "Secret token source",
+                description: "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+              }),
+              rawValue: "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+            } as ReturnType<typeof defineEnvironmentSource>,
             variables: [
               defineVariable({
                 name: "SECRET_TOKEN",
@@ -145,6 +150,19 @@ describe("cli list command", () => {
             context: "SHOULD_NOT_PRINT_WORKSPACE_PATH",
           }),
         ],
+        tags: [defineTag({ id: "tag:deploy", label: "Deploy" })],
+        environments: [defineBaselineEnvironment("production")],
+        environmentSources: [
+          {
+            ...defineEnvironmentSource({
+              id: "source:manual-production",
+              kind: "user-provided",
+              label: "Secret token source",
+              description: "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+            }),
+            rawValue: "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
+          } as ReturnType<typeof defineEnvironmentSource>,
+        ],
       }),
     });
     await saveCliCommandLibrary({ storagePath, snapshot });
@@ -159,6 +177,10 @@ describe("cli list command", () => {
       stdout: [
         "Command count: 1",
         "- command:deploy - Deploy",
+        "  Workspace: workspace:api (API)",
+        "  Tags: tag:deploy (Deploy)",
+        "  Environment: environment:production (production, baseline, production-like advisory)",
+        "  Environment source: source:manual-production (user-provided)",
       ],
       stderr: [],
       exitCode: 0,
@@ -166,8 +188,11 @@ describe("cli list command", () => {
     [
       "SHOULD_NOT_PRINT_TEMPLATE",
       "SHOULD_NOT_PRINT_DESCRIPTION",
-      "SHOULD_NOT_PRINT_TAG_LABEL",
-      "SHOULD_NOT_PRINT_ENVIRONMENT_VALUE",
+      "Secret token source",
+      "SHOULD_NOT_PRINT_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_LIBRARY_ENV_FILE_CONTENTS",
+      "SHOULD_NOT_PRINT_RAW_SOURCE_VALUE",
+      "SHOULD_NOT_PRINT_LIBRARY_RAW_SOURCE_VALUE",
       "SHOULD_NOT_PRINT_VARIABLE_DEFAULT",
       "SHOULD_NOT_PRINT_SECRET_LABEL",
       "SHOULD_NOT_PRINT_PROMPT_LABEL",
@@ -217,9 +242,125 @@ describe("cli list command", () => {
     expect(result.stdout).toEqual([
       "Command count: 3",
       "- command:deploy - Deploy",
+      "  Metadata: none",
       "- command:test - Run tests",
+      "  Metadata: none",
       "- command:lint - Lint",
+      "  Metadata: none",
     ]);
+  });
+
+  it("prints workspace, tag, environment, and environment-source metadata summaries in stored command order", async () => {
+    const storagePath = nextStorageFilePath("metadata-summary");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE",
+              workspace: { workspaceId: "workspace:api" },
+              tags: [
+                defineTag({ id: "tag:deploy", label: "Deploy" }),
+                defineTag({ id: "tag:api", label: "API" }),
+              ],
+              environment: defineBaselineEnvironment("production"),
+              environmentSource: defineEnvironmentSource({
+                id: "source:manual",
+                kind: "user-provided",
+                label: "Manual source",
+              }),
+            }),
+            defineCommand({
+              id: "command:test",
+              title: "Run tests",
+              commandTemplate: "SHOULD_NOT_PRINT_TEST_TEMPLATE",
+            }),
+          ],
+          workspaces: [defineWorkspace({ id: "workspace:api", name: "API" })],
+          tags: [
+            defineTag({ id: "tag:deploy", label: "Deploy" }),
+            defineTag({ id: "tag:api", label: "API" }),
+          ],
+          environments: [defineBaselineEnvironment("production")],
+          environmentSources: [
+            defineEnvironmentSource({
+              id: "source:manual",
+              kind: "user-provided",
+              label: "Manual source",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["list", storagePath]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "list",
+      issueCode: "cli.list.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toEqual([
+      "Command count: 2",
+      "- command:deploy - Deploy",
+      "  Workspace: workspace:api (API)",
+      "  Tags: tag:deploy (Deploy), tag:api (API)",
+      "  Environment: environment:production (production, baseline, production-like advisory)",
+      "  Environment source: source:manual (user-provided, Manual source)",
+      "- command:test - Run tests",
+      "  Metadata: none",
+    ]);
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_TEMPLATE");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_TEST_TEMPLATE");
+  });
+
+  it("fails safely when returned command metadata references cannot be resolved", async () => {
+    const storagePath = nextStorageFilePath("missing-reference");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "SHOULD_NOT_PRINT_TEMPLATE",
+              workspace: { workspaceId: "workspace:missing" },
+            }),
+          ],
+        }),
+      }),
+    });
+    const beforeList = await readFile(storagePath, "utf8");
+
+    const result = await runCli(["list", storagePath]);
+    const afterList = await readFile(storagePath, "utf8");
+    const outputText = [...result.stdout, ...result.stderr].join("\n");
+
+    expect(result).toEqual({
+      success: false,
+      commandName: "list",
+      issueCode: "cli.list.metadata.invalid",
+      stdout: [],
+      stderr: [
+        "Command metadata could not be rendered safely.",
+        "Validation issue: metadata_reference.workspace.missing",
+      ],
+      exitCode: 1,
+      unknownArguments: [],
+    });
+    expect(outputText).not.toContain("workspace:missing");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_TEMPLATE");
+    expect(afterList).toBe(beforeList);
   });
 
   it("fails when list is missing an explicit storage path", async () => {
