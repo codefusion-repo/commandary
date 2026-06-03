@@ -111,6 +111,10 @@ describe("cli foundation", () => {
     expect(helpText).toContain(
       "  commandary list workspace <storage-path> <workspace-id>",
     );
+    expect(helpText).toContain("  cmdry list tag <storage-path> <tag-id>");
+    expect(helpText).toContain(
+      "  commandary list tag <storage-path> <tag-id>",
+    );
     expect(helpText).toContain("  cmdry pack inspect <pack-json-path>");
     expect(helpText).toContain(
       "  commandary pack inspect <pack-json-path>",
@@ -124,6 +128,12 @@ describe("cli foundation", () => {
     );
     expect(helpText).toContain(
       "  commandary search workspace <storage-path> <workspace-id> <query>",
+    );
+    expect(helpText).toContain(
+      "  cmdry search tag <storage-path> <tag-id> <query>",
+    );
+    expect(helpText).toContain(
+      "  commandary search tag <storage-path> <tag-id> <query>",
     );
     expect(helpText).toContain("  cmdry show <storage-path> <command-id>");
     expect(helpText).toContain(

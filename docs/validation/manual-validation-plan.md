@@ -439,6 +439,12 @@ terminal report.
   or missing workspace metadata, preserves stored command order for returned
   commands, preserves the command count line with the filtered count, and
   prints deterministic safe metadata summary lines only for returned commands.
+- Confirm `list tag <storage-path> <tag-id>` is read-only, requires an
+  explicit storage path and tag id, validates the tag id through shared core
+  metadata filtering behavior, fails safely for invalid or missing tag
+  metadata, preserves stored command order for returned commands, preserves
+  the command count line with the filtered count, and prints deterministic safe
+  metadata summary lines only for returned commands.
 - Confirm `search <storage-path> <query>` is read-only, requires an explicit
   query, preserves existing command id/title matching semantics and result
   ordering, does not search metadata fields, and prints deterministic safe
@@ -451,13 +457,20 @@ terminal report.
   command templates or metadata fields, preserves the match count line with the
   filtered match count, and prints deterministic safe metadata summary lines
   only for returned commands.
+- Confirm `search tag <storage-path> <tag-id> <query>` is read-only, requires
+  an explicit storage path, tag id, and query, validates the tag id through
+  shared core metadata filtering behavior, fails safely for invalid or missing
+  tag metadata, preserves existing command id/title matching semantics and
+  result ordering, does not search command templates or metadata fields,
+  preserves the match count line with the filtered match count, and prints
+  deterministic safe metadata summary lines only for returned commands.
 - Confirm `list` and `search` output does not print command templates,
   unrelated command details, raw environment values, raw environment-source
   values, env file contents, hidden paths, secrets, variables/defaults, raw
   JSON, storage snapshots, or validation objects, and does not imply source
   value reading or value resolution.
-- Confirm `list` and `search` only implement the workspace filter subcommands
-  for metadata filtering; tag/environment filters, multi-filter behavior,
+- Confirm `list` and `search` only implement the workspace and tag filter
+  subcommands for metadata filtering; environment filters, multi-filter behavior,
   flags, JSON output, add/edit metadata collection, copy, run, shell execution,
   clipboard, and source value-reading behavior remain unimplemented.
 - Confirm `show <storage-path> <command-id>` is read-only, preserves selected
