@@ -38,16 +38,20 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   `packages/storage-node`, and `apps/cli`.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
-  command summary listing, workspace-filtered command summary listing, safe
-  command id/title search, workspace-filtered command id/title search, minimal
-  command detail show, minimal command edit, minimal command delete, read-only
-  command pack JSON inspection, explicit-path workspace create/list/show/edit/delete,
-  explicit-path tag create/list/show/edit/delete, explicit-path environment
-  metadata create/list/show/edit/delete, explicit-path environment source
-  create/list/show, explicit-path command workspace set/clear, and
-  explicit-path command tags set/add/remove/clear, explicit-path command
-  environment set/clear, explicit-path command environment-source set/clear,
-  and unknown-command failure.
+  command summary listing with safe returned-command metadata summaries,
+  workspace-filtered command summary listing, tag-filtered command summary
+  listing, environment-filtered command summary listing, safe command id/title
+  search with safe returned-command metadata summaries, workspace-filtered
+  command id/title search, tag-filtered command id/title search,
+  environment-filtered command id/title search, selected command detail show
+  with safe metadata detail, minimal command edit, minimal command delete,
+  read-only command pack JSON inspection, explicit-path workspace
+  create/list/show/edit/delete, explicit-path tag create/list/show/edit/delete,
+  explicit-path environment metadata create/list/show/edit/delete,
+  explicit-path environment source create/list/show, explicit-path command
+  workspace set/clear, explicit-path command tags set/add/remove/clear,
+  explicit-path command environment set/clear, explicit-path command
+  environment-source set/clear, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
 - No desktop/interface implementation, shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
@@ -839,8 +843,11 @@ select a default app data directory or read an environment variable for the
 storage path.
 `init` does not overwrite an existing storage file. Other pack workflows,
 top-level environment-source CLI commands, environment-source metadata
-list/search filters, multi-filter behavior, copy/run, import/export, and
-secrets are not implemented yet.
+list/search filters, multi-filter behavior, add/edit metadata collection,
+metadata import/export CLI behavior, copy/run, shell execution, clipboard
+integration, process environment discovery, env file reading, secrets vault
+behavior, backend/API, OpenAPI, desktop/interface behavior, package
+publication, and releases are not implemented yet.
 
 No build command is currently defined.
 
