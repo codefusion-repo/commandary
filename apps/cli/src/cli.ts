@@ -327,6 +327,9 @@ export async function routeCliCommand(
           ? {}
           : { workspaceId: parsed.workspaceId }),
         ...(parsed.tagId === undefined ? {} : { tagId: parsed.tagId }),
+        ...(parsed.environmentId === undefined
+          ? {}
+          : { environmentId: parsed.environmentId }),
       });
     case "pack":
       return createPackResult({
@@ -347,6 +350,9 @@ export async function routeCliCommand(
           ? {}
           : { workspaceId: parsed.workspaceId }),
         ...(parsed.tagId === undefined ? {} : { tagId: parsed.tagId }),
+        ...(parsed.environmentId === undefined
+          ? {}
+          : { environmentId: parsed.environmentId }),
         ...(parsed.query === undefined ? {} : { query: parsed.query }),
       });
     case "show":
@@ -1798,6 +1804,9 @@ function parseSearchMetadataFilterCommand(
     ...(filterSubcommand === "tag" && filterId !== undefined
       ? { tagId: filterId }
       : {}),
+    ...(filterSubcommand === "environment" && filterId !== undefined
+      ? { environmentId: filterId }
+      : {}),
     ...(query === undefined ? {} : { query }),
     ...(filterSubcommand === undefined ? {} : { filterSubcommand }),
   });
@@ -1963,6 +1972,9 @@ function parseListMetadataFilterCommand(
     ...(filterSubcommand === "tag" && filterId !== undefined
       ? { tagId: filterId }
       : {}),
+    ...(filterSubcommand === "environment" && filterId !== undefined
+      ? { environmentId: filterId }
+      : {}),
     ...(filterSubcommand === undefined ? {} : { filterSubcommand }),
   });
 }
@@ -1974,10 +1986,18 @@ function isListSearchMetadataFilterSubcommand(
 }
 
 function metadataFilterIdName(filterSubcommand: string | undefined): string {
-  return filterSubcommand === "tag" ? "tag id" : "workspace id";
+  return filterSubcommand === "tag"
+    ? "tag id"
+    : filterSubcommand === "environment"
+      ? "environment id"
+      : "workspace id";
 }
 
 function listMetadataFilterUsage(filterSubcommand: string | undefined): string {
+  if (filterSubcommand === "environment") {
+    return "cmdry list environment <storage-path> <environment-id>";
+  }
+
   return filterSubcommand === "tag"
     ? "cmdry list tag <storage-path> <tag-id>"
     : "cmdry list workspace <storage-path> <workspace-id>";
@@ -1986,6 +2006,10 @@ function listMetadataFilterUsage(filterSubcommand: string | undefined): string {
 function searchMetadataFilterUsage(
   filterSubcommand: string | undefined,
 ): string {
+  if (filterSubcommand === "environment") {
+    return "cmdry search environment <storage-path> <environment-id> <query>";
+  }
+
   return filterSubcommand === "tag"
     ? "cmdry search tag <storage-path> <tag-id> <query>"
     : "cmdry search workspace <storage-path> <workspace-id> <query>";
@@ -2037,6 +2061,7 @@ function parsedListCommand(input: {
   readonly storagePath?: string;
   readonly workspaceId?: string;
   readonly tagId?: string;
+  readonly environmentId?: string;
   readonly filterSubcommand?: string;
 }): ParsedCliCommand {
   return Object.freeze({
@@ -2047,6 +2072,9 @@ function parsedListCommand(input: {
     ...(input.storagePath === undefined ? {} : { storagePath: input.storagePath }),
     ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
     ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
+    ...(input.environmentId === undefined
+      ? {}
+      : { environmentId: input.environmentId }),
     ...(input.filterSubcommand === undefined
       ? {}
       : { listFilterSubcommand: input.filterSubcommand }),
@@ -2058,6 +2086,7 @@ function parsedSearchCommand(input: {
   readonly storagePath?: string;
   readonly workspaceId?: string;
   readonly tagId?: string;
+  readonly environmentId?: string;
   readonly query?: string;
   readonly filterSubcommand?: string;
 }): ParsedCliCommand {
@@ -2069,6 +2098,9 @@ function parsedSearchCommand(input: {
     ...(input.storagePath === undefined ? {} : { storagePath: input.storagePath }),
     ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
     ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
+    ...(input.environmentId === undefined
+      ? {}
+      : { environmentId: input.environmentId }),
     ...(input.query === undefined ? {} : { query: input.query }),
     ...(input.filterSubcommand === undefined
       ? {}
