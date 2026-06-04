@@ -12,8 +12,16 @@ execution library, shell implementation, terminal integration, desktop
 framework, or package tooling.
 
 The current implementation foundation does not execute commands. The CLI
-supports help/version and unknown-command failure only. It does not access the
-clipboard, prompt for variables, call storage behavior, or call import/export
+supports help/version, unknown-command failure, explicit-path local storage
+initialization and inspection, minimal command add/list/search/show/edit/delete,
+workspace/tag/environment metadata CRUD, environment source create/list/show,
+command workspace/tag/environment/environment-source association subcommands,
+safe show/list/search metadata output, and one-filter list/search filters for
+workspace, tag, and environment associations. It does not access the
+clipboard, prompt for variables, discover storage paths from `process.env`,
+read env files, read raw environment values, materialize secrets, call
+import/export CLI behavior, provide backend/API/sync/plugin/OpenAPI or
+desktop/interface behavior, or implement package publication or release
 behavior.
 
 ## Shared Core Responsibility
@@ -46,10 +54,11 @@ guarantee, or proof that arbitrary shell commands are safe.
 
 ## CLI Execution Path
 
-The current CLI path supports only foundation help/version and
-unknown-command behavior. Future CLI product behavior should be
-no-flags-first for normal flows while preserving standard help/version flags.
-Future CLI run behavior should:
+The current CLI path supports explicit-path local storage, command-library, and
+metadata foundation workflows, but it does not copy commands, access the
+clipboard, run commands, or invoke a shell. Future CLI product behavior beyond
+the current foundation should be no-flags-first for normal flows while
+preserving standard help/version flags. Future CLI run behavior should:
 
 - Keep copy and run commands distinct.
 - Resolve variables, guided options, non-sensitive defaults, and secret

@@ -37,9 +37,18 @@ The current implementation foundation includes `packages/core`,
 validation, advisory safety classification, variable resolution, storage
 contracts, and import/export contracts and behavior. `packages/storage-node`
 contains a Node JSON file storage adapter behind the shared storage contract.
-`apps/cli` currently supports help/version and unknown-command failure only.
-It does not execute commands, access the clipboard, prompt for sensitive
-values, call storage behavior, or call import/export behavior.
+`apps/cli` currently supports help/version, unknown-command failure,
+explicit-path local storage initialization and inspection, minimal command
+add/list/search/show/edit/delete, workspace/tag/environment metadata CRUD,
+environment source create/list/show, command workspace/tag/environment/
+environment-source association subcommands, safe show/list/search metadata
+output, and one-filter list/search filters for workspace, tag, and
+environment associations. It does not execute commands, access the clipboard,
+prompt for sensitive values, discover storage paths from `process.env`, read
+env files, read raw environment values, materialize secrets, call
+import/export CLI behavior, provide backend/API/sync/plugin/OpenAPI or
+desktop/interface behavior, or implement package publication or release
+behavior.
 
 ## Scope Classification
 
@@ -227,11 +236,12 @@ Future desktop/interface security implications:
 
 Future CLI product behavior:
 
-- Command CRUD, listing/search, copy, run, prompts, clipboard access, storage
-  commands, import/export commands, secrets vault commands, command pack
-  commands, dynamic selection adapters, and shell execution require separate
-  scoped design and validation before they are documented as available CLI
-  behavior.
+- Future CLI behavior beyond the current explicit-path local storage,
+  command-library, and metadata foundation requires separate scoped design and
+  validation before it is documented as available CLI behavior, including
+  guided prompts, copy, run, clipboard access, import/export CLI commands,
+  secrets vault commands, command pack add/apply workflows, dynamic selection
+  adapters, and shell execution.
 - Normal CLI product flows should be no-flags-first. Future advanced
   automation flags require separate design, especially for secret handling and
   confirmation behavior.
