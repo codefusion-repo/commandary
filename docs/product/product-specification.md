@@ -38,7 +38,9 @@ create/list/show/edit/delete, explicit-path environment source
 create/list/show, explicit-path command workspace set/clear, explicit-path
 command tags set/add/remove/clear, explicit-path command environment
 set/clear, explicit-path command environment-source set/clear, and
-unknown-command failure; broader product commands remain future behavior.
+unknown-command failure; broader product commands remain future behavior. The
+implemented metadata commands are local-first CLI behavior over explicit
+caller-provided storage files.
 
 ## 2. Product Goals
 
@@ -88,17 +90,24 @@ The following surfaces are excluded unless separately authorized:
 - Mobile application.
 - Package distribution or release process.
 - Implementing product CLI commands beyond the current explicit command-library
-  storage initialization, minimal command add/edit/delete/list/search/show,
-  workspace-filtered list/search,
-  read-only pack inspection, explicit-path workspace metadata CRUD foundation,
-  explicit-path tag metadata CRUD foundation, explicit-path environment
-  metadata CRUD foundation, explicit-path environment source create/list/show,
-  explicit-path command workspace set/clear, explicit-path command tags
-  set/add/remove/clear, explicit-path command environment set/clear, and
-  explicit-path command environment-source set/clear; shell
-  execution, clipboard integration, dynamic selection adapters, broader
-  command packs, secrets vault encryption, or desktop/interface behavior
-  remain out of scope unless separately authorized.
+  storage initialization, minimal command add/edit/delete, safe command summary
+  listing with safe returned-command metadata summaries, workspace-filtered
+  list, tag-filtered list, environment-filtered list, safe command id/title
+  search with safe returned-command metadata summaries, workspace-filtered
+  command id/title search, tag-filtered command id/title search,
+  environment-filtered command id/title search, selected command detail show
+  with safe metadata detail, read-only pack inspection, explicit-path workspace
+  metadata CRUD foundation, explicit-path tag metadata CRUD foundation,
+  explicit-path environment metadata CRUD foundation, explicit-path environment
+  source create/list/show, explicit-path command workspace set/clear,
+  explicit-path command tags set/add/remove/clear, explicit-path command
+  environment set/clear, and explicit-path command environment-source
+  set/clear; environment-source list/search filters, multi-filter behavior,
+  add/edit metadata collection, metadata import/export CLI behavior, copy/run,
+  shell execution, clipboard integration, process environment discovery, env
+  file reading, secrets vault behavior, backend/API/sync/plugin/OpenAPI,
+  desktop/interface behavior, package publication, and release behavior remain
+  out of scope unless separately authorized.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
   adapter contract in this specification.
@@ -232,7 +241,7 @@ framework.
 | Command library | The local collection of saved commands and metadata owned by the user. |
 | Workspace | A project or local context where commands are organized and used. |
 | Tag | A flexible label used to classify, search, and filter commands. |
-| Environment | Product metadata that describes the context where a command is intended or resolved, such as local, development, staging, production, or test if supported by later product decisions. |
+| Environment | Product metadata that describes the context where a command is intended or resolved, such as local, development, staging, production, or test if supported by later product decisions. Production-like metadata is advisory context only. |
 | Variable | A placeholder in a command template that is resolved before copy or run. |
 | Sensitive variable | A variable whose resolved value must be hidden or redacted except when explicitly materialized by the user for an approved action. |
 | Option | A guided product choice that may render an underlying tool flag, argument, or value when a command is prepared. |
@@ -241,7 +250,7 @@ framework.
 | Secret reference | A reference to a future vault entry that identifies a sensitive value by stable id and user-visible alias without storing the raw value in command templates. |
 | Secrets vault | A future encrypted local store for real secret values kept separate from command templates and normal export. |
 | Command pack | A reviewable collection of command templates, variables, options, metadata, defaults, sensitive markers, safety metadata, descriptions, and examples without real secrets. |
-| Environment source | The declared source of environment values that may affect a command, such as user-provided values, local environment variables, or a future authorized environment-file integration. |
+| Environment source | Metadata context that declares where command-affecting values may come from, such as user-provided values, local environment variables, or a future authorized environment-file integration. Current environment source behavior does not resolve values, read `process.env`, or read env files. |
 | Copy intent | A user action to place command text on the clipboard without execution. |
 | Run intent | A user action to execute a command through an explicit local shell/terminal path. |
 | Safety classification | Shared product output describing risk signals, warnings, required confirmations, and whether an action can proceed. |
@@ -700,15 +709,48 @@ The current CLI foundation supports:
   metadata only.
 - `list <storage-path>` to read an initialized command-library storage
   snapshot from an explicit caller-provided file path and print safe command
-  summaries with command id and title only.
+  summaries with command id, title, and safe returned-command metadata summary
+  lines.
+- `list workspace <storage-path> <workspace-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  filter returned command summaries to one existing workspace association, and
+  print safe returned-command metadata summaries only.
+- `list tag <storage-path> <tag-id>` to read an initialized command-library
+  storage snapshot from an explicit caller-provided file path, filter returned
+  command summaries to one existing tag association, and print safe
+  returned-command metadata summaries only.
+- `list environment <storage-path> <environment-id>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  filter returned command summaries to one existing environment association,
+  and print safe returned-command metadata summaries only.
 - `search <storage-path> <query>` to read an initialized command-library
   storage snapshot from an explicit caller-provided file path, match command
   id and title only with a case-insensitive substring query, and print safe
-  command summaries with match count and matching command id/title lines only.
+  command summaries with match count, matching command id/title lines, and safe
+  returned-command metadata summary lines.
+- `search workspace <storage-path> <workspace-id> <query>` to read an
+  initialized command-library storage snapshot from an explicit
+  caller-provided file path, apply one workspace association filter, preserve
+  command id/title query semantics, and print safe returned-command metadata
+  summaries only.
+- `search tag <storage-path> <tag-id> <query>` to read an initialized
+  command-library storage snapshot from an explicit caller-provided file path,
+  apply one tag association filter, preserve command id/title query semantics,
+  and print safe returned-command metadata summaries only.
+- `search environment <storage-path> <environment-id> <query>` to read an
+  initialized command-library storage snapshot from an explicit
+  caller-provided file path, apply one environment association filter, preserve
+  command id/title query semantics, and print safe returned-command metadata
+  summaries only.
 - `show <storage-path> <command-id>` to read an initialized command-library
   storage snapshot from an explicit caller-provided file path and print one
   selected command's id, title, command template, and safe selected-command
   metadata detail or deterministic `Metadata: none`.
+
+The implemented `list`, `search`, and `show` flows are read-only. The
+implemented list/search metadata filters support one filter per invocation and
+only for workspace, tag, or environment associations. Environment-source
+filters and multi-filter behavior are not implemented.
 - `edit <storage-path> <command-id> <title> <command-template>` to read an
   initialized command-library storage snapshot from an explicit
   caller-provided file path, replace one selected command's title and command
@@ -861,30 +903,35 @@ The current CLI foundation supports:
 - Unknown-command and unexpected-argument failure through structured CLI
   result data.
 
-Current CLI foundation behavior does not execute commands, use the clipboard,
-prompt for variables, select a default storage path, read an environment
-variable for a storage path, print full command content in inspect output,
-print command templates in normal add success output, print command templates
-or other command detail in list or search output, search command templates or
-metadata beyond command id/title, print variable/default metadata, raw
-environment values, raw environment-source values, env file contents, or
-unrelated command metadata in show output, print command templates in normal
-edit or delete success output, print command templates or workspace context in
-workspace metadata output, print command templates or unrelated command details
-in tag metadata output, print command templates, raw environment values, raw
-environment-source values, or unrelated command details in environment metadata
-output, copy or run from show output, copy or run from edit output, copy or run
-from delete output,
+Current CLI foundation behavior uses deterministic safe plain-text output. It
+does not execute commands, use the clipboard, prompt for variables, select a
+default storage path, read an environment variable for a storage path, print
+full command content in inspect output, print command templates in normal add
+success output, print command templates or other command detail in list or
+search output, use command templates or metadata fields as search query targets
+beyond command id/title,
+print variable/default metadata, raw environment values, raw
+environment-source values, env file contents, or unrelated command metadata in
+show output, print command templates in normal edit or delete success output,
+print command templates or workspace context in workspace metadata output,
+print command templates or unrelated command details in tag metadata output,
+print command templates, raw environment values, raw environment-source values,
+or unrelated command details in environment metadata output, copy or run from
+show output, copy or run from edit output, copy or run from delete output,
 print command templates or unrelated command details in command workspace
 association output, print command templates or unrelated command details in
 command tags association output, print command templates, raw environment
 values, raw environment-source values, or unrelated command details in command
 environment association output, print command templates, raw environment
 values, raw environment-source values, env file contents, or unrelated command
-details in command environment-source association output, implement
-environment list/search metadata filter subcommands, call import/export behavior, install
-command packs, add/apply command packs, select a default pack path, or read an
-environment variable for pack path discovery.
+details in command environment-source association output, collect metadata
+through `add` or `edit`, implement environment-source list/search metadata
+filter subcommands, implement multi-filter behavior, implement metadata
+import/export CLI behavior, install command packs, add/apply command packs,
+select a default pack path, read an environment variable for pack path
+discovery, implement a secrets vault, implement
+backend/API/sync/plugin/OpenAPI/desktop behavior, or implement package
+publication and release behavior.
 
 Future CLI behavior at product level includes:
 
@@ -913,7 +960,9 @@ Future CLI behavior at product level includes:
 - Command pack review/add flows.
 - Import command library.
 - Export command library.
-- Filter or scope commands by workspace, tags, and environment metadata.
+- Richer metadata filtering or command scoping beyond the current one-filter
+  workspace, tag, and environment list/search filters, such as future
+  multi-filter behavior or broader scoped workflows after separate design.
 - Present validation and safety results returned by shared core/domain logic.
 
 Standard help/version flags may remain as CLI conventions. Product workflows
