@@ -543,26 +543,7 @@ describe("cli list/search workspace filters", () => {
     }
   });
 
-  it("keeps environment, multi-filter, add/edit metadata, copy, and run out of scope", async () => {
-    const unsupportedCases = [
-      ["list", "environment"],
-      ["search", "environment"],
-    ];
-
-    for (const argv of unsupportedCases) {
-      const result = await runCli(argv);
-
-      expect(result).toMatchObject({
-        success: false,
-        commandName: argv[0],
-        issueCode:
-          argv[0] === "list"
-            ? "cli.list.subcommand.unsupported"
-            : "cli.search.subcommand.unsupported",
-        exitCode: 1,
-      });
-    }
-
+  it("keeps multi-filter, add/edit metadata, copy, and run out of scope", async () => {
     for (const argv of [
       ["list", "workspace", "storage.json", "workspace:api", "tag:deploy"],
       [

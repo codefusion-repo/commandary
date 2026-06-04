@@ -19,6 +19,7 @@ export interface CreateSearchResultInput {
   readonly filterSubcommand?: string;
   readonly workspaceId?: string;
   readonly tagId?: string;
+  readonly environmentId?: string;
 }
 
 export const SEARCH_USAGE_OUTPUT = "Usage: cmdry search <storage-path> <query>";
@@ -26,6 +27,8 @@ export const SEARCH_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry search workspace <storage-path> <workspace-id> <query>";
 export const SEARCH_TAG_USAGE_OUTPUT =
   "Usage: cmdry search tag <storage-path> <tag-id> <query>";
+export const SEARCH_ENVIRONMENT_USAGE_OUTPUT =
+  "Usage: cmdry search environment <storage-path> <environment-id> <query>";
 
 export async function createSearchResult(
   input: CreateSearchResultInput,
@@ -102,19 +105,27 @@ async function createFilteredSearchResult(
 function validateMetadataFilterSearchInput(
   input: CreateSearchResultInput,
 ): CliResult | undefined {
-  if (input.filterSubcommand !== "workspace" && input.filterSubcommand !== "tag") {
+  if (
+    input.filterSubcommand !== "workspace" &&
+    input.filterSubcommand !== "tag" &&
+    input.filterSubcommand !== "environment"
+  ) {
     return cliFailure({
       commandName: "search",
       issueCode: "cli.search.subcommand.unsupported",
       stderr: [
         "Search metadata filter is not supported.",
-        "Supported search filters: workspace, tag.",
+        "Supported search filters: workspace, tag, environment.",
       ],
     });
   }
 
   if (input.filterSubcommand === "tag") {
     return validateTagFilterSearchInput(input);
+  }
+
+  if (input.filterSubcommand === "environment") {
+    return validateEnvironmentFilterSearchInput(input);
   }
 
   return validateWorkspaceFilterSearchInput(input);
@@ -264,13 +275,106 @@ function validateTagFilterSearchInput(
   return undefined;
 }
 
+function validateEnvironmentFilterSearchInput(
+  input: CreateSearchResultInput,
+): CliResult | undefined {
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.storage-path.required",
+      stderr: [
+        "Search environment requires explicit storage path, environment id, and query.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.storage-path.blank",
+      stderr: [
+        "Search environment storage path must not be blank.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.environmentId === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.environment-id.required",
+      stderr: [
+        "Search environment requires an explicit environment id.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.environmentId.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.environment-id.blank",
+      stderr: [
+        "Search environment id must not be blank.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.query === undefined) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.query.required",
+      stderr: [
+        "Search environment requires an explicit query.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.query.trim().length === 0) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.search.query.blank",
+      stderr: [
+        "Search environment query must not be blank.",
+        SEARCH_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.query.trim().startsWith("-")) {
+    return cliFailure({
+      commandName: "search",
+      issueCode: "cli.argument.unknown",
+      stderr: [
+        `Flags are not supported for search environment query: ${input.query}. ` +
+          "Use `cmdry search environment <storage-path> <environment-id> <query>`.",
+        "Run `cmdry --help` or `commandary --help` for available commands.",
+      ],
+      unknownArguments: [input.query],
+    });
+  }
+
+  return undefined;
+}
+
 function createMetadataFilter(input: CreateSearchResultInput):
   | { readonly kind: "workspace"; readonly workspaceId: string }
-  | { readonly kind: "tag"; readonly tagId: string } {
+  | { readonly kind: "tag"; readonly tagId: string }
+  | { readonly kind: "environment"; readonly environmentId: string } {
   if (input.filterSubcommand === "tag") {
     return {
       kind: "tag",
       tagId: input.tagId as string,
+    };
+  }
+
+  if (input.filterSubcommand === "environment") {
+    return {
+      kind: "environment",
+      environmentId: input.environmentId as string,
     };
   }
 
@@ -439,6 +543,24 @@ function metadataFilterFailure(result: CommandMetadataFilterResult): CliResult {
         stderr: [
           "Tag metadata was not found in the command library.",
           "Validation issue: command_metadata_filter.tag.missing",
+        ],
+      });
+    case "command_metadata_filter.environment_id.invalid":
+      return cliFailure({
+        commandName: "search",
+        issueCode: "cli.search.environment-id.invalid",
+        stderr: [
+          "Search environment id is invalid.",
+          "Validation issue: command_metadata_filter.environment_id.invalid",
+        ],
+      });
+    case "command_metadata_filter.environment.missing":
+      return cliFailure({
+        commandName: "search",
+        issueCode: "cli.search.environment.missing",
+        stderr: [
+          "Environment metadata was not found in the command library.",
+          "Validation issue: command_metadata_filter.environment.missing",
         ],
       });
     default:
