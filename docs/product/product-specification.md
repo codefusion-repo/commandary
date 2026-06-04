@@ -90,17 +90,24 @@ The following surfaces are excluded unless separately authorized:
 - Mobile application.
 - Package distribution or release process.
 - Implementing product CLI commands beyond the current explicit command-library
-  storage initialization, minimal command add/edit/delete/list/search/show,
-  workspace-filtered list/search,
-  read-only pack inspection, explicit-path workspace metadata CRUD foundation,
-  explicit-path tag metadata CRUD foundation, explicit-path environment
-  metadata CRUD foundation, explicit-path environment source create/list/show,
-  explicit-path command workspace set/clear, explicit-path command tags
-  set/add/remove/clear, explicit-path command environment set/clear, and
-  explicit-path command environment-source set/clear; shell
-  execution, clipboard integration, dynamic selection adapters, broader
-  command packs, secrets vault encryption, or desktop/interface behavior
-  remain out of scope unless separately authorized.
+  storage initialization, minimal command add/edit/delete, safe command summary
+  listing with safe returned-command metadata summaries, workspace-filtered
+  list, tag-filtered list, environment-filtered list, safe command id/title
+  search with safe returned-command metadata summaries, workspace-filtered
+  command id/title search, tag-filtered command id/title search,
+  environment-filtered command id/title search, selected command detail show
+  with safe metadata detail, read-only pack inspection, explicit-path workspace
+  metadata CRUD foundation, explicit-path tag metadata CRUD foundation,
+  explicit-path environment metadata CRUD foundation, explicit-path environment
+  source create/list/show, explicit-path command workspace set/clear,
+  explicit-path command tags set/add/remove/clear, explicit-path command
+  environment set/clear, and explicit-path command environment-source
+  set/clear; environment-source list/search filters, multi-filter behavior,
+  add/edit metadata collection, metadata import/export CLI behavior, copy/run,
+  shell execution, clipboard integration, process environment discovery, env
+  file reading, secrets vault behavior, backend/API/sync/plugin/OpenAPI,
+  desktop/interface behavior, package publication, and release behavior remain
+  out of scope unless separately authorized.
 - Selecting a final cryptographic library, keychain integration, external
   secret manager integration, command pack file format, or dynamic selection
   adapter contract in this specification.
