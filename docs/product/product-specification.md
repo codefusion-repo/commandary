@@ -960,7 +960,9 @@ Future CLI behavior at product level includes:
 - Command pack review/add flows.
 - Import command library.
 - Export command library.
-- Filter or scope commands by workspace, tags, and environment metadata.
+- Richer metadata filtering or command scoping beyond the current one-filter
+  workspace, tag, and environment list/search filters, such as future
+  multi-filter behavior or broader scoped workflows after separate design.
 - Present validation and safety results returned by shared core/domain logic.
 
 Standard help/version flags may remain as CLI conventions. Product workflows
