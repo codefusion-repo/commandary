@@ -84,6 +84,7 @@ export {
 export type { CreateInspectResultInput } from "./commands/inspect.ts";
 export {
   LIST_TAG_USAGE_OUTPUT,
+  LIST_ENVIRONMENT_USAGE_OUTPUT,
   LIST_WORKSPACE_USAGE_OUTPUT,
   LIST_USAGE_OUTPUT,
   createListResult,
@@ -96,6 +97,7 @@ export {
 export type { CreatePackResultInput } from "./commands/pack.ts";
 export {
   SEARCH_TAG_USAGE_OUTPUT,
+  SEARCH_ENVIRONMENT_USAGE_OUTPUT,
   SEARCH_WORKSPACE_USAGE_OUTPUT,
   SEARCH_USAGE_OUTPUT,
   createSearchResult,

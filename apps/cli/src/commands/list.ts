@@ -18,6 +18,7 @@ export interface CreateListResultInput {
   readonly filterSubcommand?: string;
   readonly workspaceId?: string;
   readonly tagId?: string;
+  readonly environmentId?: string;
 }
 
 export const LIST_USAGE_OUTPUT = "Usage: cmdry list <storage-path>";
@@ -25,6 +26,8 @@ export const LIST_WORKSPACE_USAGE_OUTPUT =
   "Usage: cmdry list workspace <storage-path> <workspace-id>";
 export const LIST_TAG_USAGE_OUTPUT =
   "Usage: cmdry list tag <storage-path> <tag-id>";
+export const LIST_ENVIRONMENT_USAGE_OUTPUT =
+  "Usage: cmdry list environment <storage-path> <environment-id>";
 
 export async function createListResult(
   input: CreateListResultInput,
@@ -117,19 +120,27 @@ async function createFilteredListResult(
 function validateMetadataFilterInput(
   input: CreateListResultInput,
 ): CliResult | undefined {
-  if (input.filterSubcommand !== "workspace" && input.filterSubcommand !== "tag") {
+  if (
+    input.filterSubcommand !== "workspace" &&
+    input.filterSubcommand !== "tag" &&
+    input.filterSubcommand !== "environment"
+  ) {
     return cliFailure({
       commandName: "list",
       issueCode: "cli.list.subcommand.unsupported",
       stderr: [
         "List metadata filter is not supported.",
-        "Supported list filters: workspace, tag.",
+        "Supported list filters: workspace, tag, environment.",
       ],
     });
   }
 
   if (input.filterSubcommand === "tag") {
     return validateTagFilterInput(input);
+  }
+
+  if (input.filterSubcommand === "environment") {
+    return validateEnvironmentFilterInput(input);
   }
 
   return validateWorkspaceFilterInput(input);
@@ -235,13 +246,71 @@ function validateTagFilterInput(
   return undefined;
 }
 
+function validateEnvironmentFilterInput(
+  input: CreateListResultInput,
+): CliResult | undefined {
+  if (input.storagePath === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.required",
+      stderr: [
+        "List environment requires explicit storage path and environment id.",
+        LIST_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.storagePath.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.storage-path.blank",
+      stderr: [
+        "List environment storage path must not be blank.",
+        LIST_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.environmentId === undefined) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.environment-id.required",
+      stderr: [
+        "List environment requires an explicit environment id.",
+        LIST_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  if (input.environmentId.trim().length === 0) {
+    return cliFailure({
+      commandName: "list",
+      issueCode: "cli.list.environment-id.blank",
+      stderr: [
+        "List environment id must not be blank.",
+        LIST_ENVIRONMENT_USAGE_OUTPUT,
+      ],
+    });
+  }
+
+  return undefined;
+}
+
 function createMetadataFilter(input: CreateListResultInput):
   | { readonly kind: "workspace"; readonly workspaceId: string }
-  | { readonly kind: "tag"; readonly tagId: string } {
+  | { readonly kind: "tag"; readonly tagId: string }
+  | { readonly kind: "environment"; readonly environmentId: string } {
   if (input.filterSubcommand === "tag") {
     return {
       kind: "tag",
       tagId: input.tagId as string,
+    };
+  }
+
+  if (input.filterSubcommand === "environment") {
+    return {
+      kind: "environment",
+      environmentId: input.environmentId as string,
     };
   }
 
@@ -332,6 +401,24 @@ function metadataFilterFailure(result: CommandMetadataFilterResult): CliResult {
         stderr: [
           "Tag metadata was not found in the command library.",
           "Validation issue: command_metadata_filter.tag.missing",
+        ],
+      });
+    case "command_metadata_filter.environment_id.invalid":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.environment-id.invalid",
+        stderr: [
+          "List environment id is invalid.",
+          "Validation issue: command_metadata_filter.environment_id.invalid",
+        ],
+      });
+    case "command_metadata_filter.environment.missing":
+      return cliFailure({
+        commandName: "list",
+        issueCode: "cli.list.environment.missing",
+        stderr: [
+          "Environment metadata was not found in the command library.",
+          "Validation issue: command_metadata_filter.environment.missing",
         ],
       });
     default:
