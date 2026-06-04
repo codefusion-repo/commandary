@@ -3,9 +3,9 @@
 ## Purpose
 
 This document defines a reusable manual validation plan for Commandary's
-Cycle 1 foundation areas. It gives human reviewers and future implementation
-agents a stable way to decide what to run, what to inspect, and what evidence
-to collect outside durable docs.
+current implemented foundations and reusable validation scenarios. It gives
+human reviewers and future implementation agents a stable way to decide what to
+run, what to inspect, and what evidence to collect outside durable docs.
 
 This plan is not evidence that validation passed. It must not be updated with
 one-time command output, issue state, pull request state, branch names, commit
@@ -18,7 +18,7 @@ comments, terminal reports, or scoped validation output, not in this file.
 ## Source Basis
 
 Use this plan with the stable product, architecture, security, operations, and
-implementation surfaces that define this foundation:
+implementation surfaces that define current validation scope:
 
 - `AGENTS.md`
 - `CLAUDE.md`
@@ -613,9 +613,9 @@ The Node JSON file storage adapter is local persistence only. JSON persistence
 is not the portable import/export contract, sync format, public API format,
 OpenAPI contract, plugin format, or release format.
 
-No default storage directory is selected by this foundation. Desktop/interface
+No default storage directory is selected by current implementation. Desktop/interface
 implementation, HTTP API behavior, `docs/api/`, and OpenAPI contracts are
-outside this Cycle 1 validation scope unless separately authorized.
+outside this validation scope unless separately authorized.
 
 Secrets vault behavior, command pack add/install/browse/list/apply behavior,
 dynamic selection adapters, clipboard integration, shell execution,
