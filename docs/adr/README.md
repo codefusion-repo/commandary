@@ -73,6 +73,12 @@ documents, standards, and durable product constraints, but they must not store
 issue state, PR state, branch state, validation logs, roadmap execution state,
 release readiness, or approval history.
 
+## Proposed ADR Index
+
+| ADR | Status | Decision area |
+| --- | --- | --- |
+| [0018](0018-dynamic-selection-adapter-boundary.md) | Proposed | Dynamic selection adapter boundary. |
+
 ## Accepted ADR Index
 
 | ADR | Status | Decision area |
@@ -104,7 +110,6 @@ Potential future ADRs, if and when the decisions are made:
   encryption, vault encryption implementation, or keychain strategy.
 - Command pack validation implementation, built-in pack ownership, or adapter
   UX if architecture-significant.
-- Dynamic selection adapter boundaries for workspace inspection.
 - Advanced CLI automation mode if product workflows later need flag-based
   non-interactive behavior.
 - Desktop/interface framework, package boundary, and OS integration strategy.
