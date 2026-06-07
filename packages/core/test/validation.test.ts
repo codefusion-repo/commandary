@@ -222,6 +222,13 @@ describe("core validation model", () => {
       label: "Empty value",
       description: "Visible local metadata.",
     });
+    const invalidName = validateVariableDefinition({
+      name: "api-token",
+      type: "text",
+      defaultValue: { kind: "not-provided" },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "prompt-needed" },
+    });
     const invalidType = validateVariableDefinition({
       name: "deploy_target",
       type: "choice",
@@ -247,6 +254,13 @@ describe("core validation model", () => {
       sensitivity: { kind: "sensitive" },
       prompt: { kind: "prompt-needed" },
     });
+    const literalValueType = validateVariableDefinition({
+      name: "prod_password",
+      type: "text",
+      defaultValue: { kind: "literal", value: 123 },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
     const unsupportedDefault = validateVariableDefinition({
       name: "deploy_target",
       type: "text",
@@ -256,14 +270,29 @@ describe("core validation model", () => {
     });
 
     expect(validEmptyDefault.valid).toBe(true);
+    expect(invalidName.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable.name.format",
+          affectedId: "api-token",
+          safeToLog: false,
+        }),
+      ]),
+    );
     expect(invalidType.issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           code: "variable.type.unsupported",
           category: "variable",
           affectedKind: "variable",
+          affectedId: "deploy_target",
           blocks: ["add-edit", "prompt-planning", "redacted-preview"],
-          safeToLog: true,
+          safeToLog: false,
+        }),
+        expect.objectContaining({
+          code: "variable_default.variable_type.unsupported",
+          affectedId: "deploy_target",
+          safeToLog: false,
         }),
       ]),
     );
@@ -272,6 +301,8 @@ describe("core validation model", () => {
         expect.objectContaining({
           code: "variable.type.type",
           path: "$.type",
+          affectedId: "deploy_target",
+          safeToLog: false,
         }),
       ]),
     );
@@ -293,6 +324,18 @@ describe("core validation model", () => {
           code: "variable_default.sensitive_literal.unsupported",
           category: "default",
           affectedKind: "variable",
+          affectedId: "runtime_token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(literalValueType.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.value.type",
+          category: "default",
+          affectedId: "prod_password",
+          safeToLog: false,
         }),
       ]),
     );
@@ -301,6 +344,8 @@ describe("core validation model", () => {
         expect.objectContaining({
           code: "variable_default.kind.unsupported",
           category: "default",
+          affectedId: "deploy_target",
+          safeToLog: false,
         }),
       ]),
     );

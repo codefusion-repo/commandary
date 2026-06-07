@@ -71,6 +71,7 @@ export function validateVariableDefinition(
         affectedKind: "variable",
         affectedId: variableName,
         blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        safeToLog: false,
         message: [
           "Variable name must start with a letter or underscore",
           "and contain only letters, numbers, and underscores.",
@@ -84,6 +85,7 @@ export function validateVariableDefinition(
     fieldPath(path, "type"),
     issues,
     options.requireExplicitType ?? true,
+    variableName,
   );
   validateOptionalSafeMetadataField(
     record,
@@ -172,6 +174,7 @@ export function validateVariableDefault(
           affectedKind: "default",
           affectedId: context.variableName,
           blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
           message: "Literal variable defaults are supported only for text variables.",
         }),
       );
@@ -189,6 +192,7 @@ export function validateVariableDefault(
           affectedKind: "variable",
           affectedId: context.variableName,
           blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
           message:
             "Sensitive variables must not use raw literal defaults in the current model.",
         }),
@@ -205,6 +209,7 @@ export function validateVariableDefault(
           affectedKind: "default",
           affectedId: context.variableName,
           blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
           message: "Literal variable default value must be a string.",
         }),
       );
@@ -220,6 +225,7 @@ export function validateVariableDefault(
       affectedKind: "default",
       affectedId: context.variableName,
       blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+      safeToLog: false,
       message: "Variable default marker kind must be not-provided or literal.",
     }),
   );
@@ -429,6 +435,7 @@ function validateVariableType(
   path: string,
   issues: ValidationIssue[],
   requireExplicitType: boolean,
+  variableName?: string,
 ): void {
   if (value === undefined && !requireExplicitType) {
     return;
@@ -444,7 +451,9 @@ function validateVariableType(
         path,
         category: "variable",
         affectedKind: "variable",
+        affectedId: variableName,
         blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        safeToLog: variableName === undefined ? true : false,
         message: "Variable type must be text.",
       }),
     );
