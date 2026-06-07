@@ -192,17 +192,52 @@ export function extractCommandTemplatePlaceholders(
   commandTemplate: string,
   path = "$.commandTemplate",
 ): CommandTemplatePlaceholderExtractionResult {
-  const placeholderPattern = /\{\{([^{}]*)\}\}/gu;
   const placeholders: CommandTemplatePlaceholder[] = [];
   const issues: VariableResolutionIssue[] = [];
-  let match: RegExpExecArray | null;
+  let index = 0;
 
-  while ((match = placeholderPattern.exec(commandTemplate)) !== null) {
-    const rawText = match[0] ?? "";
-    const rawName = match[1] ?? "";
+  while (index < commandTemplate.length) {
+    if (commandTemplate.startsWith("{{{{", index)) {
+      const escapedEnd = commandTemplate.indexOf("}}}}", index + 4);
+      if (escapedEnd === -1) {
+        issues.push(
+          createResolutionIssue({
+            code: "variable_resolution.placeholder.escape.malformed",
+            category: "placeholder",
+            path,
+            message: "Escaped literal placeholder syntax is malformed.",
+          }),
+        );
+        break;
+      }
+
+      index = escapedEnd + 4;
+      continue;
+    }
+
+    if (!commandTemplate.startsWith("{{", index)) {
+      index += 1;
+      continue;
+    }
+
+    const placeholderEnd = commandTemplate.indexOf("}}", index + 2);
+    if (placeholderEnd === -1) {
+      issues.push(
+        createResolutionIssue({
+          code: "variable_resolution.placeholder.malformed",
+          category: "placeholder",
+          path,
+          message: "Placeholder syntax is malformed.",
+        }),
+      );
+      break;
+    }
+
+    const rawText = commandTemplate.slice(index, placeholderEnd + 2);
+    const rawName = commandTemplate.slice(index + 2, placeholderEnd);
     const normalizedName = rawName.trim();
-    const startIndex = match.index;
-    const endIndex = startIndex + rawText.length;
+    const startIndex = index;
+    const endIndex = placeholderEnd + 2;
 
     if (isValidVariableName(normalizedName)) {
       placeholders.push(
@@ -214,26 +249,27 @@ export function extractCommandTemplatePlaceholders(
           endIndex,
         }),
       );
-      continue;
+    } else {
+      placeholders.push(
+        freezeInvalidPlaceholder({
+          kind: "invalid-placeholder",
+          rawText,
+          normalizedName,
+          startIndex,
+          endIndex,
+        }),
+      );
+      issues.push(
+        createResolutionIssue({
+          code: "variable_resolution.placeholder.name.invalid",
+          category: "placeholder",
+          path,
+          message: "Placeholder name must match the variable name format.",
+        }),
+      );
     }
 
-    placeholders.push(
-      freezeInvalidPlaceholder({
-        kind: "invalid-placeholder",
-        rawText,
-        normalizedName,
-        startIndex,
-        endIndex,
-      }),
-    );
-    issues.push(
-      createResolutionIssue({
-        code: "variable_resolution.placeholder.name.invalid",
-        category: "placeholder",
-        path,
-        message: "Placeholder name must match the variable name format.",
-      }),
-    );
+    index = endIndex;
   }
 
   return Object.freeze({
@@ -442,6 +478,7 @@ function isUsableVariableDefinition(
 
   const variable = value as {
     readonly name?: unknown;
+    readonly type?: unknown;
     readonly defaultValue?: unknown;
     readonly sensitivity?: unknown;
     readonly prompt?: unknown;
@@ -450,6 +487,7 @@ function isUsableVariableDefinition(
   return (
     typeof variable.name === "string" &&
     isValidVariableName(variable.name) &&
+    variable.type === "text" &&
     typeof variable.defaultValue === "object" &&
     variable.defaultValue !== null &&
     typeof variable.sensitivity === "object" &&
@@ -825,9 +863,13 @@ function replaceTemplatePlaceholders(input: {
   text += input.commandTemplate.slice(cursor);
 
   return {
-    text,
+    text: unescapeEscapedLiteralPlaceholders(text),
     containsUnresolvedPlaceholders,
   };
+}
+
+function unescapeEscapedLiteralPlaceholders(commandTemplate: string): string {
+  return commandTemplate.replace(/\{\{\{\{([\s\S]*?)\}\}\}\}/gu, "{{$1}}");
 }
 
 function freezeVariableEntries(

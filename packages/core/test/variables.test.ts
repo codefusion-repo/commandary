@@ -67,7 +67,12 @@ describe("command variable resolution", () => {
 
   it("resolves provided non-sensitive values into the redacted preview", () => {
     const command = buildCommand({
-      variables: [defineVariable({ name: "test_filter" })],
+      variables: [
+        defineVariable({
+          name: "test_filter",
+          prompt: variablePromptNeeded({ label: "Test filter" }),
+        }),
+      ],
     });
     const providedValues = { test_filter: "unit" };
     const result = resolveCommandVariables({
@@ -123,7 +128,12 @@ describe("command variable resolution", () => {
 
   it("reports missing values as structured blocking issues", () => {
     const command = buildCommand({
-      variables: [defineVariable({ name: "test_filter" })],
+      variables: [
+        defineVariable({
+          name: "test_filter",
+          prompt: variablePromptNeeded({ label: "Test filter" }),
+        }),
+      ],
     });
     const result = resolveCommandVariables({
       command,
@@ -138,7 +148,7 @@ describe("command variable resolution", () => {
       expect.objectContaining({
         name: "test_filter",
         sensitive: false,
-        promptNeeded: false,
+        promptNeeded: true,
       }),
     ]);
     expect(result.issues).toEqual([
@@ -206,6 +216,33 @@ describe("command variable resolution", () => {
     ]);
   });
 
+  it("keeps escaped literal placeholders out of variable resolution", () => {
+    const command = buildCommand({
+      commandTemplate: "echo {{{{service_name}}}} then {{service_name}}",
+      variables: [
+        defineVariable({
+          name: "service_name",
+          defaultValue: literalVariableDefault("web"),
+        }),
+      ],
+    });
+    const extraction = extractCommandTemplatePlaceholders(command.commandTemplate);
+    const result = resolveCommandVariables({
+      command,
+      materializationMode: "preview",
+    });
+
+    expect(extraction.placeholders).toEqual([
+      expect.objectContaining({
+        kind: "placeholder",
+        rawText: "{{service_name}}",
+        variableName: "service_name",
+      }),
+    ]);
+    expect(result.status).toBe("resolved");
+    expect(result.redactedCommandPreview).toBe("echo {{service_name}} then web");
+  });
+
   it("redacts sensitive values in previews without storing the raw value in result data", () => {
     const runtimeValue = "sample-value";
     const command = buildCommand({
@@ -243,7 +280,7 @@ describe("command variable resolution", () => {
     expect(JSON.stringify(result)).not.toContain(runtimeValue);
   });
 
-  it("redacts sensitive literal defaults until materialization is requested", () => {
+  it("rejects sensitive literal defaults without leaking the raw default", () => {
     const runtimeDefault = "sample-default";
     const command = buildCommand({
       commandTemplate: "deploy --value {{runtime_value}}",
@@ -270,11 +307,21 @@ describe("command variable resolution", () => {
     );
     expect(JSON.stringify(preview)).not.toContain(runtimeDefault);
     expect(materialized).toMatchObject({
-      status: "resolved",
-      materializedCommandText: `deploy --value ${runtimeDefault}`,
-      sensitiveValuesMaterialized: true,
-      safeToLog: false,
+      status: "blocked",
+      materializedCommandTextStatus: "blocked",
+      sensitiveValuesMaterialized: false,
+      safeToLog: true,
     });
+    expect("materializedCommandText" in materialized).toBe(false);
+    expect(materialized.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_resolution.command.validation",
+          validationIssueCode: "variable_default.sensitive_literal.unsupported",
+        }),
+      ]),
+    );
+    expect(JSON.stringify(materialized)).not.toContain(runtimeDefault);
   });
 
   it("materializes sensitive values only when explicitly requested", () => {
@@ -320,7 +367,12 @@ describe("command variable resolution", () => {
   it("blocks materialization when required values are missing", () => {
     const command = buildCommand({
       commandTemplate: "deploy --target {{deploy_target}}",
-      variables: [defineVariable({ name: "deploy_target" })],
+      variables: [
+        defineVariable({
+          name: "deploy_target",
+          prompt: variablePromptNeeded({ label: "Deploy target" }),
+        }),
+      ],
     });
     const result = resolveCommandVariables({
       command,
@@ -333,14 +385,16 @@ describe("command variable resolution", () => {
       sensitiveValuesMaterialized: false,
     });
     expect("materializedCommandText" in result).toBe(false);
-    expect(result.issues).toEqual([
-      expect.objectContaining({
-        code: "variable_resolution.variable.missing",
-      }),
-    ]);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_resolution.variable.missing",
+        }),
+      ]),
+    );
   });
 
-  it("keeps provided values advisory when they are unused", () => {
+  it("blocks unused variable definitions while keeping unused provided values advisory", () => {
     const command = buildCommand({
       commandTemplate: "pnpm test",
       variables: [defineVariable({ name: "unused_filter" })],
@@ -351,15 +405,21 @@ describe("command variable resolution", () => {
       materializationMode: "preview",
     });
 
-    expect(result.status).toBe("resolved");
+    expect(result.status).toBe("blocked");
     expect(result.unusedProvidedValueNames).toEqual(["unused_filter"]);
-    expect(result.issues).toEqual([
-      expect.objectContaining({
-        code: "variable_resolution.provided_value.unused",
-        severity: "warning",
-        variableName: "unused_filter",
-      }),
-    ]);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_resolution.command.validation",
+          validationIssueCode: "command.variable.unused",
+        }),
+        expect.objectContaining({
+          code: "variable_resolution.provided_value.unused",
+          severity: "warning",
+          variableName: "unused_filter",
+        }),
+      ]),
+    );
   });
 
   it("does not leak provided sensitive values through issue messages", () => {
