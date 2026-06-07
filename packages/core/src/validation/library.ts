@@ -67,7 +67,10 @@ export function validateCommandLibrary(
     path,
     "Command library commands",
     "command_library",
-    validateCommandRecord,
+    (item, itemPath) =>
+      validateCommandRecord(item, itemPath, {
+        validateCliManagedVariables: false,
+      }),
     issues,
   );
   validateArrayItems(

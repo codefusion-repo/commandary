@@ -7,6 +7,9 @@ export {
 export type {
   InvalidValidationResult,
   ValidValidationResult,
+  ValidationAffectedKind,
+  ValidationBlockingScope,
+  ValidationIssueCategory,
   ValidationIssue,
   ValidationIssueInput,
   ValidationResult,
@@ -23,11 +26,17 @@ export {
   validateEnvironmentSource,
 } from "./environment.ts";
 export {
+  analyzeCommandTemplatePlaceholders,
   isValidVariableName,
   validateVariableDefault,
   validateVariableDefinition,
   validateVariablePrompt,
   validateVariableSensitivity,
+} from "./variable.ts";
+export type {
+  CommandTemplatePlaceholderValidationResult,
+  CommandTemplateVariableReference,
+  VariableDefinitionValidationOptions,
 } from "./variable.ts";
 export {
   validateSafetyClassification,
@@ -38,6 +47,7 @@ export {
   validateCommandRecord,
   validateCommandSensitivityMetadata,
 } from "./command.ts";
+export type { CommandRecordValidationOptions } from "./command.ts";
 export {
   validateCommandActionIntent,
   validateCopyIntent,

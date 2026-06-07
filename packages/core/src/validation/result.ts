@@ -1,10 +1,51 @@
 export type ValidationSeverity = "error" | "warning";
 
+export type ValidationIssueCategory =
+  | "validation"
+  | "placeholder"
+  | "variable"
+  | "default"
+  | "option"
+  | "promptRequirement"
+  | "dynamicSource"
+  | "safeOutput"
+  | "command"
+  | "workspace"
+  | "tag"
+  | "environment"
+  | "safety"
+  | "intent"
+  | "storage"
+  | "importExport";
+
+export type ValidationAffectedKind =
+  | "command"
+  | "placeholder"
+  | "variable"
+  | "default"
+  | "option"
+  | "choice"
+  | "dynamicSource"
+  | "validation";
+
+export type ValidationBlockingScope =
+  | "add-edit"
+  | "prompt-planning"
+  | "redacted-preview"
+  | "dynamic-discovery";
+
 export interface ValidationIssue {
   readonly code: string;
   readonly path: string;
   readonly message: string;
   readonly severity: ValidationSeverity;
+  readonly category?: ValidationIssueCategory;
+  readonly affectedKind?: ValidationAffectedKind;
+  readonly affectedId?: string;
+  readonly occurrenceCount?: number;
+  readonly firstOccurrenceOrder?: number;
+  readonly blocks?: readonly ValidationBlockingScope[];
+  readonly safeToLog?: boolean;
 }
 
 export interface ValidationIssueInput {
@@ -12,6 +53,13 @@ export interface ValidationIssueInput {
   readonly path: string;
   readonly message: string;
   readonly severity?: ValidationSeverity;
+  readonly category?: ValidationIssueCategory;
+  readonly affectedKind?: ValidationAffectedKind | undefined;
+  readonly affectedId?: string | undefined;
+  readonly occurrenceCount?: number | undefined;
+  readonly firstOccurrenceOrder?: number | undefined;
+  readonly blocks?: readonly ValidationBlockingScope[];
+  readonly safeToLog?: boolean;
 }
 
 export interface ValidValidationResult {
@@ -43,6 +91,19 @@ export function createValidationIssue(
     path: input.path,
     message: input.message,
     severity: input.severity ?? "error",
+    category: input.category ?? "validation",
+    ...(input.affectedKind === undefined
+      ? {}
+      : { affectedKind: input.affectedKind }),
+    ...(input.affectedId === undefined ? {} : { affectedId: input.affectedId }),
+    ...(input.occurrenceCount === undefined
+      ? {}
+      : { occurrenceCount: input.occurrenceCount }),
+    ...(input.firstOccurrenceOrder === undefined
+      ? {}
+      : { firstOccurrenceOrder: input.firstOccurrenceOrder }),
+    blocks: Object.freeze([...(input.blocks ?? [])]),
+    safeToLog: input.safeToLog ?? true,
   });
 }
 

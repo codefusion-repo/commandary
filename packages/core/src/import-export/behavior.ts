@@ -1094,6 +1094,8 @@ function copyEnvironmentSource(
 function copyVariableDefinition(variable: VariableDefinition): VariableDefinition {
   return {
     name: variable.name,
+    type: variable.type,
+    ...(variable.label === undefined ? {} : { label: variable.label }),
     ...(variable.description === undefined
       ? {}
       : { description: variable.description }),
