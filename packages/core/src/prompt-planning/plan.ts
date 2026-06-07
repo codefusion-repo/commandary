@@ -47,6 +47,8 @@ export interface PromptPlanBroadSummary {
   readonly commandId: CommandId;
   readonly variablePromptEntryCount: number;
   readonly requiredPromptInputCount: number;
+  readonly defaultValueProvidedCount: number;
+  readonly defaultValueExplicitEmptyCount: number;
   readonly defaultCoveredVariableCount: number;
   readonly referencedVariableCount: number;
   readonly placeholderOccurrenceCount: number;
@@ -71,6 +73,7 @@ export interface PromptPlanVariablePromptEntry {
   readonly firstOccurrenceOrder: number;
   readonly defaultState: PromptPlanDefaultState;
   readonly defaultValuePresent: boolean;
+  readonly defaultValue?: string;
   readonly defaultValueExplicitEmpty: boolean;
   readonly requiredInputState: "missing";
   readonly label?: string;
@@ -90,6 +93,7 @@ export interface PromptPlanDefaultCoveredVariableEntry {
   readonly firstOccurrenceOrder: number;
   readonly defaultState: "literal-default-present";
   readonly defaultValuePresent: true;
+  readonly defaultValue?: string;
   readonly defaultValueExplicitEmpty: boolean;
   readonly requiredInputState: "not-needed";
   readonly label?: string;
@@ -193,10 +197,10 @@ export function planCommandPrompts(
     commandId,
     commandTitle,
     broadSummary: createBroadSummary({
-      status,
-      commandId,
-      variablePrompts,
-      defaultCoveredVariables,
+        status,
+        commandId,
+        variablePrompts,
+        defaultCoveredVariables,
       referencedVariableCount: placeholderAnalysis.references.length,
       placeholderOccurrenceCount: placeholderAnalysis.references.reduce(
         (total, reference) => total + reference.occurrenceCount,
@@ -206,16 +210,16 @@ export function planCommandPrompts(
       issues,
     }),
     variablePrompts: freezeVariablePrompts(variablePrompts),
-    defaultCoveredVariables: freezeDefaultCoveredVariables(
-      defaultCoveredVariables,
-    ),
+      defaultCoveredVariables: freezeDefaultCoveredVariables(
+        defaultCoveredVariables,
+      ),
     issues,
     validation: Object.freeze({ command: commandValidation }),
-    safety: Object.freeze({
-      broadSummarySafeToLog: true,
-      detailSafeToLog:
-        variablePrompts.length === 0 &&
-        defaultCoveredVariables.length === 0 &&
+      safety: Object.freeze({
+        broadSummarySafeToLog: true,
+        detailSafeToLog:
+          variablePrompts.length === 0 &&
+          defaultCoveredVariables.length === 0 &&
         issues.every((issue) => issue.safeToLog),
     }),
   } as const;
@@ -330,6 +334,10 @@ function createVariablePromptEntry(input: {
     defaultValueExplicitEmpty:
       variable.defaultValue.kind === "literal" &&
       variable.defaultValue.value.length === 0,
+    ...(variable.defaultValue.kind === "literal" &&
+    variable.sensitivity.kind === "not-sensitive"
+      ? { defaultValue: variable.defaultValue.value }
+      : {}),
     requiredInputState: "missing",
     ...(variable.label === undefined ? {} : { label: variable.label }),
     ...(variable.description === undefined
@@ -364,6 +372,10 @@ function createDefaultCoveredVariableEntry(input: {
     defaultValueExplicitEmpty:
       variable.defaultValue.kind === "literal" &&
       variable.defaultValue.value.length === 0,
+    ...(variable.defaultValue.kind === "literal" &&
+    variable.sensitivity.kind === "not-sensitive"
+      ? { defaultValue: variable.defaultValue.value }
+      : {}),
     requiredInputState: "not-needed",
     ...(variable.label === undefined ? {} : { label: variable.label }),
     ...(variable.description === undefined
@@ -435,6 +447,12 @@ function createBroadSummary(input: {
     commandId: input.commandId,
     variablePromptEntryCount: input.variablePrompts.length,
     requiredPromptInputCount: input.variablePrompts.length,
+    defaultValueProvidedCount: allReferencedEntries.filter(
+      (entry) => entry.defaultValuePresent,
+    ).length,
+    defaultValueExplicitEmptyCount: allReferencedEntries.filter(
+      (entry) => entry.defaultValueExplicitEmpty,
+    ).length,
     defaultCoveredVariableCount: input.defaultCoveredVariables.length,
     referencedVariableCount: input.referencedVariableCount,
     placeholderOccurrenceCount: input.placeholderOccurrenceCount,

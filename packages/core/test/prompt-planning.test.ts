@@ -54,11 +54,14 @@ describe("command prompt planning", () => {
         promptRequirement: "not-needed",
         defaultState: "literal-default-present",
         defaultValuePresent: true,
+        defaultValue: "staging",
         requiredInputState: "not-needed",
       }),
     ]);
     expect(result.broadSummary).toMatchObject({
       safeToLog: true,
+      defaultValueProvidedCount: 1,
+      defaultValueExplicitEmptyCount: 0,
       variablePromptEntryCount: 0,
       defaultCoveredVariableCount: 1,
       referencedVariableCount: 1,
@@ -113,6 +116,7 @@ describe("command prompt planning", () => {
         firstOccurrenceOrder: 1,
         defaultState: "literal-default-present",
         defaultValuePresent: true,
+        defaultValue: "staging",
         label: "Target",
         description: "Deployment target.",
         promptLabel: "Choose target",
@@ -120,6 +124,8 @@ describe("command prompt planning", () => {
     ]);
     expect(result.broadSummary).toMatchObject({
       requiredPromptInputCount: 2,
+      defaultValueProvidedCount: 1,
+      defaultValueExplicitEmptyCount: 0,
       sensitiveVariableCount: 1,
       notSensitiveVariableCount: 1,
       safeToLog: true,
@@ -326,9 +332,46 @@ describe("command prompt planning", () => {
         variableName: "deploy_target",
         defaultState: "literal-default-present",
         defaultValuePresent: true,
+        defaultValue: "",
         defaultValueExplicitEmpty: true,
       }),
     ]);
+  });
+
+  it("counts explicit empty defaults in prompt planning summary", () => {
+    const command = buildCommand({
+      commandTemplate:
+        "deploy --target {{deploy_target}} --alias {{target_alias}}",
+      variables: [
+        defineVariable({
+          name: "deploy_target",
+          defaultValue: literalVariableDefault(""),
+          prompt: variablePromptNeeded({ label: "Deploy target" }),
+        }),
+        defineVariable({
+          name: "target_alias",
+          defaultValue: literalVariableDefault(""),
+        }),
+      ],
+    });
+
+    const result = planCommandPrompts({ command });
+
+    expect(result.status).toBe("prompts-needed");
+    expect(result.variablePrompts).toHaveLength(1);
+    expect(result.defaultCoveredVariables).toHaveLength(1);
+    expect(result.defaultCoveredVariables).toEqual([
+      expect.objectContaining({
+        variableName: "target_alias",
+        defaultValue: "",
+        defaultValueExplicitEmpty: true,
+      }),
+    ]);
+    expect(result.broadSummary).toMatchObject({
+      defaultValueProvidedCount: 2,
+      defaultValueExplicitEmptyCount: 2,
+      defaultCoveredVariableCount: 1,
+    });
   });
 
   it("returns shallow-frozen structured prompt plan data", () => {
