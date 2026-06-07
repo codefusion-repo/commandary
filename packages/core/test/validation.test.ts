@@ -72,7 +72,8 @@ function buildValidFixtures() {
   const command = defineCommand({
     id: "command:test-web-app",
     title: "Run web smoke tests",
-    commandTemplate: "pnpm test -- --filter {{test_filter}}",
+    commandTemplate:
+      "pnpm test -- --filter {{test_filter}} --token {{runtime_credential}}",
     description: "Runs a focused local test command.",
     workspace: associateWorkspace({
       workspaceId: workspace.id,
@@ -208,6 +209,263 @@ describe("core validation model", () => {
         }),
       ]),
     );
+  });
+
+  it("validates CLI-managed variable fields, defaults, and safe issue shape", () => {
+    const unsafeDefault = "RAW_DEFAULT_SENTINEL_SHOULD_NOT_LEAK";
+    const validEmptyDefault = validateVariableDefinition({
+      name: "empty_value",
+      type: "text",
+      defaultValue: { kind: "literal", value: "" },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+      label: "Empty value",
+      description: "Visible local metadata.",
+    });
+    const invalidName = validateVariableDefinition({
+      name: "api-token",
+      type: "text",
+      defaultValue: { kind: "not-provided" },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "prompt-needed" },
+    });
+    const invalidType = validateVariableDefinition({
+      name: "deploy_target",
+      type: "choice",
+      defaultValue: { kind: "literal", value: "staging" },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const missingType = validateVariableDefinition({
+      name: "deploy_target",
+      defaultValue: { kind: "literal", value: "staging" },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const missingMarkers = validateVariableDefinition({
+      name: "deploy_target",
+      type: "text",
+      defaultValue: { kind: "not-provided" },
+    });
+    const sensitiveLiteral = validateVariableDefinition({
+      name: "runtime_token",
+      type: "text",
+      defaultValue: { kind: "literal", value: unsafeDefault },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "prompt-needed" },
+    });
+    const literalValueType = validateVariableDefinition({
+      name: "prod_password",
+      type: "text",
+      defaultValue: { kind: "literal", value: 123 },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const unsupportedDefault = validateVariableDefinition({
+      name: "deploy_target",
+      type: "text",
+      defaultValue: { kind: "env", value: unsafeDefault },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+
+    expect(validEmptyDefault.valid).toBe(true);
+    expect(invalidName.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable.name.format",
+          affectedId: "api-token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(invalidType.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable.type.unsupported",
+          category: "variable",
+          affectedKind: "variable",
+          affectedId: "deploy_target",
+          blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
+        }),
+        expect.objectContaining({
+          code: "variable_default.variable_type.unsupported",
+          affectedId: "deploy_target",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(missingType.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable.type.type",
+          path: "$.type",
+          affectedId: "deploy_target",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(missingMarkers.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_sensitivity.type",
+          path: "$.sensitivity",
+        }),
+        expect.objectContaining({
+          code: "variable_prompt.type",
+          path: "$.prompt",
+        }),
+      ]),
+    );
+    expect(sensitiveLiteral.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.sensitive_literal.unsupported",
+          category: "default",
+          affectedKind: "variable",
+          affectedId: "runtime_token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(literalValueType.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.value.type",
+          category: "default",
+          affectedId: "prod_password",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(unsupportedDefault.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.kind.unsupported",
+          category: "default",
+          affectedId: "deploy_target",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(JSON.stringify(sensitiveLiteral.issues)).not.toContain(unsafeDefault);
+    expect(JSON.stringify(unsupportedDefault.issues)).not.toContain(
+      unsafeDefault,
+    );
+  });
+
+  it("validates command-local variable definition consistency", () => {
+    const duplicateDefinitions = validateCommandRecord(
+      defineCommand({
+        id: "command:duplicate-vars",
+        title: "Duplicate variables",
+        commandTemplate: "deploy {{target}}",
+        variables: [
+          defineVariable({
+            name: "target",
+            defaultValue: literalVariableDefault("staging"),
+          }),
+          defineVariable({
+            name: "target",
+            defaultValue: literalVariableDefault("prod"),
+          }),
+        ],
+      }),
+    );
+    const undefinedPlaceholder = validateCommandRecord(
+      defineCommand({
+        id: "command:undefined-var",
+        title: "Undefined variable",
+        commandTemplate: "deploy {{missing_target}}",
+        variables: [],
+      }),
+    );
+    const unusedDefinition = validateCommandRecord(
+      defineCommand({
+        id: "command:unused-var",
+        title: "Unused variable",
+        commandTemplate: "pnpm test",
+        variables: [
+          defineVariable({
+            name: "test_filter",
+            defaultValue: literalVariableDefault("unit"),
+          }),
+        ],
+      }),
+    );
+    const notNeededWithoutDefault = validateCommandRecord(
+      defineCommand({
+        id: "command:not-needed-missing",
+        title: "Missing default",
+        commandTemplate: "deploy {{target}}",
+        variables: [defineVariable({ name: "target" })],
+      }),
+    );
+    const promptNeededWithDefault = validateCommandRecord(
+      defineCommand({
+        id: "command:prompt-default",
+        title: "Prompt default",
+        commandTemplate: "deploy {{target}}",
+        variables: [
+          defineVariable({
+            name: "target",
+            defaultValue: literalVariableDefault("staging"),
+            prompt: variablePromptNeeded({ label: "Target" }),
+          }),
+        ],
+      }),
+    );
+    const escapedLiteral = validateCommandRecord(
+      defineCommand({
+        id: "command:escaped-literal",
+        title: "Escaped literal",
+        commandTemplate: "echo {{{{target}}}} then {{target}}",
+        variables: [
+          defineVariable({
+            name: "target",
+            defaultValue: literalVariableDefault("staging"),
+          }),
+        ],
+      }),
+    );
+
+    expect(duplicateDefinitions.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.variable.name.duplicate",
+          affectedId: "target",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(undefinedPlaceholder.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.template.variable.undefined",
+          affectedId: "missing_target",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(unusedDefinition.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.variable.unused",
+          affectedId: "test_filter",
+        }),
+      ]),
+    );
+    expect(notNeededWithoutDefault.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.variable.prompt.not_needed.default_missing",
+          affectedId: "target",
+        }),
+      ]),
+    );
+    expect(promptNeededWithDefault.valid).toBe(true);
+    expect(escapedLiteral.valid).toBe(true);
   });
 
   it("validates command records without shell parsing, risk detection, or variable resolution", () => {

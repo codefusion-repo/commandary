@@ -1,5 +1,7 @@
 export type VariableName = string;
 
+export type VariableType = "text";
+
 export interface NoVariableDefault {
   readonly kind: "not-provided";
 }
@@ -41,6 +43,8 @@ export type VariablePromptRequirement =
 
 export interface VariableDefinition {
   readonly name: VariableName;
+  readonly type: VariableType;
+  readonly label?: string;
   readonly description?: string;
   readonly defaultValue: VariableDefaultValue;
   readonly sensitivity: VariableSensitivity;
@@ -49,6 +53,8 @@ export interface VariableDefinition {
 
 export interface VariableDefinitionInput {
   readonly name: VariableName;
+  readonly type?: VariableType;
+  readonly label?: string;
   readonly description?: string;
   readonly defaultValue?: VariableDefaultValue;
   readonly sensitivity?: VariableSensitivity;
@@ -105,6 +111,8 @@ export function defineVariable(
 ): VariableDefinition {
   return {
     name: input.name,
+    type: input.type ?? "text",
+    ...(input.label === undefined ? {} : { label: input.label }),
     ...(input.description === undefined ? {} : { description: input.description }),
     defaultValue: input.defaultValue ?? noVariableDefault,
     sensitivity: input.sensitivity ?? notSensitiveVariable,

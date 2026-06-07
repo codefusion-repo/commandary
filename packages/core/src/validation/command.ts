@@ -6,7 +6,11 @@ import {
 } from "./environment.ts";
 import { validateSafetyMetadata } from "./safety.ts";
 import { validateTag } from "./tag.ts";
-import { validateVariableDefinition } from "./variable.ts";
+import {
+  analyzeCommandTemplatePlaceholders,
+  isValidVariableName,
+  validateVariableDefinition,
+} from "./variable.ts";
 import { validateWorkspaceAssociation } from "./workspace.ts";
 import {
   fieldPath,
@@ -21,8 +25,10 @@ import {
 export function validateCommandRecord(
   command: unknown,
   path = "$",
+  options: CommandRecordValidationOptions = {},
 ): ValidationResult {
   const issues: ValidationIssue[] = [];
+  const validateCliManagedVariables = options.validateCliManagedVariables ?? true;
   const record = requireRecord(
     command,
     path,
@@ -112,6 +118,12 @@ export function validateCommandRecord(
   }
 
   const variableNames = new Set<string>();
+  const variableDefinitions = new Map<string, number>();
+  const variableRecords: {
+    readonly name: string;
+    readonly path: string;
+    readonly record: Readonly<Record<string, unknown>>;
+  }[] = [];
   const variables = requireArrayField(
     record,
     "variables",
@@ -123,13 +135,65 @@ export function validateCommandRecord(
   if (variables !== undefined) {
     variables.forEach((variable, index) => {
       const variablePath = indexPath(fieldPath(path, "variables"), index);
-      issues.push(...validateVariableDefinition(variable, variablePath).issues);
-      if (isRecord(variable) && typeof variable["name"] === "string") {
-        variableNames.add(variable["name"]);
+      issues.push(
+        ...validateVariableDefinition(variable, variablePath, {
+          requireExplicitType: validateCliManagedVariables,
+          enforceSensitiveLiteralDefault: validateCliManagedVariables,
+        }).issues,
+      );
+      if (
+        isRecord(variable) &&
+        typeof variable["name"] === "string" &&
+        isValidVariableName(variable["name"])
+      ) {
+        const variableName = variable["name"];
+        variableNames.add(variableName);
+
+        if (!validateCliManagedVariables) {
+          return;
+        }
+
+        if (variable["type"] !== "text") {
+          return;
+        }
+
+        const firstIndex = variableDefinitions.get(variableName);
+        if (firstIndex === undefined) {
+          variableDefinitions.set(variableName, index);
+          variableRecords.push({
+            name: variableName,
+            path: variablePath,
+            record: variable,
+          });
+        } else {
+          issues.push(
+            createValidationIssue({
+              code: "command.variable.name.duplicate",
+              path: fieldPath(variablePath, "name"),
+              category: "variable",
+              affectedKind: "variable",
+              affectedId: variableName,
+              blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+              safeToLog: false,
+              message:
+                "Variable names must be unique within a command. Duplicate variable first appeared at an earlier index.",
+            }),
+          );
+        }
       }
     });
   }
 
+  if (validateCliManagedVariables) {
+    issues.push(
+      ...validateCommandTemplateVariableConsistency({
+        commandTemplate: record["commandTemplate"],
+        path,
+        variableDefinitions,
+        variableRecords,
+      }),
+    );
+  }
   issues.push(
     ...validateCommandSensitivityMetadata(
       record["sensitivity"],
@@ -145,6 +209,132 @@ export function validateCommandRecord(
   );
 
   return validationResultFromIssues(issues);
+}
+
+export interface CommandRecordValidationOptions {
+  readonly validateCliManagedVariables?: boolean;
+}
+
+function validateCommandTemplateVariableConsistency(input: {
+  readonly commandTemplate: unknown;
+  readonly path: string;
+  readonly variableDefinitions: ReadonlyMap<string, number>;
+  readonly variableRecords: readonly {
+    readonly name: string;
+    readonly path: string;
+    readonly record: Readonly<Record<string, unknown>>;
+  }[];
+}): readonly ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const templatePath = fieldPath(input.path, "commandTemplate");
+  const analysis = analyzeCommandTemplatePlaceholders(
+    input.commandTemplate,
+    templatePath,
+  );
+  const referencedNames = new Set(analysis.references.map((entry) => entry.name));
+
+  issues.push(...analysis.issues);
+
+  analysis.references.forEach((reference) => {
+    if (!input.variableDefinitions.has(reference.name)) {
+      issues.push(
+        createValidationIssue({
+          code: "command.template.variable.undefined",
+          path: templatePath,
+          category: "variable",
+          affectedKind: "variable",
+          affectedId: reference.name,
+          occurrenceCount: reference.occurrenceCount,
+          firstOccurrenceOrder: reference.firstOccurrenceOrder,
+          blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
+          message:
+            "Command template references a variable that is not defined by the command.",
+        }),
+      );
+    }
+  });
+
+  input.variableRecords.forEach((entry) => {
+    if (!referencedNames.has(entry.name)) {
+      issues.push(
+        createValidationIssue({
+          code: "command.variable.unused",
+          path: fieldPath(entry.path, "name"),
+          category: "variable",
+          affectedKind: "variable",
+          affectedId: entry.name,
+          blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+          safeToLog: false,
+          message:
+            "Command variable is defined but not referenced by the command template.",
+        }),
+      );
+      return;
+    }
+
+    validateReferencedPromptRequirement(entry, issues);
+  });
+
+  return issues;
+}
+
+function validateReferencedPromptRequirement(
+  entry: {
+    readonly name: string;
+    readonly path: string;
+    readonly record: Readonly<Record<string, unknown>>;
+  },
+  issues: ValidationIssue[],
+): void {
+  if (!isRecord(entry.record["prompt"])) {
+    return;
+  }
+
+  const promptKind = entry.record["prompt"]["kind"];
+  if (promptKind !== "not-needed") {
+    return;
+  }
+
+  const sensitivityKind = isRecord(entry.record["sensitivity"])
+    ? entry.record["sensitivity"]["kind"]
+    : undefined;
+  if (sensitivityKind === "sensitive") {
+    issues.push(
+      createValidationIssue({
+        code: "command.variable.prompt.not_needed.sensitive",
+        path: fieldPath(entry.path, "prompt"),
+        category: "promptRequirement",
+        affectedKind: "variable",
+        affectedId: entry.name,
+        blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        safeToLog: false,
+        message:
+          "Referenced sensitive variables cannot be not-needed without an approved future secret source.",
+      }),
+    );
+  }
+
+  const defaultValue = entry.record["defaultValue"];
+  const hasLiteralDefault =
+    isRecord(defaultValue) &&
+    defaultValue["kind"] === "literal" &&
+    typeof defaultValue["value"] === "string";
+  if (!hasLiteralDefault) {
+    issues.push(
+      createValidationIssue({
+        code: "command.variable.prompt.not_needed.default_missing",
+        path: fieldPath(entry.path, "defaultValue"),
+        category: "promptRequirement",
+        affectedKind: "variable",
+        affectedId: entry.name,
+        blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        safeToLog: false,
+        message:
+          "Referenced not-needed variables require a valid explicit default in the current model.",
+      }),
+    );
+  }
 }
 
 export function validateCommandSensitivityMetadata(
