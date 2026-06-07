@@ -40,6 +40,7 @@ function buildVariable(
 ): Record<string, unknown> {
   return {
     name: "test_filter",
+    type: "text",
     description: "A non-sensitive test filter.",
     defaultValue: { kind: "literal", value: "unit" },
     sensitivity: { kind: "not-sensitive" },

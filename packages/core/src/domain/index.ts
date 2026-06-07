@@ -255,6 +255,7 @@ export type {
   VariablePromptNotNeeded,
   VariablePromptRequirement,
   VariableSensitivity,
+  VariableType,
 } from "./variable.ts";
 
 export {

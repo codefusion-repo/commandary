@@ -875,7 +875,9 @@ function validateCommandVariables(
     }
 
     appendNestedValidationIssues(
-      validateVariableDefinition(variable, variablePath).issues,
+      validateVariableDefinition(variable, variablePath, {
+        requireExplicitType: false,
+      }).issues,
       "command_pack.command",
       issues,
     );
