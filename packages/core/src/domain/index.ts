@@ -125,6 +125,43 @@ export type {
 } from "./metadata-id.ts";
 
 export {
+  booleanOptionDefault,
+  choiceOptionDefault,
+  defineBooleanOption,
+  defineChoiceOption,
+  defineOptionChoice,
+  noOptionDefault,
+  notSensitiveOption,
+  optionPromptNeeded,
+  optionPromptNotNeeded,
+} from "./option.ts";
+export type {
+  BaseOptionDefinition,
+  BaseOptionDefinitionInput,
+  BooleanOptionDefault,
+  BooleanOptionDefaultValue,
+  BooleanOptionDefinition,
+  BooleanOptionDefinitionInput,
+  ChoiceOptionDefault,
+  ChoiceOptionDefaultValue,
+  ChoiceOptionDefinition,
+  ChoiceOptionDefinitionInput,
+  NoOptionDefault,
+  NotSensitiveOptionMarker,
+  OptionChoiceDefinition,
+  OptionChoiceDefinitionInput,
+  OptionChoiceId,
+  OptionDefaultValue,
+  OptionDefinition,
+  OptionId,
+  OptionPromptNeeded,
+  OptionPromptNeededInput,
+  OptionPromptNotNeeded,
+  OptionPromptRequirement,
+  OptionType,
+} from "./option.ts";
+
+export {
   planCommandMetadataAssociation,
   validateCommandMetadataAssociationPlan,
 } from "./command-metadata-association.ts";
