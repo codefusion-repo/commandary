@@ -1,4 +1,5 @@
 import type { EnvironmentMetadata, EnvironmentSource } from "./environment.ts";
+import type { OptionDefinition } from "./option.ts";
 import { defineSafetyMetadata } from "./safety.ts";
 import type { SafetyMetadata } from "./safety.ts";
 import type { Tag } from "./tag.ts";
@@ -27,6 +28,7 @@ export interface CommandRecord {
   readonly environment?: EnvironmentMetadata;
   readonly environmentSource?: EnvironmentSource;
   readonly variables: readonly VariableDefinition[];
+  readonly options?: readonly OptionDefinition[];
   readonly sensitivity: CommandSensitivityMetadata;
   readonly safety: SafetyMetadata;
 }
@@ -41,6 +43,7 @@ export interface CommandRecordInput {
   readonly environment?: EnvironmentMetadata;
   readonly environmentSource?: EnvironmentSource;
   readonly variables?: readonly VariableDefinition[];
+  readonly options?: readonly OptionDefinition[];
   readonly sensitivity?: CommandSensitivityMetadata;
   readonly safety?: SafetyMetadata;
 }
@@ -67,6 +70,7 @@ export function defineCommand(input: CommandRecordInput): CommandRecord {
       ? {}
       : { environmentSource: input.environmentSource }),
     variables: [...(input.variables ?? [])],
+    ...(input.options === undefined ? {} : { options: [...input.options] }),
     sensitivity: input.sensitivity ?? defineCommandSensitivityMetadata(),
     safety: input.safety ?? defineSafetyMetadata(),
   };
