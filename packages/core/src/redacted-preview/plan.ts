@@ -1018,11 +1018,35 @@ function createIssueSummaries(
         code: issue.code,
         severity: issue.severity,
         ...(issue.category === undefined ? {} : { category: issue.category }),
-        path: issue.path,
+        path: sanitizeBroadIssuePath(issue.path),
         safeToLog: true,
       }),
     ),
   );
+}
+
+function sanitizeBroadIssuePath(path: string): string {
+  if (path === "$.providedValues" || path === "$.optionSelections") {
+    return path;
+  }
+
+  if (path.startsWith("$.providedValues.")) {
+    return "$.providedValues.<name>";
+  }
+
+  if (path.startsWith("$.optionSelections.")) {
+    return "$.optionSelections.<optionId>";
+  }
+
+  if (path.startsWith("$.providedValues[")) {
+    return "$.providedValues[<index>]";
+  }
+
+  if (path.startsWith("$.optionSelections[")) {
+    return "$.optionSelections[<index>]";
+  }
+
+  return path;
 }
 
 function createPreviewIssue(input: {

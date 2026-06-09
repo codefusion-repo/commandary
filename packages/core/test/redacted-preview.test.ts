@@ -224,6 +224,39 @@ describe("command redacted preview planning", () => {
     expect(JSON.stringify(result.broadSummary)).not.toContain("bad-name");
   });
 
+  it("sanitizes dynamic provided-value paths in broad issue summaries", () => {
+    const command = buildCommand({
+      commandTemplate: "deploy {{prod_password}}",
+      variables: [
+        defineVariable({
+          name: "prod_password",
+          prompt: variablePromptNeeded(),
+        }),
+      ],
+    });
+
+    const result = planCommandRedactedPreview({
+      command,
+      providedValues: { prod_password: 123 },
+      includeDetail: true,
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.statusCode).toBe("redacted_preview.blocked");
+    expect(result.broadSummary.issueCodes).toEqual([
+      "redacted_preview.provided_value.type",
+    ]);
+    expect(JSON.stringify(result.broadSummary)).not.toContain("prod_password");
+    expect(JSON.stringify(result.issues)).not.toContain("prod_password");
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: "redacted_preview.provided_value.type",
+        safeToLog: true,
+        path: expect.stringMatching(/^\$\.providedValues(\.<name>)?$/),
+      }),
+    ]);
+  });
+
   it("renders escaped literal placeholders as literal double-brace text", () => {
     const command = buildCommand({
       commandTemplate: "echo {{{{service_name}}}} then {{service_name}}",
@@ -341,6 +374,42 @@ describe("command redacted preview planning", () => {
     ]);
     expect(JSON.stringify(result)).not.toContain("clipboard");
     expect(JSON.stringify(result)).not.toContain("shell");
+  });
+
+  it("sanitizes dynamic option-selection paths in broad issue summaries", () => {
+    const command = buildCommand({
+      commandTemplate: "deploy",
+      options: [
+        defineChoiceOption({
+          id: "deploy_environment",
+          choices: [defineOptionChoice({ id: "production" })],
+        }),
+      ],
+    });
+
+    const result = planCommandRedactedPreview({
+      command,
+      optionSelections: { deploy_environment: "staging" },
+      includeDetail: true,
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.statusCode).toBe("redacted_preview.blocked");
+    expect(result.broadSummary.issueCodes).toEqual([
+      "redacted_preview.option_selection.choice_unknown",
+    ]);
+    expect(JSON.stringify(result.broadSummary)).not.toContain(
+      "deploy_environment",
+    );
+    expect(JSON.stringify(result.issues)).not.toContain("deploy_environment");
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: "redacted_preview.option_selection.choice_unknown",
+        safeToLog: true,
+        path: expect.stringMatching(/^\$\.optionSelections(\.<optionId>)?$/),
+      }),
+    ]);
+    expect(result.broadSummary.safeToLog).toBe(true);
   });
 
   it("blocks malformed option definitions instead of ignoring them", () => {
