@@ -99,6 +99,7 @@ export function validateOptionDefinition(
   if (optionType === "choice") {
     const choiceIds = validateOptionChoices(
       record["choices"],
+      path,
       fieldPath(path, "choices"),
       optionId,
       issues,
@@ -311,7 +312,8 @@ function validateBooleanOptionDefault(
 
 function validateOptionChoices(
   choices: unknown,
-  path: string,
+  optionPath: string,
+  choicesPath: string,
   optionId: string | undefined,
   issues: ValidationIssue[],
 ): ReadonlySet<string> {
@@ -319,7 +321,7 @@ function validateOptionChoices(
   const items = requireArrayField(
     { choices },
     "choices",
-    path.slice(0, -".choices".length),
+    optionPath,
     "option",
     "Choice option choices",
     issues,
@@ -333,7 +335,7 @@ function validateOptionChoices(
     issues.push(
       createOptionIssue({
         code: "option.choices.empty",
-        path,
+        path: choicesPath,
         affectedKind: "option",
         affectedId: optionId,
         message: "Choice options require at least one declared choice.",
@@ -343,7 +345,7 @@ function validateOptionChoices(
   }
 
   items.forEach((choice, index) => {
-    const choicePath = indexPath(path, index);
+    const choicePath = indexPath(choicesPath, index);
     const record = requireRecord(
       choice,
       choicePath,
