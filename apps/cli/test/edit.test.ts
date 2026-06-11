@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   CURRENT_COMMAND_LIBRARY_STORAGE_VERSION,
+  booleanOptionDefault,
   defaultStorageSensitiveDataPolicy,
   defineBaselineEnvironment,
+  defineBooleanOption,
   defineCommand,
   defineCommandLibrary,
   defineCommandLibraryStorageSnapshot,
@@ -16,14 +18,17 @@ import {
   defineVariable,
   defineWorkspace,
   literalVariableDefault,
+  optionPromptNotNeeded,
   sensitiveVariableMarker,
   variablePromptNeeded,
+  variablePromptNotNeeded,
 } from "@commandary/core";
 import type { CommandLibraryStorageSnapshot } from "@commandary/core";
 import {
   EDIT_USAGE_OUTPUT,
   HELP_LINES,
   VERSION_OUTPUT,
+  createEditResult,
   createEmptyCliCommandLibrarySnapshot,
   initializeCliCommandLibrary,
   loadCliCommandLibrary,
@@ -100,6 +105,14 @@ describe("cli edit command", () => {
         "Updated command.",
         "Command ID: command:deploy",
         "Title: Deploy production",
+        "Detected placeholders: 0",
+        "Variables: 0",
+        "Variable defaults: 0",
+        "Empty variable defaults: 0",
+        "Sensitive variables: 0",
+        "Options: 0",
+        "Boolean options: 0",
+        "Choice options: 0",
       ],
       stderr: [],
       exitCode: 0,
@@ -158,7 +171,165 @@ describe("cli edit command", () => {
     });
   });
 
-  it("preserves command id, unrelated commands, command metadata, library metadata, and storage policy", async () => {
+  it("replaces guided variables and options for the selected command after shared validation", async () => {
+    const storagePath = nextStorageFilePath("guided-replace");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "deploy {{old_target}}",
+              variables: [
+                defineVariable({
+                  name: "old_target",
+                  defaultValue: literalVariableDefault("old"),
+                  prompt: variablePromptNotNeeded,
+                }),
+              ],
+            }),
+            defineCommand({
+              id: "command:test",
+              title: "Run tests",
+              commandTemplate: "pnpm test",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(
+      [
+        "edit",
+        storagePath,
+        "command:deploy",
+        "Deploy production",
+        "deploy {{target}}",
+      ],
+      {
+        guidedDefinitions: {
+          variables: [
+            defineVariable({
+              name: "target",
+              defaultValue: literalVariableDefault("SHOULD_NOT_PRINT_DEFAULT"),
+              prompt: variablePromptNotNeeded,
+            }),
+          ],
+          options: [
+            defineBooleanOption({
+              id: "dry_run",
+              defaultValue: booleanOptionDefault(false),
+              prompt: optionPromptNotNeeded,
+            }),
+          ],
+        },
+      },
+    );
+    const storedSnapshot = await readStoredSnapshot(storagePath);
+    const editedCommand = storedSnapshot.library.commands[0];
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "edit",
+      issueCode: "cli.edit.ok",
+      stdout: [
+        "Updated command.",
+        "Command ID: command:deploy",
+        "Title: Deploy production",
+        "Detected placeholders: 1",
+        "Variables: 1",
+        "Variable defaults: 1",
+        "Empty variable defaults: 0",
+        "Sensitive variables: 0",
+        "Options: 1",
+        "Boolean options: 1",
+        "Choice options: 0",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(editedCommand).toMatchObject({
+      id: "command:deploy",
+      title: "Deploy production",
+      variables: [
+        expect.objectContaining({
+          name: "target",
+          defaultValue: { kind: "literal", value: "SHOULD_NOT_PRINT_DEFAULT" },
+        }),
+      ],
+      options: [
+        expect.objectContaining({
+          id: "dry_run",
+          defaultValue: { kind: "boolean", value: false },
+        }),
+      ],
+      sensitivity: {
+        sensitiveVariableNames: [],
+      },
+    });
+    expect(editedCommand?.variables.map((variable) => variable.name)).not.toContain(
+      "old_target",
+    );
+    expect(storedSnapshot.library.commands[1]).toMatchObject({
+      id: "command:test",
+      title: "Run tests",
+      commandTemplate: "pnpm test",
+    });
+    expect(result.stdout.join("\n")).not.toContain("SHOULD_NOT_PRINT_DEFAULT");
+    expect(result.stdout.join("\n")).not.toContain("target");
+  });
+
+  it("fails guided edit validation safely without mutating the selected command", async () => {
+    const storagePath = nextStorageFilePath("guided-failure");
+    const originalSnapshot = defineCommandLibraryStorageSnapshot({
+      library: defineCommandLibrary({
+        id: "library:team",
+        name: "Team command library",
+        commands: [
+          defineCommand({
+            id: "command:deploy",
+            title: "Deploy",
+            commandTemplate: "pnpm deploy",
+          }),
+        ],
+      }),
+    });
+    await saveCliCommandLibrary({ storagePath, snapshot: originalSnapshot });
+    const beforeFailure = await readFile(storagePath, "utf8");
+
+    const result = await createEditResult({
+      storagePath,
+      commandId: "command:deploy",
+      title: "Deploy invalid",
+      commandTemplate: "deploy {{target}}",
+      guidedDefinitions: {
+        variables: [
+          defineVariable({
+            name: "target",
+            prompt: variablePromptNotNeeded,
+          }),
+        ],
+      },
+    });
+    const afterFailure = await readFile(storagePath, "utf8");
+
+    expect(result).toMatchObject({
+      success: false,
+      commandName: "edit",
+      issueCode: "cli.edit.command.invalid",
+      stderr: expect.arrayContaining([
+        "Validation issue: command.variable.prompt.not_needed.default_missing",
+      ]),
+    });
+    expect(result.stderr.join("\n")).not.toContain("deploy {{target}}");
+    expect(afterFailure).toBe(beforeFailure);
+  });
+
+  it("preserves command id, unrelated commands, non-definition command metadata, library metadata, and storage policy", async () => {
     const storagePath = nextStorageFilePath("metadata");
     const workspace = defineWorkspace({
       id: "workspace:api",
@@ -268,7 +439,12 @@ describe("cli edit command", () => {
       ...beforeEdit.library.commands[0],
       title: "Deploy production",
       commandTemplate: "pnpm deploy production",
+      variables: [],
+      sensitivity: {
+        sensitiveVariableNames: [],
+      },
     });
+    expect(afterEdit.library.commands[0]).not.toHaveProperty("options");
     expect(afterEdit.library.commands[0]?.id).toBe("command:deploy");
     expect(afterEdit.library.commands[1]).toEqual(beforeEdit.library.commands[1]);
   });
@@ -351,6 +527,14 @@ describe("cli edit command", () => {
         "Updated command.",
         "Command ID: command:deploy",
         "Title: Deploy safely",
+        "Detected placeholders: 0",
+        "Variables: 0",
+        "Variable defaults: 0",
+        "Empty variable defaults: 0",
+        "Sensitive variables: 0",
+        "Options: 0",
+        "Boolean options: 0",
+        "Choice options: 0",
       ],
       stderr: [],
       exitCode: 0,

@@ -1,6 +1,7 @@
 import {
   defineCommand,
   defineCommandLibrary,
+  validateCommandRecord,
   validateCommandLibrary,
 } from "@commandary/core";
 import type {
@@ -14,12 +15,20 @@ import {
 } from "../storage/index.ts";
 import type { CliResult } from "../output/result.ts";
 import { cliFailure, cliSuccess } from "../output/result.ts";
+import {
+  createGuidedCommandDefinitionState,
+  createGuidedCommandDefinitionSummary,
+  definitionSummaryOutputLines,
+  safeValidationIssueLines,
+} from "./guided-definitions.ts";
+import type { GuidedCommandDefinitions } from "./guided-definitions.ts";
 
 export interface CreateAddResultInput {
   readonly storagePath?: string;
   readonly commandId?: string;
   readonly title?: string;
   readonly commandTemplate?: string;
+  readonly guidedDefinitions?: GuidedCommandDefinitions;
 }
 
 export const ADD_USAGE_OUTPUT =
@@ -42,11 +51,30 @@ export async function createAddResult(
     return storageFailureToCliResult(loadResult, "load");
   }
 
+  const guidedState = createGuidedCommandDefinitionState(
+    input.guidedDefinitions,
+  );
   const command = defineCommand({
     id: commandId,
     title,
     commandTemplate,
+    variables: guidedState.variables,
+    ...(guidedState.options === undefined ? {} : { options: guidedState.options }),
+    sensitivity: guidedState.sensitivity,
   });
+  const commandValidation = validateCommandRecord(command);
+
+  if (!commandValidation.valid) {
+    return cliFailure({
+      commandName: "add",
+      issueCode: "cli.add.command.invalid",
+      stderr: safeValidationIssueLines(
+        "Command definitions are not valid.",
+        commandValidation.issues,
+      ),
+    });
+  }
+
   const updatedLibrary = defineCommandLibrary({
     ...loadResult.value.library,
     commands: [...loadResult.value.library.commands, command],
@@ -92,6 +120,12 @@ export async function createAddResult(
     return storageFailureToCliResult(saveResult, "save");
   }
 
+  const definitionSummary = createGuidedCommandDefinitionSummary({
+    commandTemplate,
+    variables: guidedState.variables,
+    ...(guidedState.options === undefined ? {} : { options: guidedState.options }),
+  });
+
   return cliSuccess({
     commandName: "add",
     issueCode: "cli.add.ok",
@@ -99,6 +133,7 @@ export async function createAddResult(
       "Added command.",
       `Command ID: ${commandId}`,
       `Title: ${title}`,
+      ...definitionSummaryOutputLines(definitionSummary),
     ],
   });
 }
@@ -197,8 +232,12 @@ function validateAddInput(
   return undefined;
 }
 
-function inputFailureFree(input: CreateAddResultInput): Required<CreateAddResultInput> {
-  return input as Required<CreateAddResultInput>;
+function inputFailureFree(
+  input: CreateAddResultInput,
+): Required<Pick<CreateAddResultInput, "storagePath" | "commandId" | "title" | "commandTemplate">> {
+  return input as Required<
+    Pick<CreateAddResultInput, "storagePath" | "commandId" | "title" | "commandTemplate">
+  >;
 }
 
 function storageFailureToCliResult(

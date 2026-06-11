@@ -4,19 +4,34 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   CURRENT_COMMAND_LIBRARY_STORAGE_VERSION,
+  booleanOptionDefault,
+  choiceOptionDefault,
   defaultStorageSensitiveDataPolicy,
   defineBaselineEnvironment,
+  defineBooleanOption,
+  defineChoiceOption,
   defineCommandLibrary,
   defineCommandLibraryStorageSnapshot,
+  defineOptionChoice,
   defineEnvironmentSource,
   defineLocalStorageReference,
   defineTag,
+  defineVariable,
   defineWorkspace,
+  literalVariableDefault,
+  optionPromptNotNeeded,
+  sensitiveVariableMarker,
+  variablePromptNeeded,
+  variablePromptNotNeeded,
 } from "@commandary/core";
-import type { CommandLibraryStorageSnapshot } from "@commandary/core";
+import type {
+  CommandLibraryStorageSnapshot,
+  OptionDefinition,
+} from "@commandary/core";
 import {
   ADD_USAGE_OUTPUT,
   HELP_LINES,
+  createAddResult,
   createEmptyCliCommandLibrarySnapshot,
   initializeCliCommandLibrary,
   loadCliCommandLibrary,
@@ -73,6 +88,14 @@ describe("cli add command", () => {
         "Added command.",
         "Command ID: command:test",
         "Title: Run tests",
+        "Detected placeholders: 0",
+        "Variables: 0",
+        "Variable defaults: 0",
+        "Empty variable defaults: 0",
+        "Sensitive variables: 0",
+        "Options: 0",
+        "Boolean options: 0",
+        "Choice options: 0",
       ],
       stderr: [],
       exitCode: 0,
@@ -129,6 +152,320 @@ describe("cli add command", () => {
     expect(
       (await readStoredSnapshot(storagePath)).library.commands,
     ).toHaveLength(1);
+  });
+
+  it("adds guided variables, defaults, and boolean/choice options after shared validation", async () => {
+    const storagePath = nextStorageFilePath("guided-success");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const commandTemplate =
+      "deploy --target {{ target }} --token {{API_TOKEN}} --again {{target}}";
+    const result = await runCli(
+      [
+        "add",
+        storagePath,
+        "command:deploy",
+        "Deploy",
+        commandTemplate,
+      ],
+      {
+        guidedDefinitions: {
+          variables: [
+            defineVariable({
+              name: "target",
+              label: "Deploy target",
+              description: "Visible target value.",
+              defaultValue: literalVariableDefault("staging"),
+              prompt: variablePromptNeeded({ label: "Target" }),
+            }),
+            defineVariable({
+              name: "API_TOKEN",
+              sensitivity: sensitiveVariableMarker({ label: "Runtime token" }),
+              prompt: variablePromptNeeded({ label: "Token" }),
+            }),
+          ],
+          options: [
+            defineBooleanOption({
+              id: "dry_run",
+              defaultValue: booleanOptionDefault(false),
+              prompt: optionPromptNotNeeded,
+            }),
+            defineChoiceOption({
+              id: "region",
+              choices: [
+                defineOptionChoice({ id: "us_east" }),
+                defineOptionChoice({ id: "eu_west" }),
+              ],
+              defaultValue: choiceOptionDefault("us_east"),
+              prompt: optionPromptNotNeeded,
+            }),
+          ],
+        },
+      },
+    );
+    const storedCommand = (await readStoredSnapshot(storagePath)).library
+      .commands[0];
+    const output = result.stdout.join("\n");
+
+    expect(result).toEqual({
+      success: true,
+      commandName: "add",
+      issueCode: "cli.add.ok",
+      stdout: [
+        "Added command.",
+        "Command ID: command:deploy",
+        "Title: Deploy",
+        "Detected placeholders: 2",
+        "Variables: 2",
+        "Variable defaults: 1",
+        "Empty variable defaults: 0",
+        "Sensitive variables: 1",
+        "Options: 2",
+        "Boolean options: 1",
+        "Choice options: 1",
+      ],
+      stderr: [],
+      exitCode: 0,
+    });
+    expect(storedCommand).toMatchObject({
+      id: "command:deploy",
+      title: "Deploy",
+      variables: [
+        expect.objectContaining({
+          name: "target",
+          defaultValue: { kind: "literal", value: "staging" },
+        }),
+        expect.objectContaining({
+          name: "API_TOKEN",
+          sensitivity: { kind: "sensitive", label: "Runtime token" },
+        }),
+      ],
+      options: [
+        expect.objectContaining({
+          id: "dry_run",
+          defaultValue: { kind: "boolean", value: false },
+        }),
+        expect.objectContaining({
+          id: "region",
+          defaultValue: { kind: "choice", choiceId: "us_east" },
+        }),
+      ],
+      sensitivity: {
+        sensitiveVariableNames: ["API_TOKEN"],
+      },
+    });
+    expect(output).not.toContain("staging");
+    expect(output).not.toContain("Runtime token");
+    expect(output).not.toContain("API_TOKEN");
+    expect(output).not.toContain("commandTemplate");
+  });
+
+  it("preserves an explicit empty string default as distinct guided metadata", async () => {
+    const storagePath = nextStorageFilePath("guided-empty-default");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const result = await createAddResult({
+      storagePath,
+      commandId: "command:message",
+      title: "Message",
+      commandTemplate: "echo {{message}}",
+      guidedDefinitions: {
+        variables: [
+          defineVariable({
+            name: "message",
+            defaultValue: literalVariableDefault(""),
+            prompt: variablePromptNotNeeded,
+          }),
+        ],
+      },
+    });
+    const storedCommand = (await readStoredSnapshot(storagePath)).library
+      .commands[0];
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "add",
+      issueCode: "cli.add.ok",
+      stdout: expect.arrayContaining(["Empty variable defaults: 1"]),
+    });
+    expect(storedCommand?.variables[0]?.defaultValue).toEqual({
+      kind: "literal",
+      value: "",
+    });
+  });
+
+  it("fails guided add validation safely before saving invalid definitions", async () => {
+    const storagePath = nextStorageFilePath("guided-failures");
+    await initializeCliCommandLibrary({ storagePath });
+
+    const cases = [
+      {
+        name: "undefined-placeholder",
+        input: {
+          commandTemplate: "echo {{target}}",
+          guidedDefinitions: {},
+        },
+        validationCode: "command.template.variable.undefined",
+      },
+      {
+        name: "sensitive-literal-default",
+        input: {
+          commandTemplate: "echo {{token}}",
+          guidedDefinitions: {
+            variables: [
+              defineVariable({
+                name: "token",
+                defaultValue: literalVariableDefault(
+                  "SHOULD_NOT_PRINT_SECRET_DEFAULT",
+                ),
+                sensitivity: sensitiveVariableMarker(),
+                prompt: variablePromptNeeded(),
+              }),
+            ],
+          },
+        },
+        validationCode: "variable_default.sensitive_literal.unsupported",
+      },
+      {
+        name: "invalid-boolean-default",
+        input: {
+          commandTemplate: "echo ready",
+          guidedDefinitions: {
+            options: [
+              {
+                id: "watch",
+                type: "boolean",
+                sensitivity: { kind: "not-sensitive" },
+                prompt: { kind: "prompt-needed" },
+                defaultValue: {
+                  kind: "boolean",
+                  value: "false",
+                },
+              } as unknown as OptionDefinition,
+            ],
+          },
+        },
+        validationCode: "option_default.boolean.value.type",
+      },
+      {
+        name: "empty-choice-list",
+        input: {
+          commandTemplate: "echo ready",
+          guidedDefinitions: {
+            options: [
+              {
+                id: "scope",
+                type: "choice",
+                sensitivity: { kind: "not-sensitive" },
+                prompt: { kind: "prompt-needed" },
+                defaultValue: { kind: "not-provided" },
+                choices: [],
+              } as unknown as OptionDefinition,
+            ],
+          },
+        },
+        validationCode: "option.choices.empty",
+      },
+      {
+        name: "duplicate-choice-ids",
+        input: {
+          commandTemplate: "echo ready",
+          guidedDefinitions: {
+            options: [
+              {
+                id: "scope",
+                type: "choice",
+                sensitivity: { kind: "not-sensitive" },
+                prompt: { kind: "prompt-needed" },
+                defaultValue: { kind: "not-provided" },
+                choices: [{ id: "unit" }, { id: "unit" }],
+              } as unknown as OptionDefinition,
+            ],
+          },
+        },
+        validationCode: "option.choice.id.duplicate",
+      },
+      {
+        name: "invalid-choice-default",
+        input: {
+          commandTemplate: "echo ready",
+          guidedDefinitions: {
+            options: [
+              {
+                id: "scope",
+                type: "choice",
+                sensitivity: { kind: "not-sensitive" },
+                prompt: { kind: "prompt-needed" },
+                defaultValue: { kind: "choice", choiceId: "missing" },
+                choices: [{ id: "unit" }],
+              } as unknown as OptionDefinition,
+            ],
+          },
+        },
+        validationCode: "option_default.choice_id.unknown",
+      },
+      {
+        name: "not-needed-without-default",
+        input: {
+          commandTemplate: "echo {{target}}",
+          guidedDefinitions: {
+            variables: [
+              defineVariable({
+                name: "target",
+                prompt: variablePromptNotNeeded,
+              }),
+            ],
+          },
+        },
+        validationCode: "command.variable.prompt.not_needed.default_missing",
+      },
+      {
+        name: "duplicate-option-ids",
+        input: {
+          commandTemplate: "echo ready",
+          guidedDefinitions: {
+            options: [
+              defineBooleanOption({
+                id: "watch",
+                defaultValue: booleanOptionDefault(true),
+                prompt: optionPromptNotNeeded,
+              }),
+              defineBooleanOption({
+                id: "watch",
+                defaultValue: booleanOptionDefault(false),
+                prompt: optionPromptNotNeeded,
+              }),
+            ],
+          },
+        },
+        validationCode: "command.option.id.duplicate",
+      },
+    ] as const;
+
+    for (const { name, input, validationCode } of cases) {
+      const beforeFailure = await readFile(storagePath, "utf8");
+      const result = await createAddResult({
+        storagePath,
+        commandId: `command:${name}`,
+        title: `Failure ${name}`,
+        ...input,
+      });
+      const afterFailure = await readFile(storagePath, "utf8");
+
+      expect(result).toMatchObject({
+        success: false,
+        commandName: "add",
+        issueCode: "cli.add.command.invalid",
+        stderr: expect.arrayContaining([
+          `Validation issue: ${validationCode}`,
+        ]),
+      });
+      expect(result.stderr.join("\n")).not.toContain(
+        "SHOULD_NOT_PRINT_SECRET_DEFAULT",
+      );
+      expect(result.stderr.join("\n")).not.toContain(input.commandTemplate);
+      expect(afterFailure).toBe(beforeFailure);
+    }
   });
 
   it("preserves existing library metadata and storage policy", async () => {
