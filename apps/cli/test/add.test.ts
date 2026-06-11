@@ -158,45 +158,51 @@ describe("cli add command", () => {
     const storagePath = nextStorageFilePath("guided-success");
     await initializeCliCommandLibrary({ storagePath });
 
-    const result = await createAddResult({
-      storagePath,
-      commandId: "command:deploy",
-      title: "Deploy",
-      commandTemplate:
-        "deploy --target {{ target }} --token {{API_TOKEN}} --again {{target}}",
-      guidedDefinitions: {
-        variables: [
-          defineVariable({
-            name: "target",
-            label: "Deploy target",
-            description: "Visible target value.",
-            defaultValue: literalVariableDefault("staging"),
-            prompt: variablePromptNeeded({ label: "Target" }),
-          }),
-          defineVariable({
-            name: "API_TOKEN",
-            sensitivity: sensitiveVariableMarker({ label: "Runtime token" }),
-            prompt: variablePromptNeeded({ label: "Token" }),
-          }),
-        ],
-        options: [
-          defineBooleanOption({
-            id: "dry_run",
-            defaultValue: booleanOptionDefault(false),
-            prompt: optionPromptNotNeeded,
-          }),
-          defineChoiceOption({
-            id: "region",
-            choices: [
-              defineOptionChoice({ id: "us_east" }),
-              defineOptionChoice({ id: "eu_west" }),
-            ],
-            defaultValue: choiceOptionDefault("us_east"),
-            prompt: optionPromptNotNeeded,
-          }),
-        ],
+    const commandTemplate =
+      "deploy --target {{ target }} --token {{API_TOKEN}} --again {{target}}";
+    const result = await runCli(
+      [
+        "add",
+        storagePath,
+        "command:deploy",
+        "Deploy",
+        commandTemplate,
+      ],
+      {
+        guidedDefinitions: {
+          variables: [
+            defineVariable({
+              name: "target",
+              label: "Deploy target",
+              description: "Visible target value.",
+              defaultValue: literalVariableDefault("staging"),
+              prompt: variablePromptNeeded({ label: "Target" }),
+            }),
+            defineVariable({
+              name: "API_TOKEN",
+              sensitivity: sensitiveVariableMarker({ label: "Runtime token" }),
+              prompt: variablePromptNeeded({ label: "Token" }),
+            }),
+          ],
+          options: [
+            defineBooleanOption({
+              id: "dry_run",
+              defaultValue: booleanOptionDefault(false),
+              prompt: optionPromptNotNeeded,
+            }),
+            defineChoiceOption({
+              id: "region",
+              choices: [
+                defineOptionChoice({ id: "us_east" }),
+                defineOptionChoice({ id: "eu_west" }),
+              ],
+              defaultValue: choiceOptionDefault("us_east"),
+              prompt: optionPromptNotNeeded,
+            }),
+          ],
+        },
       },
-    });
+    );
     const storedCommand = (await readStoredSnapshot(storagePath)).library
       .commands[0];
     const output = result.stdout.join("\n");

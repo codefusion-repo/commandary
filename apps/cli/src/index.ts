@@ -7,6 +7,7 @@ export {
 } from "./cli.ts";
 export type {
   CliParseResult,
+  CliRouteContext,
   FailedCliParse,
   ParsedCliCommand,
   ParsedCliCommandName,

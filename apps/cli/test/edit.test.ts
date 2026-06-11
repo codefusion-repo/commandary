@@ -202,28 +202,33 @@ describe("cli edit command", () => {
       }),
     });
 
-    const result = await createEditResult({
-      storagePath,
-      commandId: "command:deploy",
-      title: "Deploy production",
-      commandTemplate: "deploy {{target}}",
-      guidedDefinitions: {
-        variables: [
-          defineVariable({
-            name: "target",
-            defaultValue: literalVariableDefault("SHOULD_NOT_PRINT_DEFAULT"),
-            prompt: variablePromptNotNeeded,
-          }),
-        ],
-        options: [
-          defineBooleanOption({
-            id: "dry_run",
-            defaultValue: booleanOptionDefault(false),
-            prompt: optionPromptNotNeeded,
-          }),
-        ],
+    const result = await runCli(
+      [
+        "edit",
+        storagePath,
+        "command:deploy",
+        "Deploy production",
+        "deploy {{target}}",
+      ],
+      {
+        guidedDefinitions: {
+          variables: [
+            defineVariable({
+              name: "target",
+              defaultValue: literalVariableDefault("SHOULD_NOT_PRINT_DEFAULT"),
+              prompt: variablePromptNotNeeded,
+            }),
+          ],
+          options: [
+            defineBooleanOption({
+              id: "dry_run",
+              defaultValue: booleanOptionDefault(false),
+              prompt: optionPromptNotNeeded,
+            }),
+          ],
+        },
       },
-    });
+    );
     const storedSnapshot = await readStoredSnapshot(storagePath);
     const editedCommand = storedSnapshot.library.commands[0];
 
