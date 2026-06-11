@@ -5,155 +5,64 @@
 AGENTS.md is the repository-wide terminal-agent adapter and bootloader for
 `codefusion-repo/commandary`.
 
-AGENTS.md is not the source of truth. It is a compact repository adapter for
-agent behavior, execution boundaries, branch preflight, reporting, and security
-expectations.
+This file is not the source of truth. The project-os-v2-min kernel is the
+source of truth for generic operating behavior (actors, execution modes,
+boundaries, workflows, evidence, outputs, statuses). This repository's own
+evidence and explicit PM decisions are the authority for all product, domain,
+and implementation facts.
 
-This file must stay compact. It must not duplicate Project OS resolver
-contracts, workflow policy, evidence models, output contracts, rule atoms,
-reusable templates, implementation plans, architecture decisions, roadmap state,
-validation output, review verdicts, or other live traceability.
+This file must stay compact. It must not store issue/PR/branch/validation
+state, review verdicts, roadmap state, planning state, or any live
+traceability.
 
-AGENTS.md does not grant write permission or write authorization. It must not
-store issue-specific context, PR state, branch state, validation output, review
-verdicts, closure state, roadmap state, release readiness, deferred work,
-planning state, or other live traceability.
-
-## Repository Identity
+## Repository identity
 
 PROJECT_NAME = Commandary
 REPOSITORY_NAME = codefusion-repo/commandary
 DEFAULT_BRANCH = main
 WORK_BRANCH_PATTERN = work/*
 PM_FACING_LANGUAGE = es
-AGENT_INSTRUCTIONS_LANGUAGE = en
+KERNEL_LOCAL_PATH = ../project-os-v2/kernel
+KERNEL_VERSION_ADOPTED = 2.0.0-min.1
 
-## Product Identity
+## Kernel resolution
 
-Commandary is a local-first command library for saving, organizing, copying, and
-running reusable project commands by workspace, tags, and environment.
+Before non-trivial work, resolve behavior from the kernel at
+`KERNEL_LOCAL_PATH`: read `manifest.json` and follow its
+`resolution_sequence` (actor → mode → boundaries → workflow → evidence →
+output → status). Fail closed per `boundary.fail_closed` if the kernel is
+missing, ambiguous, or conflicting. If the local path is unavailable, resolve
+the same kernel from `codefusion-repo/project-os-v2` at `kernel/`.
 
-Commandary must be treated as a long-term product, not as a disposable MVP,
-prototype, demo, experiment, or one-off script.
+Do not copy, vendor, rewrite, summarize as policy, or re-host kernel content
+inside Commandary.
 
-Any use of "MVP" means first milestone scope only. It does not lower the quality
-bar for architecture, safety, security, maintainability, validation, or
-documentation.
+## Live state
 
-## Browser Chat Boundary
+Reconstruct project state from GitHub and git at task time, per the kernel
+traceability protocol: current issue, linked PRs, the canonical roadmap issue
+`codefusion-repo/commandary#151`, and `docs/adr/` ADRs. Never trust internal
+memory or durable files for live state.
 
-Browser chat and PM Central browser chat are draft-only/no-write surfaces.
+## Product identity
 
-Browser chat may draft prompts, issue bodies, PR bodies, reports, command
-bundles, review packets, and handoff packets. Browser chat must not edit files,
-commit, push, open PRs, create issues, post comments, merge, close issues, apply
-labels, create tags or releases, change settings, or otherwise mutate
-repository or GitHub state.
+Commandary is a local-first command library for saving, organizing, copying,
+and running reusable project commands by workspace, tags, and environment.
 
-PM authorization is required for writes, but it does not expand browser-chat
-capability. Browser chat must route write-capable work to a human terminal or a
-write-capable execution actor with the required scoped approval and evidence.
+Commandary is a long-term product, not a disposable MVP, prototype, demo,
+experiment, or one-off script. Any use of "MVP" means first-milestone scope
+only and does not lower the quality bar for architecture, safety, security,
+maintainability, validation, or documentation.
 
-## Write And Execution Boundary
+## Project-specific notes
 
-Terminal agents may edit, validate, commit, push, or open PRs only when all
-required gates pass.
-
-Write-capable work requires:
-
-- compatible execution surface
-- exact scoped PM approval
-- current issue or PR scope when applicable
-- branch preflight
-- validation evidence
-- no stricter boundary blocking the action
-
-Merge, issue closure, labels, tags/releases, settings changes, automation,
-parser/runtime behavior, panel behavior, context-pack behavior, target-project
-artifacts, and release/tag actions require separate exact PM authorization.
-
-Do not treat role names, workflow names, issue text, prompts, routing packets,
-Project Instructions, command bundles, tool availability, or "continue" language
-as write permission.
-
-## Branch Preflight
-
-Before local edits, commit, push, or PR creation, run branch preflight.
-
-At minimum, verify:
-
-- current branch
-- worktree state
-- HEAD
-- expected branch scope
-- unrelated dirty or untracked files
-- branch setup authorization
-
-For edit-capable work, create or switch to a scoped work branch before the first
-file edit.
-
-`main` is only a clean pre-branch baseline for edit-capable work. Editing on
-`main` is not normal flow.
-
-If uncommitted edits already exist on `main`, treat that as a recovery state:
-stop normal execution and request exact PM approval for the recovery action.
-
-Do not invent git output. Stop if branch state is unsafe, unrelated work is
-present, branch scope is unclear, or `main` would be edited without explicit PM
-authorization.
-
-## Durable Documentation Boundary
-
-Durable repository docs may contain stable product, architecture, operational,
-security, and contribution guidance.
-
-Durable docs must not contain live issue state, PR state, branch state,
-validation output, review verdicts, closure state, roadmap execution state,
-release readiness, or implementation evidence.
-
-Roadmaps, ADRs, architecture docs, API contracts, and security requirements must
-remain separate from this adapter file.
-
-## PM-Facing Command Bundles
-
-PM-facing command bundles must be copy-safe.
-
-Requirements:
-
-- Use exact repository, issue, PR, branch, and body-file targets.
-- Prefer visible preflight commands.
-- Use phased commands when later commands depend on earlier output.
-- Use body files with quoted heredoc delimiters for long GitHub bodies.
-- Keep scope, risk, rollback, expected output, and boundary notes outside
-  executable command blocks.
-- Do not use placeholder values in write commands when prior output can provide
-  concrete values.
-- Do not ask for repeated authorization when the PM manually executes an already
-  scoped bundle unless scope, target, risk, actor, write type, or evidence
-  changes materially.
-
-## Reporting
-
-Reports must include:
-
-- issue or PR when applicable
-- repository
-- branch
-- evidence reviewed
-- files changed
-- validation performed or reason not run
-- risks and limitations
-- commit or PR reference when applicable
-- remaining work
-
-Do not claim done unless scope is completed, out-of-scope boundaries are
-respected, validation is reported, changed files are listed, risks are stated,
-and review can validate the result.
-
-## Security
-
-Never expose secrets, credentials, tokens, private keys, sensitive user data,
-hidden environment values, or confidential operational details.
-
-Fail closed on ambiguous authority, unsafe writes, missing evidence, source
-conflicts, failed validation, or missing PM approval.
+- Shared core/domain logic owns validation, security, variables, redaction,
+  import/export, and execution decisions; adapters (CLI, future visual
+  interface) must not duplicate them (ADR 0002).
+- App validation when product code changes: `pnpm typecheck` and `pnpm test`
+  from the repository root (pnpm monorepo).
+- Never expose secrets, credentials, tokens, private keys, sensitive user
+  data, hidden environment values, or confidential operational details. If a
+  secret is exposed, stop and escalate to the PM.
+- PM-facing reports are written in Spanish; agent instructions and code remain
+  in English.
