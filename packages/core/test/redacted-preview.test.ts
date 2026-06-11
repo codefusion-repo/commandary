@@ -357,6 +357,7 @@ describe("command redacted preview planning", () => {
       options: [
         defineChoiceOption({
           id: "test_scope",
+          prompt: optionPromptNeeded({ label: "Choose test scope" }),
           choices: [defineOptionChoice({ id: "unit" })],
         }),
       ],
@@ -382,6 +383,7 @@ describe("command redacted preview planning", () => {
       options: [
         defineChoiceOption({
           id: "deploy_environment",
+          prompt: optionPromptNeeded({ label: "Choose environment" }),
           choices: [defineOptionChoice({ id: "production" })],
         }),
       ],
@@ -421,9 +423,14 @@ describe("command redacted preview planning", () => {
     const result = planCommandRedactedPreview({ command });
 
     expect(result.status).toBe("blocked");
-    expect(result.broadSummary.issueCodes).toEqual([
-      "redacted_preview.option.type",
-    ]);
+    expect(result.broadSummary.issueCodes).toEqual(
+      expect.arrayContaining([
+        "option.type.type",
+        "option_prompt.type",
+        "option_sensitivity.type",
+        "redacted_preview.option.type",
+      ]),
+    );
     expect("detail" in result).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   isValidVariableName,
   validateVariableDefinition,
 } from "./variable.ts";
+import { isValidOptionId, validateOptionDefinition } from "./option.ts";
 import { validateWorkspaceAssociation } from "./workspace.ts";
 import {
   fieldPath,
@@ -194,6 +195,14 @@ export function validateCommandRecord(
       }),
     );
   }
+
+  const commandOptions = record["options"];
+  if (commandOptions !== undefined) {
+    issues.push(
+      ...validateCommandOptions(commandOptions, fieldPath(path, "options")),
+    );
+  }
+
   issues.push(
     ...validateCommandSensitivityMetadata(
       record["sensitivity"],
@@ -213,6 +222,64 @@ export function validateCommandRecord(
 
 export interface CommandRecordValidationOptions {
   readonly validateCliManagedVariables?: boolean;
+}
+
+function validateCommandOptions(
+  options: unknown,
+  path: string,
+): readonly ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!Array.isArray(options)) {
+    issues.push(
+      createValidationIssue({
+        code: "command.options.type",
+        path,
+        category: "option",
+        affectedKind: "option",
+        blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        message: "Command options must be an array when present.",
+      }),
+    );
+    return issues;
+  }
+
+  const optionIds = new Map<string, number>();
+
+  options.forEach((option, index) => {
+    const optionPath = indexPath(path, index);
+    issues.push(...validateOptionDefinition(option, optionPath).issues);
+
+    if (
+      !isRecord(option) ||
+      typeof option["id"] !== "string" ||
+      !isValidOptionId(option["id"])
+    ) {
+      return;
+    }
+
+    const optionId = option["id"];
+    const firstIndex = optionIds.get(optionId);
+    if (firstIndex === undefined) {
+      optionIds.set(optionId, index);
+      return;
+    }
+
+    issues.push(
+      createValidationIssue({
+        code: "command.option.id.duplicate",
+        path: fieldPath(optionPath, "id"),
+        category: "option",
+        affectedKind: "option",
+        affectedId: optionId,
+        blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+        safeToLog: false,
+        message:
+          "Option ids must be unique within a command. Duplicate option first appeared at an earlier index.",
+      }),
+    );
+  });
+
+  return issues;
 }
 
 function validateCommandTemplateVariableConsistency(input: {
