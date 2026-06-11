@@ -39,6 +39,10 @@ export type {
   VariableDefinitionValidationOptions,
 } from "./variable.ts";
 export {
+  isValidOptionId,
+  validateOptionDefinition,
+} from "./option.ts";
+export {
   validateSafetyClassification,
   validateSafetyMetadata,
   validateSafetyWarningMetadata,
