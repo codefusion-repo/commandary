@@ -2,7 +2,9 @@ import type {
   CommandLibrary,
   CommandLibraryStorageSnapshot,
   CommandRecord,
+  OptionDefinition,
   StorageResult,
+  VariableDefinition,
 } from "@commandary/core";
 import {
   createCommandMetadataDetail,
@@ -188,6 +190,7 @@ function createShowOutput(
       "Command template:",
       command.commandTemplate,
       ...createShowMetadataOutput(library, metadata.view),
+      ...createShowDefinitionOutput(command),
     ],
   };
 }
@@ -294,6 +297,213 @@ function createShowMetadataOutput(
   }
 
   return output;
+}
+
+function createShowDefinitionOutput(command: CommandRecord): readonly string[] {
+  const variables = command.variables;
+  const options = command.options ?? [];
+  const output = [
+    "Command definitions:",
+    ...createVariableDefinitionOutput(variables),
+    ...createOptionDefinitionOutput(options),
+  ];
+
+  return output;
+}
+
+function createVariableDefinitionOutput(
+  variables: readonly VariableDefinition[],
+): readonly string[] {
+  const output: string[] = [`Variables: ${variables.length}`];
+
+  if (variables.length === 0) {
+    return output;
+  }
+
+  const safeVariableNames = variables
+    .map((variable) => safeVariableNameForShow(variable))
+    .filter((name): name is string => name !== undefined);
+  const defaultSummary = summarizeVariableDefaults(variables);
+
+  output.push(
+    `Variable names: ${formatShownList(safeVariableNames)}`,
+    `Sensitive variables: ${
+      variables.filter((variable) => variable.sensitivity.kind === "sensitive")
+        .length
+    }`,
+    `Variables requiring prompt: ${
+      variables.filter((variable) => variable.prompt.kind === "prompt-needed")
+        .length
+    }`,
+    `Variables not needing prompt: ${
+      variables.filter((variable) => variable.prompt.kind === "not-needed")
+        .length
+    }`,
+    `Variable defaults: ${defaultSummary.provided} provided, ${defaultSummary.emptyString} empty string, ${defaultSummary.notProvided} not provided`,
+    "Variable details:",
+  );
+
+  for (const variable of variables) {
+    output.push(
+      `- ${safeVariableNameForShow(variable) ?? "[omitted]"}: type ${variable.type}; sensitivity ${variable.sensitivity.kind}; prompt ${variable.prompt.kind}; default ${variableDefaultState(variable)}`,
+    );
+  }
+
+  return output;
+}
+
+function createOptionDefinitionOutput(
+  options: readonly OptionDefinition[],
+): readonly string[] {
+  const output: string[] = [`Options: ${options.length}`];
+
+  if (options.length === 0) {
+    return output;
+  }
+
+  const safeOptionIds = options
+    .map((option) => safeOptionIdForShow(option))
+    .filter((id): id is string => id !== undefined);
+  const defaultSummary = summarizeOptionDefaults(options);
+
+  output.push(
+    `Option IDs: ${formatShownList(safeOptionIds)}`,
+    `Boolean options: ${
+      options.filter((option) => option.type === "boolean").length
+    }`,
+    `Choice options: ${
+      options.filter((option) => option.type === "choice").length
+    }`,
+    `Options requiring prompt: ${
+      options.filter((option) => option.prompt.kind === "prompt-needed").length
+    }`,
+    `Options not needing prompt: ${
+      options.filter((option) => option.prompt.kind === "not-needed").length
+    }`,
+    `Option defaults: ${defaultSummary.provided} provided, ${defaultSummary.notProvided} not provided, ${defaultSummary.falseBoolean} false boolean`,
+    "Option details:",
+  );
+
+  for (const option of options) {
+    output.push(
+      `- ${safeOptionIdForShow(option) ?? "[omitted]"}: type ${option.type}; prompt ${option.prompt.kind}; default ${optionDefaultState(option)}${optionChoiceCountOutput(option)}`,
+    );
+  }
+
+  return output;
+}
+
+function summarizeVariableDefaults(
+  variables: readonly VariableDefinition[],
+): {
+  readonly provided: number;
+  readonly emptyString: number;
+  readonly notProvided: number;
+} {
+  return {
+    provided: variables.filter((variable) =>
+      variable.defaultValue.kind === "literal"
+    ).length,
+    emptyString: variables.filter((variable) =>
+      variable.defaultValue.kind === "literal" &&
+      variable.defaultValue.value.length === 0
+    ).length,
+    notProvided: variables.filter((variable) =>
+      variable.defaultValue.kind === "not-provided"
+    ).length,
+  };
+}
+
+function summarizeOptionDefaults(
+  options: readonly OptionDefinition[],
+): {
+  readonly provided: number;
+  readonly notProvided: number;
+  readonly falseBoolean: number;
+} {
+  return {
+    provided: options.filter((option) =>
+      option.defaultValue.kind !== "not-provided"
+    ).length,
+    notProvided: options.filter((option) =>
+      option.defaultValue.kind === "not-provided"
+    ).length,
+    falseBoolean: options.filter((option) =>
+      option.defaultValue.kind === "boolean" && option.defaultValue.value === false
+    ).length,
+  };
+}
+
+function variableDefaultState(variable: VariableDefinition): string {
+  if (variable.defaultValue.kind === "not-provided") {
+    return "not provided";
+  }
+
+  if (variable.defaultValue.value.length === 0) {
+    return "empty string";
+  }
+
+  return "provided";
+}
+
+function optionDefaultState(option: OptionDefinition): string {
+  if (option.defaultValue.kind === "not-provided") {
+    return "not provided";
+  }
+
+  if (option.defaultValue.kind === "boolean") {
+    return option.defaultValue.value ? "true" : "false";
+  }
+
+  return "provided";
+}
+
+function optionChoiceCountOutput(option: OptionDefinition): string {
+  if (option.type !== "choice") {
+    return "";
+  }
+
+  return `; choices ${option.choices.length}`;
+}
+
+function safeVariableNameForShow(
+  variable: VariableDefinition,
+): string | undefined {
+  if (variable.sensitivity.kind === "sensitive") {
+    return undefined;
+  }
+
+  return isSafeDefinitionIdentifierForShow(variable.name)
+    ? variable.name
+    : undefined;
+}
+
+function safeOptionIdForShow(option: OptionDefinition): string | undefined {
+  return isSafeDefinitionIdentifierForShow(option.id) ? option.id : undefined;
+}
+
+function formatShownList(values: readonly string[]): string {
+  return values.length === 0 ? "none shown" : values.join(", ");
+}
+
+function isSafeDefinitionIdentifierForShow(identifier: string): boolean {
+  const normalized = identifier.trim().toLowerCase();
+  const sensitiveTerms = [
+    "secret",
+    "token",
+    "password",
+    "credential",
+    "private",
+    "api_key",
+    "apikey",
+    "key",
+  ];
+
+  return (
+    normalized.length > 0 &&
+    !/[\\/=\n\r]/u.test(identifier) &&
+    !sensitiveTerms.some((term) => normalized.includes(term))
+  );
 }
 
 function findWorkspaceView(

@@ -6,16 +6,24 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   CURRENT_COMMAND_LIBRARY_STORAGE_VERSION,
+  booleanOptionDefault,
+  choiceOptionDefault,
   defineBaselineEnvironment,
+  defineBooleanOption,
+  defineChoiceOption,
   defineCommand,
   defineCommandLibrary,
   defineCommandLibraryStorageSnapshot,
   defineEnvironmentSource,
+  defineOptionChoice,
   defineTag,
   defineVariable,
   defineWorkspace,
   literalVariableDefault,
+  optionPromptNeeded,
+  optionPromptNotNeeded,
   sensitiveVariableMarker,
+  variablePromptNotNeeded,
   variablePromptNeeded,
 } from "@commandary/core";
 import type { CommandLibraryStorageSnapshot } from "@commandary/core";
@@ -89,6 +97,9 @@ describe("cli show command", () => {
         "Command template:",
         commandTemplate,
         "Metadata: none",
+        "Command definitions:",
+        "Variables: 0",
+        "Options: 0",
       ],
       stderr: [],
       exitCode: 0,
@@ -124,6 +135,9 @@ describe("cli show command", () => {
         "Command template:",
         "pnpm test",
         "Metadata: none",
+        "Command definitions:",
+        "Variables: 0",
+        "Options: 0",
       ],
       stderr: [],
       exitCode: 0,
@@ -255,6 +269,16 @@ describe("cli show command", () => {
         "Environment source kind: user-provided",
         "Environment source label: Manual production source",
         "Metadata context: display only; show does not enforce run safety or read or resolve environment/source values.",
+        "Command definitions:",
+        "Variables: 1",
+        "Variable names: none shown",
+        "Sensitive variables: 1",
+        "Variables requiring prompt: 1",
+        "Variables not needing prompt: 0",
+        "Variable defaults: 1 provided, 0 empty string, 0 not provided",
+        "Variable details:",
+        "- [omitted]: type text; sensitivity sensitive; prompt prompt-needed; default provided",
+        "Options: 0",
       ],
       stderr: [],
       exitCode: 0,
@@ -522,10 +546,251 @@ describe("cli show command", () => {
         "Command template:",
         "pnpm deploy",
         "Metadata: none",
+        "Command definitions:",
+        "Variables: 0",
+        "Options: 0",
       ],
       stderr: [],
       exitCode: 0,
     });
+  });
+
+  it("prints no variable or option metadata counts for commands without guided definitions", async () => {
+    const storagePath = nextStorageFilePath("no-definitions");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:test",
+              title: "Run tests",
+              commandTemplate: "pnpm test",
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:test"]);
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toEqual(
+      expect.arrayContaining([
+        "Command definitions:",
+        "Variables: 0",
+        "Options: 0",
+      ]),
+    );
+  });
+
+  it("prints safe command-local variable metadata without raw default values", async () => {
+    const storagePath = nextStorageFilePath("variable-definitions");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:deploy",
+              title: "Deploy",
+              commandTemplate: "deploy --from saved-template",
+              variables: [
+                defineVariable({
+                  name: "target",
+                  defaultValue: literalVariableDefault(
+                    "SHOULD_NOT_PRINT_DEFAULT_VALUE",
+                  ),
+                  prompt: variablePromptNotNeeded,
+                }),
+                defineVariable({
+                  name: "message",
+                  defaultValue: literalVariableDefault(""),
+                  prompt: variablePromptNotNeeded,
+                }),
+                defineVariable({
+                  name: "API_TOKEN",
+                  sensitivity: sensitiveVariableMarker({
+                    label: "SHOULD_NOT_PRINT_SECRET_LABEL",
+                  }),
+                  prompt: variablePromptNeeded({
+                    label: "SHOULD_NOT_PRINT_PROMPT_LABEL",
+                  }),
+                }),
+              ],
+              sensitivity: {
+                sensitiveVariableNames: ["API_TOKEN"],
+              },
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:deploy"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toEqual(
+      expect.arrayContaining([
+        "Variables: 3",
+        "Variable names: target, message",
+        "Sensitive variables: 1",
+        "Variables requiring prompt: 1",
+        "Variables not needing prompt: 2",
+        "Variable defaults: 2 provided, 1 empty string, 1 not provided",
+        "- target: type text; sensitivity not-sensitive; prompt not-needed; default provided",
+        "- message: type text; sensitivity not-sensitive; prompt not-needed; default empty string",
+        "- [omitted]: type text; sensitivity sensitive; prompt prompt-needed; default not provided",
+      ]),
+    );
+    [
+      "SHOULD_NOT_PRINT_DEFAULT_VALUE",
+      "SHOULD_NOT_PRINT_SECRET_LABEL",
+      "SHOULD_NOT_PRINT_PROMPT_LABEL",
+      "API_TOKEN",
+      "sensitiveVariableNames",
+      "{",
+      "}",
+    ].forEach((forbiddenOutput) => {
+      expect(outputText).not.toContain(forbiddenOutput);
+    });
+  });
+
+  it("prints boolean and choice option metadata without rendering payload values", async () => {
+    const storagePath = nextStorageFilePath("option-definitions");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:test",
+              title: "Run tests",
+              commandTemplate: "pnpm test",
+              options: [
+                defineBooleanOption({
+                  id: "dry_run",
+                  defaultValue: booleanOptionDefault(false),
+                  prompt: optionPromptNotNeeded,
+                }),
+                defineChoiceOption({
+                  id: "test_scope",
+                  choices: [
+                    defineOptionChoice({ id: "unit" }),
+                    defineOptionChoice({ id: "integration" }),
+                  ],
+                  defaultValue: choiceOptionDefault("integration"),
+                  prompt: optionPromptNeeded({ label: "SHOULD_NOT_PRINT_LABEL" }),
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:test"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toEqual(
+      expect.arrayContaining([
+        "Options: 2",
+        "Option IDs: dry_run, test_scope",
+        "Boolean options: 1",
+        "Choice options: 1",
+        "Options requiring prompt: 1",
+        "Options not needing prompt: 1",
+        "Option defaults: 2 provided, 0 not provided, 1 false boolean",
+        "- dry_run: type boolean; prompt not-needed; default false",
+        "- test_scope: type choice; prompt prompt-needed; default provided; choices 2",
+      ]),
+    );
+    expect(outputText).not.toContain("integration");
+    expect(outputText).not.toContain("unit");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_LABEL");
+    expect(outputText).not.toContain("choices:");
+    expect(outputText).not.toContain("{");
+    expect(outputText).not.toContain("}");
+  });
+
+  it("omits sensitive-looking variable names and option ids from shown id lists", async () => {
+    const storagePath = nextStorageFilePath("sensitive-looking-identifiers");
+    await saveCliCommandLibrary({
+      storagePath,
+      snapshot: defineCommandLibraryStorageSnapshot({
+        library: defineCommandLibrary({
+          id: "library:team",
+          name: "Team command library",
+          commands: [
+            defineCommand({
+              id: "command:secretish",
+              title: "Secretish",
+              commandTemplate: "echo ready",
+              variables: [
+                defineVariable({
+                  name: "api_key",
+                  defaultValue: literalVariableDefault(
+                    "SHOULD_NOT_PRINT_API_KEY_DEFAULT",
+                  ),
+                  prompt: variablePromptNotNeeded,
+                }),
+              ],
+              options: [
+                defineBooleanOption({
+                  id: "private_mode",
+                  defaultValue: booleanOptionDefault(true),
+                  prompt: optionPromptNotNeeded,
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+    });
+
+    const result = await runCli(["show", storagePath, "command:secretish"]);
+    const outputText = result.stdout.join("\n");
+
+    expect(result).toMatchObject({
+      success: true,
+      commandName: "show",
+      issueCode: "cli.show.ok",
+      exitCode: 0,
+    });
+    expect(result.stdout).toEqual(
+      expect.arrayContaining([
+        "Variable names: none shown",
+        "- [omitted]: type text; sensitivity not-sensitive; prompt not-needed; default provided",
+        "Option IDs: none shown",
+        "- [omitted]: type boolean; prompt not-needed; default true",
+      ]),
+    );
+    expect(outputText).not.toContain("api_key");
+    expect(outputText).not.toContain("private_mode");
+    expect(outputText).not.toContain("SHOULD_NOT_PRINT_API_KEY_DEFAULT");
   });
 
   it("fails safely when selected command metadata references missing targets", async () => {
