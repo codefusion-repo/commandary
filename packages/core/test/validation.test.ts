@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   associateWorkspace,
+  booleanOptionDefault,
+  choiceOptionDefault,
   defineBaselineEnvironment,
+  defineBooleanOption,
+  defineChoiceOption,
   defineCommand,
   defineCommandLibrary,
   defineCommandSensitivityMetadata,
@@ -11,6 +15,7 @@ import {
   defineEnvironmentSource,
   defineImportExportBundlePlaceholder,
   defineLocalStorageReference,
+  defineOptionChoice,
   defineRunIntent,
   defineSafetyClassification,
   defineSafetyMetadata,
@@ -19,6 +24,7 @@ import {
   defineWorkspace,
   literalVariableDefault,
   mergeValidationResults,
+  optionPromptNeeded,
   sensitiveVariableMarker,
   validateCommandLibrary,
   validateCommandRecord,
@@ -27,6 +33,7 @@ import {
   validateEnvironmentSource,
   validateImportExportBundlePlaceholder,
   validateLocalStorageReference,
+  validateOptionDefinition,
   validateRunIntent,
   validateSafetyMetadata,
   validateTag,
@@ -62,6 +69,19 @@ function buildValidFixtures() {
     sensitivity: sensitiveVariableMarker({ label: "prompted at runtime" }),
     prompt: variablePromptNeeded({ label: "Runtime credential" }),
   });
+  const watchOption = defineBooleanOption({
+    id: "watch_mode",
+    prompt: optionPromptNeeded({ label: "Enable watch mode?" }),
+    defaultValue: booleanOptionDefault(false),
+  });
+  const scopeOption = defineChoiceOption({
+    id: "test_scope",
+    choices: [
+      defineOptionChoice({ id: "unit", label: "Unit" }),
+      defineOptionChoice({ id: "smoke", label: "Smoke" }),
+    ],
+    defaultValue: choiceOptionDefault("smoke"),
+  });
   const safety = defineSafetyMetadata({
     classification: defineSafetyClassification({
       riskLevel: "unclassified",
@@ -83,6 +103,7 @@ function buildValidFixtures() {
     environment,
     environmentSource,
     variables: [filterVariable, runtimeCredentialVariable],
+    options: [watchOption, scopeOption],
     sensitivity: defineCommandSensitivityMetadata({
       sensitiveVariableNames: [runtimeCredentialVariable.name],
     }),
@@ -116,8 +137,10 @@ function buildValidFixtures() {
     library,
     localStorage,
     runtimeCredentialVariable,
+    scopeOption,
     safety,
     tag,
+    watchOption,
     workspace,
   };
 }
@@ -466,6 +489,183 @@ describe("core validation model", () => {
     );
     expect(promptNeededWithDefault.valid).toBe(true);
     expect(escapedLiteral.valid).toBe(true);
+  });
+
+  it("validates command-local option definitions, defaults, and prompt requirements", () => {
+    const unsafeDefault = "RAW_OPTION_DEFAULT_SENTINEL_SHOULD_NOT_LEAK";
+    const explicitFalseBoolean = validateOptionDefinition(
+      defineBooleanOption({
+        id: "watch_mode",
+        defaultValue: booleanOptionDefault(false),
+      }),
+    );
+    const invalidBooleanDefault = validateOptionDefinition({
+      id: "watch_mode",
+      type: "boolean",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+      defaultValue: { kind: "boolean", value: unsafeDefault },
+    });
+    const missingBooleanDefault = validateOptionDefinition({
+      id: "watch_mode",
+      type: "boolean",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+      defaultValue: { kind: "not-provided" },
+    });
+    const invalidPrompt = validateOptionDefinition({
+      id: "watch_mode",
+      type: "boolean",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "always" },
+      defaultValue: { kind: "boolean", value: true },
+    });
+    const emptyChoices = validateOptionDefinition({
+      id: "test_scope",
+      type: "choice",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "prompt-needed" },
+      defaultValue: { kind: "not-provided" },
+      choices: [],
+    });
+    const duplicateChoiceIds = validateOptionDefinition({
+      id: "test_scope",
+      type: "choice",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "prompt-needed" },
+      defaultValue: { kind: "not-provided" },
+      choices: [{ id: "unit" }, { id: "unit" }],
+    });
+    const missingChoiceDefault = validateOptionDefinition({
+      id: "test_scope",
+      type: "choice",
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+      defaultValue: { kind: "choice", choiceId: "integration" },
+      choices: [{ id: "unit" }],
+    });
+    const duplicateOptions = validateCommandRecord(
+      defineCommand({
+        id: "command:duplicate-options",
+        title: "Duplicate options",
+        commandTemplate: "pnpm test",
+        options: [
+          defineBooleanOption({
+            id: "watch_mode",
+            defaultValue: booleanOptionDefault(false),
+          }),
+          defineBooleanOption({
+            id: "watch_mode",
+            defaultValue: booleanOptionDefault(true),
+          }),
+        ],
+      }),
+    );
+    const invalidOptionLibrary = validateCommandLibrary({
+      ...buildValidFixtures().library,
+      commands: [
+        {
+          ...buildValidFixtures().command,
+          options: [
+            {
+              id: "bad-option",
+              type: "boolean",
+              sensitivity: { kind: "not-sensitive" },
+              prompt: { kind: "not-needed" },
+              defaultValue: { kind: "not-provided" },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(explicitFalseBoolean.valid).toBe(true);
+    expect(invalidBooleanDefault.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option_default.boolean.value.type",
+          path: "$.defaultValue.value",
+          category: "default",
+          affectedKind: "option",
+          affectedId: "watch_mode",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(missingBooleanDefault.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option.prompt.not_needed.default_missing",
+          path: "$.defaultValue",
+          category: "promptRequirement",
+          affectedId: "watch_mode",
+        }),
+      ]),
+    );
+    expect(invalidPrompt.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option_prompt.kind.unsupported",
+          path: "$.prompt.kind",
+          category: "promptRequirement",
+          affectedKind: "option",
+          affectedId: "watch_mode",
+        }),
+      ]),
+    );
+    expect(emptyChoices.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option.choices.empty",
+          path: "$.choices",
+          affectedId: "test_scope",
+        }),
+      ]),
+    );
+    expect(duplicateChoiceIds.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option.choice.id.duplicate",
+          path: "$.choices[1].id",
+          affectedKind: "choice",
+          affectedId: "unit",
+        }),
+      ]),
+    );
+    expect(missingChoiceDefault.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option_default.choice_id.unknown",
+          path: "$.defaultValue.choiceId",
+          category: "default",
+          affectedKind: "option",
+          affectedId: "test_scope",
+        }),
+      ]),
+    );
+    expect(duplicateOptions.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.option.id.duplicate",
+          path: "$.options[1].id",
+          affectedId: "watch_mode",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(invalidOptionLibrary.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "option.id.format",
+          path: "$.commands[0].options[0].id",
+          affectedId: "bad-option",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(JSON.stringify(invalidBooleanDefault.issues)).not.toContain(
+      unsafeDefault,
+    );
   });
 
   it("validates command records without shell parsing, risk detection, or variable resolution", () => {
