@@ -1,5 +1,7 @@
 import {
+  defineCommand,
   defineCommandLibrary,
+  validateCommandRecord,
   validateCommandLibrary,
 } from "@commandary/core";
 import type {
@@ -13,12 +15,20 @@ import {
 } from "../storage/index.ts";
 import type { CliResult } from "../output/result.ts";
 import { cliFailure, cliSuccess } from "../output/result.ts";
+import {
+  createGuidedCommandDefinitionState,
+  createGuidedCommandDefinitionSummary,
+  definitionSummaryOutputLines,
+  safeValidationIssueLines,
+} from "./guided-definitions.ts";
+import type { GuidedCommandDefinitions } from "./guided-definitions.ts";
 
 export interface CreateEditResultInput {
   readonly storagePath?: string;
   readonly commandId?: string;
   readonly title?: string;
   readonly commandTemplate?: string;
+  readonly guidedDefinitions?: GuidedCommandDefinitions;
 }
 
 export const EDIT_USAGE_OUTPUT =
@@ -56,16 +66,50 @@ export async function createEditResult(
     });
   }
 
+  const guidedState = createGuidedCommandDefinitionState(
+    input.guidedDefinitions,
+  );
+  const selectedCommand = loadResult.value.library.commands[selectedCommandIndex];
+  if (selectedCommand === undefined) {
+    return cliFailure({
+      commandName: "edit",
+      issueCode: "cli.edit.command.not-found",
+      stderr: [
+        "Command ID was not found in the command library.",
+        "Edit requires an explicit command id from the selected library.",
+      ],
+    });
+  }
+
+  const selectedCommandWithoutOptions = { ...selectedCommand };
+  delete selectedCommandWithoutOptions.options;
+  const updatedCommand = defineCommand({
+    ...selectedCommandWithoutOptions,
+    title,
+    commandTemplate,
+    variables: guidedState.variables,
+    ...(guidedState.options === undefined
+      ? {}
+      : { options: guidedState.options }),
+    sensitivity: guidedState.sensitivity,
+  });
+  const commandValidation = validateCommandRecord(updatedCommand);
+
+  if (!commandValidation.valid) {
+    return cliFailure({
+      commandName: "edit",
+      issueCode: "cli.edit.command.invalid",
+      stderr: safeValidationIssueLines(
+        "Command definitions are not valid.",
+        commandValidation.issues,
+      ),
+    });
+  }
+
   const updatedLibrary = defineCommandLibrary({
     ...loadResult.value.library,
     commands: loadResult.value.library.commands.map((command, index) =>
-      index === selectedCommandIndex
-        ? {
-            ...command,
-            title,
-            commandTemplate,
-          }
-        : command
+      index === selectedCommandIndex ? updatedCommand : command
     ),
   });
   const libraryValidation = validateCommandLibrary(updatedLibrary);
@@ -94,6 +138,12 @@ export async function createEditResult(
     return storageFailureToCliResult(saveResult, "save");
   }
 
+  const definitionSummary = createGuidedCommandDefinitionSummary({
+    commandTemplate,
+    variables: guidedState.variables,
+    ...(guidedState.options === undefined ? {} : { options: guidedState.options }),
+  });
+
   return cliSuccess({
     commandName: "edit",
     issueCode: "cli.edit.ok",
@@ -101,6 +151,7 @@ export async function createEditResult(
       "Updated command.",
       `Command ID: ${commandId}`,
       `Title: ${title}`,
+      ...definitionSummaryOutputLines(definitionSummary),
     ],
   });
 }
@@ -227,8 +278,10 @@ function validateEditInput(
 
 function inputFailureFree(
   input: CreateEditResultInput,
-): Required<CreateEditResultInput> {
-  return input as Required<CreateEditResultInput>;
+): Required<Pick<CreateEditResultInput, "storagePath" | "commandId" | "title" | "commandTemplate">> {
+  return input as Required<
+    Pick<CreateEditResultInput, "storagePath" | "commandId" | "title" | "commandTemplate">
+  >;
 }
 
 function storageFailureToCliResult(

@@ -13,6 +13,7 @@ import { createShowResult } from "./commands/show.ts";
 import { createTagResult } from "./commands/tag.ts";
 import { createVersionResult } from "./commands/version.ts";
 import { createWorkspaceResult } from "./commands/workspace.ts";
+import type { GuidedCommandDefinitions } from "./commands/guided-definitions.ts";
 import type {
   CliCommandName,
   CliFailureIssueCode,
@@ -74,6 +75,10 @@ export interface ParsedCliCommand {
   readonly workspaceSubcommand?: string;
   readonly workspaceId?: string;
   readonly workspaceName?: string;
+}
+
+export interface CliRouteContext {
+  readonly guidedDefinitions?: GuidedCommandDefinitions;
 }
 
 export interface FailedCliParse {
@@ -219,12 +224,16 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
   });
 }
 
-export async function runCli(argv: readonly string[]): Promise<CliResult> {
-  return routeCliCommand(parseCliArguments(argv));
+export async function runCli(
+  argv: readonly string[],
+  context: CliRouteContext = {},
+): Promise<CliResult> {
+  return routeCliCommand(parseCliArguments(argv), context);
 }
 
 export async function routeCliCommand(
   parsed: CliParseResult,
+  context: CliRouteContext = {},
 ): Promise<CliResult> {
   if (!parsed.ok) {
     return cliFailure({
@@ -251,6 +260,9 @@ export async function routeCliCommand(
         ...(parsed.commandTemplate === undefined
           ? {}
           : { commandTemplate: parsed.commandTemplate }),
+        ...(context.guidedDefinitions === undefined
+          ? {}
+          : { guidedDefinitions: context.guidedDefinitions }),
       });
     case "delete":
       return createDeleteResult({
@@ -273,6 +285,9 @@ export async function routeCliCommand(
         ...(parsed.commandTemplate === undefined
           ? {}
           : { commandTemplate: parsed.commandTemplate }),
+        ...(context.guidedDefinitions === undefined
+          ? {}
+          : { guidedDefinitions: context.guidedDefinitions }),
       });
     case "environment":
       return createEnvironmentResult({
