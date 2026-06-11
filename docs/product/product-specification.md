@@ -745,7 +745,9 @@ The current CLI foundation supports:
 - `show <storage-path> <command-id>` to read an initialized command-library
   storage snapshot from an explicit caller-provided file path and print one
   selected command's id, title, command template, and safe selected-command
-  metadata detail or deterministic `Metadata: none`.
+  metadata detail or deterministic `Metadata: none`, plus safe command-local
+  variable, option, prompt requirement, sensitivity, and default-state
+  metadata summaries.
 
 The implemented `list`, `search`, and `show` flows are read-only. The
 implemented list/search metadata filters support one filter per invocation and
@@ -909,10 +911,9 @@ default storage path, read an environment variable for a storage path, print
 full command content in inspect output, print command templates in normal add
 success output, print command templates or other command detail in list or
 search output, use command templates or metadata fields as search query targets
-beyond command id/title,
-print variable/default metadata, raw environment values, raw
-environment-source values, env file contents, or unrelated command metadata in
-show output, print command templates in normal edit or delete success output,
+beyond command id/title, print raw variable/default values, raw environment
+values, raw environment-source values, env file contents, or unrelated command
+metadata in show output, print command templates in normal edit or delete success output,
 print command templates or workspace context in workspace metadata output,
 print command templates or unrelated command details in tag metadata output,
 print command templates, raw environment values, raw environment-source values,

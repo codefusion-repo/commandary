@@ -492,10 +492,12 @@ terminal report.
   behavior remain unimplemented.
 - Confirm `show <storage-path> <command-id>` is read-only, preserves selected
   command template output, prints safe selected-command metadata detail or
-  deterministic `Metadata: none`, and does not print unrelated command details,
-  variable/default metadata, raw environment values, raw environment-source
-  values, env file contents, hidden paths, secrets, raw JSON, storage snapshots,
-  validation objects, or imply run safety enforcement or value resolution.
+  deterministic `Metadata: none`, prints safe command-local variable,
+  option, prompt requirement, sensitivity, and default-state metadata
+  summaries, and does not print unrelated command details, raw variable/default
+  values, raw environment values, raw environment-source values, env file
+  contents, hidden paths, secrets, raw JSON, storage snapshots, validation
+  objects, or imply run safety enforcement or value resolution.
 - Confirm `show` does not change its selected-command detail behavior, does not
   change `list` or `search` workspace filter behavior, does not collect
   metadata through `add` or `edit`, and does not add copy, run, shell
