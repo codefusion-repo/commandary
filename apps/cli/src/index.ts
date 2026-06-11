@@ -18,6 +18,7 @@ export {
   createAddResult,
 } from "./commands/add.ts";
 export type { CreateAddResultInput } from "./commands/add.ts";
+export type { GuidedCommandDefinitions } from "./commands/guided-definitions.ts";
 export {
   DELETE_USAGE_OUTPUT,
   createDeleteResult,
