@@ -2,7 +2,11 @@
 
 ## Status
 
-Proposed
+Accepted for Commandary planning and implementation boundary purposes.
+
+Decision recorded by PM on 2026-06-11 in commandary#152. This ADR remains a
+boundary decision only; it does not authorize dynamic selection adapter
+implementation or any runtime behavior.
 
 ## Context
 
