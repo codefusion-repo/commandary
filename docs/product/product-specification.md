@@ -379,9 +379,10 @@ Variable types to consider include:
 This specification does not lock a final schema for these concepts. The
 existing implementation models variable definitions, literal defaults,
 sensitivity markers, prompt requirements, placeholder extraction, redacted
-previews, and explicit materialization modes. Future implementation may expand
-the shared core/domain model to cover option definitions, secret-reference
-defaults, and dynamic choice planning.
+preview planning, explicit materialization modes, and a CLI `preview` route
+that shows safe broad planning status for one saved command. Future
+implementation may expand the shared core/domain model to cover
+secret-reference defaults and dynamic choice planning.
 
 Defaults:
 
@@ -533,6 +534,13 @@ copy/run behavior.
 ## 14. Assisted Copy and Run Behavior
 
 Copy and run are separate product intents.
+
+The current CLI can show redacted preview planning status for one saved command
+with `cmdry preview <storage-path> <command-id>`. This route is read-only broad
+planning output: it reports status, counts, unresolved prompts, redaction
+counts, and blocking issue codes, but it does not copy, run, invoke a shell,
+access the clipboard, read environment values, read env files, or print a
+materialized command payload.
 
 Future copy behavior:
 
