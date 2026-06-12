@@ -127,7 +127,7 @@ The command matrix names existing commands only.
 | `pnpm test` | Run tests across workspace packages. | Package-local tests complete through the root recursive test script. | Command run, package summary, and any failing test names if failure occurs. |
 | `pnpm --filter @commandary/core test` | Run shared core package tests. | Core domain, validation, safety, variables, storage contracts, and import/export tests complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/core typecheck` | Run shared core package TypeScript validation. | Core package TypeScript checks complete. | Command run and summarized result. |
-| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, environment source create/list/show, command workspace association, command tag association, command environment association, and core dependency boundary. | Command run and summarized result. |
+| `pnpm --filter @commandary/cli test` | Run CLI package tests. | CLI foundation tests complete for help, version, parser failure, output, storage commands, command CRUD/search/show/preview, pack inspection, workspace metadata CRUD, tag metadata CRUD, environment metadata CRUD, environment source create/list/show, command workspace association, command tag association, command environment association, and core dependency boundary. | Command run and summarized result. |
 | `pnpm --filter @commandary/cli typecheck` | Run CLI package TypeScript validation. | CLI package TypeScript checks complete. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node test` | Run Node storage adapter tests. | Storage-node tests complete for adapter contract, round trip, missing file, invalid JSON, unsupported version, and sensitivity handling. | Command run and summarized result. |
 | `pnpm --filter @commandary/storage-node typecheck` | Run Node storage adapter package TypeScript validation. | Storage-node package TypeScript checks complete. | Command run and summarized result. |
@@ -196,6 +196,19 @@ terminal report.
   explicitly requested.
 - Confirm variable resolution does not read `process.env`, prompt users, parse
   shells, access storage, access the clipboard, or call filesystem APIs.
+
+### CLI Redacted Preview Planning
+
+- Confirm `cmdry preview <storage-path> <command-id>` requires an explicit
+  storage path and command id.
+- Confirm preview output reports only broad planning status, counts, unresolved
+  prompts, redaction counts, and safe blocking issue codes.
+- Confirm preview output does not print raw defaults, prompt values, sensitive
+  values, option selections, command templates, rendered commands, storage JSON,
+  environment values, env-file contents, shell payloads, or clipboard payloads.
+- Confirm preview is read-only and does not mutate the selected storage file.
+- Confirm unresolved prompts are reported as planning state and do not start an
+  interactive prompt runner.
 
 ### Storage Contracts
 

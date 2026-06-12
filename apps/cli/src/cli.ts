@@ -8,12 +8,14 @@ import { createInitResult } from "./commands/init.ts";
 import { createInspectResult } from "./commands/inspect.ts";
 import { createListResult } from "./commands/list.ts";
 import { createPackResult } from "./commands/pack.ts";
+import { createPreviewResult } from "./commands/preview.ts";
 import { createSearchResult } from "./commands/search.ts";
 import { createShowResult } from "./commands/show.ts";
 import { createTagResult } from "./commands/tag.ts";
 import { createVersionResult } from "./commands/version.ts";
 import { createWorkspaceResult } from "./commands/workspace.ts";
 import type { GuidedCommandDefinitions } from "./commands/guided-definitions.ts";
+import type { PreviewPlanningContext } from "./commands/preview.ts";
 import type {
   CliCommandName,
   CliFailureIssueCode,
@@ -32,6 +34,7 @@ export type ParsedCliCommandName =
   | "inspect"
   | "list"
   | "pack"
+  | "preview"
   | "search"
   | "show"
   | "tag"
@@ -79,6 +82,7 @@ export interface ParsedCliCommand {
 
 export interface CliRouteContext {
   readonly guidedDefinitions?: GuidedCommandDefinitions;
+  readonly previewPlanning?: PreviewPlanningContext;
 }
 
 export interface FailedCliParse {
@@ -116,6 +120,7 @@ const AVAILABLE_COMMANDS = [
   "inspect",
   "list",
   "pack",
+  "preview",
   "search",
   "show",
   "tag",
@@ -172,6 +177,10 @@ export function parseCliArguments(argv: readonly string[]): CliParseResult {
 
     if (firstArgument === "pack") {
       return parsePackCommand(remainingArguments, rawArguments);
+    }
+
+    if (firstArgument === "preview") {
+      return parsePreviewCommand(remainingArguments, rawArguments);
     }
 
     if (firstArgument === "tag") {
@@ -352,6 +361,18 @@ export async function routeCliCommand(
           ? {}
           : { subcommand: parsed.packSubcommand }),
         ...(parsed.packPath === undefined ? {} : { packPath: parsed.packPath }),
+      });
+    case "preview":
+      return createPreviewResult({
+        ...(parsed.storagePath === undefined
+          ? {}
+          : { storagePath: parsed.storagePath }),
+        ...(parsed.commandId === undefined
+          ? {}
+          : { commandId: parsed.commandId }),
+        ...(context.previewPlanning === undefined
+          ? {}
+          : { planningContext: context.previewPlanning }),
       });
     case "search":
       return createSearchResult({
@@ -1869,6 +1890,55 @@ function parseShowCommand(
 
   return parsedCommand(
     "show",
+    "command",
+    rawArguments,
+    storagePath,
+    commandId,
+  );
+}
+
+function parsePreviewCommand(
+  remainingArguments: readonly string[],
+  rawArguments: readonly string[],
+): CliParseResult {
+  const [storagePath, commandId, unexpectedArgument] = remainingArguments;
+
+  if (storagePath?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "preview",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for preview: ${storagePath}. ` +
+        "Use `cmdry preview <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: remainingArguments,
+    });
+  }
+
+  if (commandId?.startsWith("-") === true) {
+    return failedParse({
+      commandName: "preview",
+      issueCode: "cli.argument.unknown",
+      message:
+        `Flags are not supported for preview command id: ${commandId}. ` +
+        "Use `cmdry preview <storage-path> <command-id>`.",
+      rawArguments,
+      unknownArguments: [commandId],
+    });
+  }
+
+  if (unexpectedArgument !== undefined) {
+    return failedParse({
+      commandName: "preview",
+      issueCode: "cli.argument.unexpected",
+      message: "Unexpected extra argument for preview.",
+      rawArguments,
+      unknownArguments: [],
+    });
+  }
+
+  return parsedCommand(
+    "preview",
     "command",
     rawArguments,
     storagePath,

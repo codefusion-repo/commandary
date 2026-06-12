@@ -98,6 +98,14 @@ export {
 } from "./commands/pack.ts";
 export type { CreatePackResultInput } from "./commands/pack.ts";
 export {
+  PREVIEW_USAGE_OUTPUT,
+  createPreviewResult,
+} from "./commands/preview.ts";
+export type {
+  CreatePreviewResultInput,
+  PreviewPlanningContext,
+} from "./commands/preview.ts";
+export {
   SEARCH_TAG_USAGE_OUTPUT,
   SEARCH_ENVIRONMENT_USAGE_OUTPUT,
   SEARCH_WORKSPACE_USAGE_OUTPUT,
