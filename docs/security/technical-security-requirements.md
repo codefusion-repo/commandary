@@ -66,7 +66,7 @@ behavior.
 | Validation documentation | `v5.0.0-2.1.1`, `v5.0.0-2.1.2`, `v5.0.0-2.1.3` | Commandary should document input validation expectations for command definitions, variables, tags, workspace paths, imports, and environment metadata. |
 | Input validation | `v5.0.0-2.2.1`, `v5.0.0-2.2.2`, `v5.0.0-2.2.3` | Shared core/domain logic should enforce trusted validation, not UI-only checks. |
 | File/import handling | `v5.0.0-5.1.1`, `v5.0.0-5.2.1`, `v5.0.0-5.2.2`, `v5.0.0-5.3.2` | Imports and exports need permitted formats, size limits, path normalization, and safe file handling rules. |
-| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets must not be stored in command templates or sensitive literal defaults. Future reusable sensitive defaults use secret references to an encrypted vault. External secret managers, OS keychains, and runtime environment injection are future integration decisions, not existing behavior. |
+| Secrets management | `v5.0.0-13.3.1`, `v5.0.0-13.3.2` | Real secrets must not be stored in command templates or sensitive literal defaults. Future reusable sensitive defaults use secret references to an encrypted vault. The first vault is passphrase-only with Node `crypto.scrypt` and AES-256-GCM. External secret managers, OS keychains, and runtime environment injection are future integration decisions, not existing behavior. |
 | Sensitive data classification | `v5.0.0-14.1.1`, `v5.0.0-14.1.2`, `v5.0.0-14.2.4`, `v5.0.0-14.3.3` | Command definitions, variables, prompted values, local storage, exports, clipboard output, and diagnostics need sensitivity classification and protection rules. |
 | Dangerous functionality documentation | `v5.0.0-15.1.5` | Shell execution is dangerous functionality and must be documented as such. |
 | Logging and diagnostics | `v5.0.0-16.1.1`, `v5.0.0-16.2.1`, `v5.0.0-16.2.3`, `v5.0.0-16.2.5`, `v5.0.0-16.4.1`, `v5.0.0-16.4.2`, `v5.0.0-16.5.1` | Logs should have useful metadata, defined destinations, redaction, output encoding, access expectations, and safe error handling. |
@@ -157,6 +157,15 @@ Sources:
   them.
 - Secret values should materialize only in memory for an explicitly approved
   copy or run action.
+- The first encrypted vault implementation uses passphrase-only unlock,
+  `crypto.scrypt` with `N=2^17`, `r=8`, `p=1`, `keyLength=32`, a random
+  32-byte vault salt, and explicit `maxmem` above `128 * N * r` with safe
+  margin.
+- Encrypted secret records use AES-256-GCM with a fresh random 12-byte
+  nonce/IV per record, a 16-byte authentication tag, explicit AAD metadata
+  boundary, and versioned vault/record/crypto/KDF metadata.
+- Argon2id and OS keychain integration are deferred for the first vault
+  implementation, and there is no passphrase recovery.
 - Current shared variable resolution redacts sensitive values in preview data
   and exposes materialized command text only through explicit
   materialization modes.

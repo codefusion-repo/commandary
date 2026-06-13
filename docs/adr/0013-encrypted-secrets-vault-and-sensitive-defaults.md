@@ -37,11 +37,27 @@ Command templates store placeholders. Command records may store secret
 references, aliases, sensitivity markers, and metadata that is safe to show.
 The vault stores the real values.
 
-When implemented, secret values must be encrypted at rest. This ADR does not
-select a final cryptographic library, key derivation strategy, OS keychain
-integration, external secret manager integration, unlock mechanism, or
-full-library encryption mode. Those require separate scope and security
-review.
+When implemented, secret values must be encrypted at rest. The initial vault
+implementation is passphrase-only and uses Node built-in cryptography:
+
+- Key derivation uses `crypto.scrypt` with `N=2^17`, `r=8`, `p=1`,
+  `keyLength=32`, and a fresh random 32-byte vault salt.
+- The implementation must set `maxmem` explicitly above `128 * N * r` with a
+  safe margin because Node's default memory bound is too low for the approved
+  cost profile.
+- Encrypted secret records use AES-256-GCM.
+- Each encrypted record uses a fresh random 12-byte nonce/IV.
+- Each encrypted record stores a 16-byte GCM authentication tag.
+- The vault format must define the AAD metadata boundary explicitly.
+- Vault format, crypto profile, KDF parameters, vault salt, nonce/IV, auth
+  tag, AAD metadata boundary, vault version, and record version are explicit
+  and versioned.
+
+Argon2id is deferred until a separate Node runtime/dependency decision
+authorizes it. OS keychain integration is optional/deferred and is not part of
+the first vault implementation. External secret manager integration,
+environment injection, and full-library encryption remain separate future
+decisions.
 
 Secret references should support:
 
@@ -58,13 +74,18 @@ errors, exports, or examples.
 Vault behavior should be explicit:
 
 - Unlock behavior is user-visible and deliberate.
+- There is no passphrase recovery. If the passphrase is lost, the user must
+  restore from backup or recreate the vault.
 - Save, update, and delete flows are explicit.
 - Values are materialized only in memory for an approved copy or run action.
 - The materialized action payload must match the redacted preview plan except
   for approved sensitive substitution.
 - Normal export excludes secret values.
-- Import/export may preserve secret references or sensitivity markers only
-  when that behavior is explicitly designed and validated.
+- Import/export may preserve safe secret references, aliases, metadata, or
+  sensitivity markers only when that behavior is explicitly designed and
+  validated; normal export never includes raw vault values.
+- GCM authentication failure is treated as passphrase mismatch, corruption, or
+  tampering. It must not produce partial silent recovery.
 
 Full-library encryption may be designed separately. It does not replace the
 secrets vault model because command templates and metadata still need distinct
@@ -83,6 +104,21 @@ Inline secret policy:
 This ADR does not implement a vault, encryption, cryptography, keychain
 integration, external secret manager integration, secret migration, CLI vault
 commands, desktop vault UI, or command execution behavior.
+
+## Follow-up Implementation Scopes
+
+The next implementation work should be split into scoped child issues:
+
+- Core: secret-reference and sensitive-default domain/validation model.
+- Storage-node: encrypted vault adapter with AES-256-GCM/scrypt and
+  corruption/tag validation tests.
+- CLI secrets: create/list/show/edit/delete with hidden input and redaction.
+- CLI variables: link sensitive variables to secret references in
+  add/edit/show/preview.
+- Import/export: preserve references, exclude raw vault values, and plan local
+  remapping.
+- Security: no-leak tests across output, errors, fixtures, storage, and
+  exports.
 
 ## Consequences
 
