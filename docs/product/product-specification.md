@@ -108,9 +108,10 @@ The following surfaces are excluded unless separately authorized:
   file reading, secrets vault behavior, backend/API/sync/plugin/OpenAPI,
   desktop/interface behavior, package publication, and release behavior remain
   out of scope unless separately authorized.
-- Selecting a final cryptographic library, keychain integration, external
-  secret manager integration, command pack file format, or dynamic selection
-  adapter contract in this specification.
+- Selecting cryptography beyond the approved initial passphrase-only vault
+  profile, keychain integration, external secret manager integration, command
+  pack file format, or dynamic selection adapter contract in this
+  specification.
 - Desktop implementation in Cycle 1.
 - Implementation code changes or changes to accepted implementation
   language/runtime, package manager, repository package boundaries, storage
@@ -451,8 +452,10 @@ Inline secret policy:
 - Passing secrets as command-line arguments should not be recommended.
 - Hidden prompts or vault references are preferred.
 
-External secret manager, OS keychain, environment-injection, and dynamic
-selection integrations are future decisions and are not selected here.
+External secret manager, environment-injection, and dynamic selection
+integrations are future decisions and are not selected here. OS keychain
+integration is optional/deferred and not part of the first vault
+implementation.
 
 ## 12. Secrets Vault and Secret References
 
@@ -464,14 +467,23 @@ The vault model:
 - Stores real secret values separately from command templates and command
   records.
 - Stores encrypted secret values when implemented.
+- The initial vault is passphrase-only and uses Node built-in `crypto.scrypt`
+  with `N=2^17`, `r=8`, `p=1`, `keyLength=32`, a fresh random 32-byte vault
+  salt, and explicit `maxmem` above `128 * N * r` with safe margin.
+- Encrypted secret records use AES-256-GCM with a fresh random 12-byte
+  nonce/IV per record and a 16-byte GCM authentication tag.
+- The vault format records explicit versioned metadata for vault version,
+  record version, crypto profile, KDF parameters, salt, nonce/IV, auth tag,
+  and AAD metadata boundary.
 - Allows command records to store secret references or aliases, not raw
   secret values.
 - Supports a stable internal secret id and a user-visible alias.
 - May support optional scope, association, or metadata that is safe to show.
 - Requires explicit unlock behavior.
+- Does not support passphrase recovery.
 - Requires explicit save, update, and delete flows.
 - Materializes values only in memory for approved copy or run actions.
-- Excludes secret values from normal export.
+- Excludes raw vault values from normal export.
 
 The UI and CLI display aliases or `[REDACTED]`, never raw values, outside final
 approved materialization. Full-library encryption may be designed separately,
@@ -479,9 +491,11 @@ but it does not replace the secrets vault model because sensitive defaults
 need references, aliases, redaction, export exclusion, and materialization
 rules.
 
-This specification does not select cryptographic libraries, key derivation,
-keychain integration, external secret manager integration, unlock recovery,
-vault migration, or full-library encryption behavior.
+Argon2id is deferred until a separate Node runtime/dependency decision
+authorizes it. OS keychain integration is optional/deferred and not part of the
+first vault implementation. This specification does not select external secret
+manager integration, environment injection, vault migration behavior beyond
+explicit versioning requirements, or full-library encryption behavior.
 
 ## 13. Command Packs
 
@@ -1079,7 +1093,8 @@ Security and privacy expectations:
 - Sensitive variables and prompted values must be classified, redacted by
   default, and materialized only for approved actions.
 - The future secrets vault stores real values separately from command
-  templates, encrypted when implemented, and excluded from normal export.
+  templates, encrypted with the approved initial passphrase-only scrypt and
+  AES-256-GCM profile when implemented, and excluded from normal export.
 - Command packs must not include real secrets or executable installation
   scripts and must be validated before use.
 - Local storage is sensitive because it may contain command text, workspace

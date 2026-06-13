@@ -62,6 +62,7 @@ This plan covers repeatable validation for:
 - validation model
 - command execution safety engine
 - variable resolution and sensitive materialization behavior
+- future encrypted secrets vault boundaries
 - shared storage contracts and migration contracts
 - Node JSON file storage adapter
 - import/export contract and behavior
@@ -196,6 +197,29 @@ terminal report.
   explicitly requested.
 - Confirm variable resolution does not read `process.env`, prompt users, parse
   shells, access storage, access the clipboard, or call filesystem APIs.
+
+### Future Secrets Vault
+
+- Confirm vault implementation remains passphrase-only for the first vault
+  scope unless a later decision changes it.
+- Confirm key derivation uses Node `crypto.scrypt` with `N=2^17`, `r=8`,
+  `p=1`, `keyLength=32`, a random 32-byte vault salt, and explicit `maxmem`
+  above `128 * N * r` with safe margin.
+- Confirm encrypted secret records use AES-256-GCM with a fresh random 12-byte
+  nonce/IV per record and a 16-byte authentication tag.
+- Confirm vault format records versioned vault format, record version, crypto
+  profile, KDF parameters, salt, nonce/IV, authentication tag, and AAD
+  metadata boundary.
+- Confirm Argon2id and OS keychain integration are not required for the first
+  vault implementation and are not presented as existing behavior.
+- Confirm lost passphrases cannot be recovered by Commandary; users must
+  restore from backup or recreate the vault.
+- Confirm command templates and command records store secret references only,
+  never raw vault values.
+- Confirm normal export excludes raw vault values while preserving only safe
+  references, aliases, metadata, and sensitivity markers where designed.
+- Confirm authentication failure is handled as passphrase mismatch,
+  corruption, or tampering without partial silent recovery.
 
 ### CLI Redacted Preview Planning
 
