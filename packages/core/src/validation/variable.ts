@@ -8,8 +8,44 @@ import {
 } from "./utils.ts";
 
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+const SECRET_ID_PATTERN = /^secret:[a-z0-9_-]+(?::[a-z0-9_-]+)*$/u;
+const VAULT_ID_PATTERN = /^vault:[a-z0-9_-]+(?::[a-z0-9_-]+)*$/u;
 const SAFE_METADATA_MAX_LENGTH = 200;
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
+const SECRET_REFERENCE_ALLOWED_FIELDS = [
+  "kind",
+  "secretId",
+  "alias",
+  "vaultId",
+  "scope",
+] as const;
+const SECRET_REFERENCE_RAW_PAYLOAD_FIELDS = new Set([
+  "value",
+  "rawValue",
+  "secret",
+  "secretValue",
+  "plaintext",
+  "plainText",
+  "password",
+  "token",
+  "apiKey",
+  "privateKey",
+  "payload",
+  "ciphertext",
+  "encryptedValue",
+  "nonce",
+  "iv",
+  "authTag",
+  "salt",
+  "kdf",
+  "materializedValue",
+  "materializedCommandText",
+  "env",
+  "environmentValue",
+  "shell",
+  "clipboard",
+  "storageJson",
+]);
 
 export interface CommandTemplateVariableReference {
   readonly name: VariableName;
@@ -217,6 +253,13 @@ export function validateVariableDefault(
     return validationResultFromIssues(issues);
   }
 
+  if (kind === "secret-reference") {
+    issues.push(
+      ...validateSecretReferenceDefault(record, path, context).issues,
+    );
+    return validationResultFromIssues(issues);
+  }
+
   issues.push(
     createValidationIssue({
       code: "variable_default.kind.unsupported",
@@ -226,8 +269,103 @@ export function validateVariableDefault(
       affectedId: context.variableName,
       blocks: ["add-edit", "prompt-planning", "redacted-preview"],
       safeToLog: false,
-      message: "Variable default marker kind must be not-provided or literal.",
+      message:
+        "Variable default marker kind must be not-provided, literal, or secret-reference.",
     }),
+  );
+
+  return validationResultFromIssues(issues);
+}
+
+function validateSecretReferenceDefault(
+  record: Readonly<Record<string, unknown>>,
+  path: string,
+  context: {
+    readonly sensitivity?: "not-sensitive" | "sensitive" | undefined;
+    readonly variableType?: unknown;
+    readonly variableName?: string | undefined;
+  },
+): ValidationResult {
+  const issues: ValidationIssue[] = [];
+
+  if (context.variableType !== undefined && context.variableType !== "text") {
+    issues.push(
+      createSecretReferenceIssue({
+        code: "variable_default.secret_reference.variable_type.unsupported",
+        path,
+        affectedId: context.variableName,
+        message:
+          "Secret-reference variable defaults are supported only for text variables.",
+      }),
+    );
+  }
+
+  if (context.sensitivity !== "sensitive") {
+    issues.push(
+      createSecretReferenceIssue({
+        code: "variable_default.secret_reference.sensitivity_required",
+        path,
+        affectedId: context.variableName,
+        message:
+          "Secret-reference defaults require the variable to be marked sensitive.",
+      }),
+    );
+  }
+
+  Object.keys(record).forEach((field) => {
+    if ((SECRET_REFERENCE_ALLOWED_FIELDS as readonly string[]).includes(field)) {
+      return;
+    }
+
+    issues.push(
+      createSecretReferenceIssue({
+        code: SECRET_REFERENCE_RAW_PAYLOAD_FIELDS.has(field)
+          ? "variable_default.secret_reference.raw_payload_field"
+          : "variable_default.secret_reference.field.unsupported",
+        path: fieldPath(path, field),
+        affectedId: context.variableName,
+        message: SECRET_REFERENCE_RAW_PAYLOAD_FIELDS.has(field)
+          ? "Secret-reference defaults must not include raw secret payload fields."
+          : "Secret-reference defaults must not include unsupported fields.",
+      }),
+    );
+  });
+
+  validateRequiredSecretReferenceIdField(
+    record,
+    "secretId",
+    path,
+    SECRET_ID_PATTERN,
+    "variable_default.secret_reference.secret_id",
+    "Secret id",
+    context.variableName,
+    issues,
+  );
+  validateOptionalSecretReferenceMetadataField(
+    record,
+    "alias",
+    path,
+    "Secret alias",
+    context.variableName,
+    issues,
+  );
+  validateOptionalSecretReferenceIdField(
+    record,
+    "vaultId",
+    path,
+    VAULT_ID_PATTERN,
+    "variable_default.secret_reference.vault_id",
+    "Vault id",
+    context.variableName,
+    issues,
+  );
+  validateOptionalSecretReferenceMetadataField(
+    record,
+    "scope",
+    path,
+    "Secret scope",
+    context.variableName,
+    issues,
   );
 
   return validationResultFromIssues(issues);
@@ -527,6 +665,160 @@ function validateOptionalSafeMetadataField(
       }),
     );
   }
+}
+
+function validateRequiredSecretReferenceIdField(
+  record: Readonly<Record<string, unknown>>,
+  field: string,
+  path: string,
+  pattern: RegExp,
+  codePrefix: string,
+  label: string,
+  variableName: string | undefined,
+  issues: ValidationIssue[],
+): void {
+  const value = record[field];
+  const valuePath = fieldPath(path, field);
+
+  if (typeof value !== "string") {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `${codePrefix}.type`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must be a string.`,
+      }),
+    );
+    return;
+  }
+
+  if (value.trim().length === 0) {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `${codePrefix}.blank`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must not be blank.`,
+      }),
+    );
+    return;
+  }
+
+  if (!pattern.test(value)) {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `${codePrefix}.format`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must use a stable safe id shape.`,
+      }),
+    );
+  }
+}
+
+function validateOptionalSecretReferenceIdField(
+  record: Readonly<Record<string, unknown>>,
+  field: string,
+  path: string,
+  pattern: RegExp,
+  codePrefix: string,
+  label: string,
+  variableName: string | undefined,
+  issues: ValidationIssue[],
+): void {
+  if (record[field] === undefined) {
+    return;
+  }
+
+  validateRequiredSecretReferenceIdField(
+    record,
+    field,
+    path,
+    pattern,
+    codePrefix,
+    label,
+    variableName,
+    issues,
+  );
+}
+
+function validateOptionalSecretReferenceMetadataField(
+  record: Readonly<Record<string, unknown>>,
+  field: string,
+  path: string,
+  label: string,
+  variableName: string | undefined,
+  issues: ValidationIssue[],
+): void {
+  const value = record[field];
+  const valuePath = fieldPath(path, field);
+
+  if (value === undefined) {
+    return;
+  }
+
+  if (typeof value !== "string") {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `variable_default.secret_reference.${field}.type`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must be a string when present.`,
+      }),
+    );
+    return;
+  }
+
+  if (value.trim().length === 0) {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `variable_default.secret_reference.${field}.blank`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must not be blank when present.`,
+      }),
+    );
+  }
+
+  if (value.length > SAFE_METADATA_MAX_LENGTH) {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `variable_default.secret_reference.${field}.too_long`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must be short safe metadata when present.`,
+      }),
+    );
+  }
+
+  if (CONTROL_CHARACTER_PATTERN.test(value)) {
+    issues.push(
+      createSecretReferenceIssue({
+        code: `variable_default.secret_reference.${field}.unsafe`,
+        path: valuePath,
+        affectedId: variableName,
+        message: `${label} must not contain control characters.`,
+      }),
+    );
+  }
+}
+
+function createSecretReferenceIssue(input: {
+  readonly code: string;
+  readonly path: string;
+  readonly message: string;
+  readonly affectedId?: string | undefined;
+}): ValidationIssue {
+  return createValidationIssue({
+    code: input.code,
+    path: input.path,
+    category: "default",
+    affectedKind: "default",
+    affectedId: input.affectedId,
+    blocks: ["add-edit", "prompt-planning", "redacted-preview"],
+    safeToLog: false,
+    message: input.message,
+  });
 }
 
 function readVariableSensitivityKind(

@@ -25,6 +25,7 @@ import {
   literalVariableDefault,
   mergeValidationResults,
   optionPromptNeeded,
+  secretReferenceVariableDefault,
   sensitiveVariableMarker,
   validateCommandLibrary,
   validateCommandRecord,
@@ -375,6 +376,247 @@ describe("core validation model", () => {
     expect(JSON.stringify(sensitiveLiteral.issues)).not.toContain(unsafeDefault);
     expect(JSON.stringify(unsupportedDefault.issues)).not.toContain(
       unsafeDefault,
+    );
+  });
+
+  it("validates secret-reference defaults for sensitive variables without exposing raw payloads", () => {
+    const rawSecretSentinel = "RAW_SECRET_REFERENCE_SENTINEL_SHOULD_NOT_LEAK";
+    const validSecretReference = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: "secret:deployment_token",
+        alias: "Deployment token",
+        vaultId: "vault:local",
+        scope: "workspace:web-app",
+      },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const invalidSecretId = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: " ",
+      },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const unsafeMetadata = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: "secret:deployment_token",
+        alias: "bad\u0007alias",
+        vaultId: "vault:Bad",
+        scope: " ",
+      },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const rawPayloadField = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: "secret:deployment_token",
+        secretValue: rawSecretSentinel,
+        ciphertext: rawSecretSentinel,
+      },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const unsupportedField = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: "secret:deployment_token",
+        displayColor: "red",
+      },
+      sensitivity: { kind: "sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+    const nonSensitiveSecretReference = validateVariableDefinition({
+      name: "deployment_token",
+      type: "text",
+      defaultValue: {
+        kind: "secret-reference",
+        secretId: "secret:deployment_token",
+      },
+      sensitivity: { kind: "not-sensitive" },
+      prompt: { kind: "not-needed" },
+    });
+
+    expect(validSecretReference.valid).toBe(true);
+    expect(invalidSecretId.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.secret_id.blank",
+          path: "$.defaultValue.secretId",
+          affectedId: "deployment_token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(unsafeMetadata.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.alias.unsafe",
+          path: "$.defaultValue.alias",
+        }),
+        expect.objectContaining({
+          code: "variable_default.secret_reference.vault_id.format",
+          path: "$.defaultValue.vaultId",
+        }),
+        expect.objectContaining({
+          code: "variable_default.secret_reference.scope.blank",
+          path: "$.defaultValue.scope",
+        }),
+      ]),
+    );
+    expect(rawPayloadField.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.raw_payload_field",
+          path: "$.defaultValue.secretValue",
+          safeToLog: false,
+        }),
+        expect.objectContaining({
+          code: "variable_default.secret_reference.raw_payload_field",
+          path: "$.defaultValue.ciphertext",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(unsupportedField.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.field.unsupported",
+          path: "$.defaultValue.displayColor",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(nonSensitiveSecretReference.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.sensitivity_required",
+          path: "$.defaultValue",
+          affectedId: "deployment_token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(JSON.stringify(rawPayloadField.issues)).not.toContain(
+      rawSecretSentinel,
+    );
+  });
+
+  it("allows valid secret-reference defaults through command and library validation", () => {
+    const variable = defineVariable({
+      name: "deployment_token",
+      defaultValue: secretReferenceVariableDefault({
+        secretId: "secret:deployment_token",
+        alias: "Deployment token",
+        vaultId: "vault:local",
+        scope: "workspace:web-app",
+      }),
+      sensitivity: sensitiveVariableMarker({ label: "stored in vault" }),
+    });
+    const command = defineCommand({
+      id: "command:secret-reference",
+      title: "Use secret reference",
+      commandTemplate: "deploy --token {{deployment_token}}",
+      variables: [variable],
+      sensitivity: defineCommandSensitivityMetadata({
+        sensitiveVariableNames: [variable.name],
+      }),
+    });
+    const library = defineCommandLibrary({
+      id: "library:secret-reference",
+      name: "Secret reference library",
+      commands: [command],
+    });
+
+    expect(validateCommandRecord(command).valid).toBe(true);
+    expect(validateCommandLibrary(library).valid).toBe(true);
+  });
+
+  it("requires referenced not-needed sensitive variables to have a valid secret source", () => {
+    const missingSecretSource = validateCommandRecord(
+      defineCommand({
+        id: "command:missing-secret-source",
+        title: "Missing secret source",
+        commandTemplate: "deploy --token {{deployment_token}}",
+        variables: [
+          defineVariable({
+            name: "deployment_token",
+            sensitivity: sensitiveVariableMarker({ label: "stored in vault" }),
+          }),
+        ],
+      }),
+    );
+    const invalidSecretSource = validateCommandRecord({
+      ...defineCommand({
+        id: "command:invalid-secret-source",
+        title: "Invalid secret source",
+        commandTemplate: "deploy --token {{deployment_token}}",
+        variables: [
+          defineVariable({
+            name: "deployment_token",
+            sensitivity: sensitiveVariableMarker({ label: "stored in vault" }),
+          }),
+        ],
+      }),
+      variables: [
+        {
+          name: "deployment_token",
+          type: "text",
+          defaultValue: {
+            kind: "secret-reference",
+            secretId: "secret:Invalid",
+          },
+          sensitivity: { kind: "sensitive" },
+          prompt: { kind: "not-needed" },
+        },
+      ],
+    });
+
+    expect(missingSecretSource.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "command.variable.prompt.not_needed.sensitive",
+          path: "$.variables[0].prompt",
+          affectedId: "deployment_token",
+          safeToLog: false,
+        }),
+        expect.objectContaining({
+          code: "command.variable.prompt.not_needed.default_missing",
+          path: "$.variables[0].defaultValue",
+          affectedId: "deployment_token",
+          safeToLog: false,
+        }),
+      ]),
+    );
+    expect(invalidSecretSource.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "variable_default.secret_reference.secret_id.format",
+          path: "$.variables[0].defaultValue.secretId",
+        }),
+        expect.objectContaining({
+          code: "command.variable.prompt.not_needed.sensitive",
+          path: "$.variables[0].prompt",
+        }),
+        expect.objectContaining({
+          code: "command.variable.prompt.not_needed.default_missing",
+          path: "$.variables[0].defaultValue",
+        }),
+      ]),
     );
   });
 

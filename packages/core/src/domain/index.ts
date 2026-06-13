@@ -273,6 +273,7 @@ export {
   literalVariableDefault,
   noVariableDefault,
   notSensitiveVariable,
+  secretReferenceVariableDefault,
   sensitiveVariableMarker,
   variablePromptNeeded,
   variablePromptNotNeeded,
@@ -281,6 +282,9 @@ export type {
   LiteralVariableDefault,
   NoVariableDefault,
   NotSensitiveVariableMarker,
+  SecretId,
+  SecretReferenceVariableDefault,
+  SecretReferenceVariableDefaultInput,
   SensitiveVariableMarker,
   SensitiveVariableMarkerInput,
   VariableDefaultValue,
@@ -293,6 +297,7 @@ export type {
   VariablePromptRequirement,
   VariableSensitivity,
   VariableType,
+  VaultId,
 } from "./variable.ts";
 
 export {
