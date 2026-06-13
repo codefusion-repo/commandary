@@ -184,7 +184,11 @@ backup, or recovery behavior is selected by the current foundation.
 
 Future vault values are stored separately from command templates and excluded
 from normal export. The vault is a future implementation surface and is not
-implemented by the current foundation.
+implemented by the current foundation. The approved initial vault profile is
+passphrase-only, uses Node `crypto.scrypt` with explicit `maxmem` above
+`128 * N * r`, and encrypts each secret record with AES-256-GCM using a fresh
+12-byte nonce/IV and 16-byte authentication tag. Argon2id and OS keychain
+integration are deferred, and there is no passphrase recovery.
 
 ## Non-Goals
 
