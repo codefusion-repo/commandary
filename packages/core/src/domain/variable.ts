@@ -11,9 +11,21 @@ export interface LiteralVariableDefault {
   readonly value: string;
 }
 
+export type SecretId = string;
+export type VaultId = string;
+
+export interface SecretReferenceVariableDefault {
+  readonly kind: "secret-reference";
+  readonly secretId: SecretId;
+  readonly alias?: string;
+  readonly vaultId?: VaultId;
+  readonly scope?: string;
+}
+
 export type VariableDefaultValue =
   | NoVariableDefault
-  | LiteralVariableDefault;
+  | LiteralVariableDefault
+  | SecretReferenceVariableDefault;
 
 export interface NotSensitiveVariableMarker {
   readonly kind: "not-sensitive";
@@ -69,6 +81,13 @@ export interface VariablePromptNeededInput {
   readonly label?: string;
 }
 
+export interface SecretReferenceVariableDefaultInput {
+  readonly secretId: SecretId;
+  readonly alias?: string;
+  readonly vaultId?: VaultId;
+  readonly scope?: string;
+}
+
 export const noVariableDefault = {
   kind: "not-provided",
 } as const satisfies NoVariableDefault;
@@ -85,6 +104,18 @@ export function literalVariableDefault(value: string): LiteralVariableDefault {
   return {
     kind: "literal",
     value,
+  };
+}
+
+export function secretReferenceVariableDefault(
+  input: SecretReferenceVariableDefaultInput,
+): SecretReferenceVariableDefault {
+  return {
+    kind: "secret-reference",
+    secretId: input.secretId,
+    ...(input.alias === undefined ? {} : { alias: input.alias }),
+    ...(input.vaultId === undefined ? {} : { vaultId: input.vaultId }),
+    ...(input.scope === undefined ? {} : { scope: input.scope }),
   };
 }
 

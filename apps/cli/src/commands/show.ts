@@ -439,7 +439,10 @@ function variableDefaultState(variable: VariableDefinition): string {
     return "not provided";
   }
 
-  if (variable.defaultValue.value.length === 0) {
+  if (
+    variable.defaultValue.kind === "literal" &&
+    variable.defaultValue.value.length === 0
+  ) {
     return "empty string";
   }
 
