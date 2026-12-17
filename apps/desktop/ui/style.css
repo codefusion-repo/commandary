@@ -84,3 +84,30 @@ pre, .terminal p { margin: 0; padding: 20px; white-space: pre-wrap; line-height:
 pre { font-size: 14px; user-select: text }
 .note { margin-top: 16px; gap: 6px }
 .note svg { width: 15px }
+
+.launch, .dismiss {
+  color: #f0f5ee; background: #263d33; padding: 8px 12px;
+  font-size: 13px; font-weight: 550;
+}
+.launch:hover:not(:disabled), .dismiss:hover { background: #365342 }
+.launch svg { color: var(--accent) }
+.compact #root { grid-template-rows: 52px minmax(0, 1fr) }
+.compact header { padding: 0 16px; font-size: 16px; -webkit-app-region: drag }
+.compact .logo { width: 28px; height: 28px }
+.dismiss { -webkit-app-region: no-drag; padding: 5px 8px; gap: 6px }
+.compact .library { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto }
+.compact .list { padding: 14px 20px 10px; border: 0 }
+.compact .search { margin: 0 0 12px; font-size: 16px; flex-shrink: 0 }
+.compact .summary { display: flex; gap: 14px; align-items: center; justify-content: space-between }
+.compact select {
+  max-width: 75%; font: inherit; font-size: 12px; font-weight: 550;
+  color: var(--ink); background: #edf1ea; border: 0; border-radius: 7px; padding: 5px 8px;
+}
+.compact .results button { padding: 9px 10px }
+.compact .results small { margin-top: 0 }
+.compact .detail { padding: 10px 20px 14px; border-top: 1px solid var(--line); max-height: 182px }
+.compact .detail :is(.eyebrow, h2, .identifier, .project, .note) { display: none }
+.compact .terminal { margin: 0; border-radius: 10px }
+.compact .terminal div { padding: 7px 12px }
+.compact .terminal div::after { content: "Read only"; color: #c8dbce; margin-left: auto; font-size: 12px }
+.compact :is(pre, .terminal p) { padding: 10px 14px }

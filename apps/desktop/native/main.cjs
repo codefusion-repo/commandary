@@ -1,49 +1,83 @@
-const { app, BrowserWindow, dialog, ipcMain } = require("electron");
+const { app, dialog, globalShortcut } = require("electron");
 const { basename, join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { startReader } = require("./reader.cjs");
+const { createWindow } = require("./window.cjs");
+const { registerShortcut } = require("./shortcut.cjs");
 
 const page = join(__dirname, "../dist/index.html");
 
+function handle(win, channel, action) {
+  const view = win.webContents;
+  view.ipc.handle(channel, async (event, ...args) => {
+    if (win.isDestroyed() || event.sender !== view || event.senderFrame !== view.mainFrame ||
+        event.senderFrame.url !== pathToFileURL(page).href) return null;
+    try {
+      return await action(...args);
+    } catch {
+      return null;
+    }
+  });
+}
+
 async function openWindow(initialPath, { show = true } = {}) {
   await app.whenReady();
-  const win = new BrowserWindow({
+  const win = createWindow({
     title: "Commandary", show,
     width: 1190, height: 774, minWidth: 880, minHeight: 580,
-    backgroundColor: "#f6f7f4",
-    autoHideMenuBar: true,
-    webPreferences: {
-      partition: "commandary",
-      preload: join(__dirname, "preload.cjs"),
-      nodeIntegration: false, contextIsolation: true, sandbox: true,
-      devTools: false, webviewTag: false,
-    },
   });
-  const view = win.webContents;
-  view.setWindowOpenHandler(() => ({ action: "deny" }));
-  view.on("will-navigate", (event) => event.preventDefault());
-  view.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-  view.session.setPermissionCheckHandler(() => false);
-  win.removeMenu();
-
+  const quick = createWindow({
+    title: "Quick Launcher", show: false, width: 660, height: 490,
+    frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
+  }, true);
   let reader;
+  let library;
   let choosing = false;
-  const handle = (channel, action) => {
-    ipcMain.handle("library:" + channel, async (event, ...args) => {
-      if (win.isDestroyed() || event.sender !== view || event.senderFrame !== view.mainFrame ||
-          event.senderFrame.url !== pathToFileURL(page).href) return null;
-      try {
-        return await action(...args);
-      } catch {
-        return null;
-      }
-    });
-  };
+  let shortcut;
+
+  function dismiss() {
+    if (quick.isDestroyed() || !quick.isVisible()) return;
+    quick.hide();
+    quick.webContents.send("launcher:session", false);
+  }
+
+  function launch() {
+    if (win.isDestroyed() || choosing) return;
+    if (!library || quick.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      return;
+    }
+    if (!quick.isVisible()) {
+      quick.center();
+      quick.show();
+    }
+    quick.focus();
+    quick.webContents.send("launcher:session", true);
+  }
+
+  quick.on("blur", dismiss);
+  quick.on("close", (event) => {
+    event.preventDefault();
+    dismiss();
+  });
+  quick.webContents.on("before-input-event", (event, key) => {
+    if (key.type === "keyDown" && key.key === "Escape") {
+      event.preventDefault();
+      dismiss();
+    }
+  });
 
   async function load(file) {
+    dismiss();
+    library = undefined;
     reader?.close();
     const current = startReader(file, () => {
-      if (reader === current && !view.isDestroyed()) view.send("library:disconnected");
+      if (reader !== current || win.isDestroyed()) return;
+      library = undefined;
+      dismiss();
+      win.webContents.send("library:disconnected");
     });
     reader = current;
     const result = await current.request({ op: "search" });
@@ -51,17 +85,19 @@ async function openWindow(initialPath, { show = true } = {}) {
       current.close();
       return null;
     }
-    return { name: basename(file), commands: result.commands };
+    library = { name: basename(file), commands: result.commands };
+    return library;
   }
 
-  handle("initial", () => {
+  handle(win, "library:initial", () => {
     const file = initialPath;
     initialPath = undefined;
     return file ? load(resolve(file)) : { empty: true };
   });
-  handle("choose", async () => {
+  handle(win, "library:choose", async () => {
     if (choosing) return { cancelled: true };
     choosing = true;
+    dismiss();
     try {
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
         title: "Open command library", properties: ["openFile"],
@@ -73,16 +109,38 @@ async function openWindow(initialPath, { show = true } = {}) {
       choosing = false;
     }
   });
-  handle("search", (query, workspaceId) => {
-    if (typeof query !== "string" ||
-        (workspaceId !== undefined && typeof workspaceId !== "string")) return null;
-    return reader?.request({ op: "search", query, workspaceId }) ?? null;
-  });
-  handle("preview", (commandId) => typeof commandId === "string"
-    ? reader?.request({ op: "preview", commandId }) ?? null : null);
+  handle(win, "launcher:show", launch);
+  handle(win, "launcher:shortcut", () => shortcut.label);
+  handle(quick, "library:current", () => quick.isVisible() ? library : null);
+  handle(quick, "launcher:dismiss", dismiss);
 
-  win.once("closed", () => reader?.close());
-  view.on("render-process-gone", () => win.destroy());
+  for (const target of [win, quick]) {
+    const available = () => library && (target === win || quick.isVisible());
+    handle(target, "library:search", (query, workspaceId) => {
+      if (!available() || typeof query !== "string" ||
+          (workspaceId !== undefined && typeof workspaceId !== "string")) return null;
+      return reader.request({ op: "search", query, workspaceId });
+    });
+    handle(target, "library:preview", (commandId) => available() && typeof commandId === "string"
+      ? reader.request({ op: "preview", commandId }) : null);
+  }
+
+  function dispose() {
+    shortcut?.release?.();
+    shortcut = undefined;
+    if (!quick.isDestroyed()) quick.destroy();
+    reader?.close();
+  }
+  app.once("before-quit", dispose);
+  win.once("closed", dispose);
+  win.webContents.on("render-process-gone", () => win.destroy());
+  quick.webContents.on("render-process-gone", () => {
+    dismiss();
+    quick.reload();
+  });
+  await quick.loadFile(page);
+  if (win.isDestroyed()) return win;
+  shortcut = registerShortcut(globalShortcut, launch, process.env.COMMANDARY_LAUNCHER_SHORTCUT);
   await win.loadFile(page);
   return win;
 }
