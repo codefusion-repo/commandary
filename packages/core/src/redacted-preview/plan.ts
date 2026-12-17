@@ -226,9 +226,7 @@ export function planCommandRedactedPreview(
   const broadSummary = createBroadSummary({
     status,
     commandId,
-    variableCount:
-      promptPlan.variablePrompts.length +
-      promptPlan.defaultCoveredVariables.length,
+    variableCount: promptPlan.broadSummary.referencedVariableCount,
     optionCount: options.length,
     providedValues,
     optionSelections,
@@ -722,7 +720,7 @@ function resolveRedactedPreviewStatusMessage(
   status: RedactedPreviewStatus,
 ): string {
   if (status === "blocked") {
-    return "Redacted preview planning is blocked by validation or placeholder issues.";
+    return "Redacted preview planning is blocked. See the reported issue codes.";
   }
 
   if (status === "unresolved-prompts") {
@@ -949,7 +947,7 @@ function countDefaultValues(
     return defaultValue.kind !== "not-provided";
   }).length;
 
-  return promptPlan.defaultCoveredVariables.length + optionDefaultCount;
+  return promptPlan.broadSummary.defaultValueProvidedCount + optionDefaultCount;
 }
 
 function countExplicitEmptyValues(input: {
