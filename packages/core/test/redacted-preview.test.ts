@@ -12,7 +12,9 @@ import {
   defineVariable,
   literalVariableDefault,
   optionPromptNeeded,
+  planCommandPrompts,
   planCommandRedactedPreview,
+  secretReferenceVariableDefault,
   sensitiveVariableMarker,
   variablePromptNeeded,
 } from "@commandary/core";
@@ -74,6 +76,84 @@ describe("command redacted preview planning", () => {
     expect(JSON.stringify(result)).not.toContain("unit");
     expect(JSON.stringify(result.broadSummary)).not.toContain("unit");
     expect(JSON.stringify(result.broadSummary)).not.toContain("pnpm test");
+  });
+
+  it("blocks unavailable references without losing the variable or exposing metadata", () => {
+    const command = buildCommand({
+      commandTemplate: "example {{item}} {{item}}",
+      variables: [
+        defineVariable({
+          name: "item",
+          sensitivity: sensitiveVariableMarker(),
+          defaultValue: secretReferenceVariableDefault({
+            secretId: "secret:fixture",
+            alias: "Private fixture",
+          }),
+        }),
+      ],
+    });
+
+    const plan = planCommandPrompts({ command });
+    expect(plan.validation.command.valid).toBe(true);
+    expect(plan.status).toBe("blocked");
+    expect(plan.broadSummary).toMatchObject({
+      referencedVariableCount: 1,
+      placeholderOccurrenceCount: 2,
+      sensitiveVariableCount: 1,
+      defaultValueProvidedCount: 1,
+      defaultCoveredVariableCount: 0,
+      blockingIssueCount: 1,
+    });
+    expect(plan.issues[0]).toMatchObject({
+      code: "prompt_plan.secret_reference.unavailable",
+      path: "$.command.variables[0].defaultValue",
+      blocks: ["prompt-planning", "redacted-preview"],
+      safeToLog: false,
+    });
+
+    for (const includeDetail of [false, true]) {
+      const preview = planCommandRedactedPreview({ command, includeDetail });
+      expect(preview.status).toBe("blocked");
+      expect(preview.broadSummary).toMatchObject({
+        variableCount: 1,
+        defaultValueCount: 1,
+        blockingIssueCount: 1,
+        issueCodes: ["prompt_plan.secret_reference.unavailable"],
+        hasDetail: false,
+      });
+      expect(preview).not.toHaveProperty("detail");
+      const output = JSON.stringify({ plan, preview });
+      expect(output).not.toContain("secret:fixture");
+      expect(output).not.toContain("Private fixture");
+    }
+  });
+
+  it("still requires explicit input when a reference has a required prompt", () => {
+    const command = buildCommand({
+      commandTemplate: "example {{item}}",
+      variables: [
+        defineVariable({
+          name: "item",
+          sensitivity: sensitiveVariableMarker(),
+          defaultValue: secretReferenceVariableDefault({ secretId: "secret:fixture" }),
+          prompt: variablePromptNeeded(),
+        }),
+      ],
+    });
+
+    const plan = planCommandPrompts({ command });
+    expect(plan.variablePrompts[0]?.defaultState).toBe("secret-reference-present");
+    expect(planCommandRedactedPreview({ command }).status).toBe("unresolved-prompts");
+    const preview = planCommandRedactedPreview({
+      command,
+      providedValues: { item: "synthetic-input" },
+      includeDetail: true,
+    });
+    expect(preview.status).toBe("preview-available");
+    expect(preview.detail?.variables[0]?.valueState).toBe("redacted");
+    const output = JSON.stringify({ plan, preview });
+    expect(output).not.toContain("secret:fixture");
+    expect(output).not.toContain("synthetic-input");
   });
 
   it("produces explicit redacted detail for non-sensitive defaults and sensitive provided values", () => {
