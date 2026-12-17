@@ -108,6 +108,31 @@ owns file selection and the reader process, which runs with Electron's Node
 runtime. Only the selected file name, command summaries and requested preview
 go to the UI. The development command runs from source without installing the app.
 
+## Measure the resident launcher
+
+From `apps/desktop`, run `corepack pnpm run build` followed by
+`corepack pnpm run test:pilot` in an isolated desktop session. This opens
+the real launcher repeatedly with the global shortcut disabled. On Linux
+without a desktop, use this after the build:
+
+```sh
+dbus-run-session -- node_modules/.bin/electron --ozone-platform=headless --disable-gpu test/launcher-pilot.cjs
+```
+
+The script seeds 1,000 temporary commands from a CLI-created library. It
+measures 30 launches via Desktop and 30 exact searches near the end of the
+catalog. Times include IPC and polling (4 ms interval). Percentiles use
+nearest rank. Launch ends at an active input with results in the DOM,
+search at the expected result. `focused` separately counts how often
+Electron reported window focus. Keyboard navigation and Show more must
+reach the next page. The script checks file bytes and modification time.
+
+Compare runs on the same host. `startupMs` starts at openWindow inside an
+existing process. `electronKiB` sums Electron working sets when available,
+can double-count shared pages and excludes the separate reader. Measure
+cold start, total memory, physical shortcut and focus separately on an
+installed Windows build. The pilot script is excluded from the installer.
+
 ## Quick Launcher
 
 Keep Desktop running with a library open. Press **Ctrl+Shift+Space**

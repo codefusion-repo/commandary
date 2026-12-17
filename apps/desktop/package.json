@@ -10,7 +10,8 @@
     "build": "vite build --base ./",
     "package:win": "vite build --base ./ && node scripts/package-windows.mjs",
     "window": "electron native/start.cjs",
-    "test:window": "electron test/window.cjs"
+    "test:window": "electron test/window.cjs",
+    "test:pilot": "electron test/launcher-pilot.cjs"
   },
   "dependencies": {
     "@commandary/core": "workspace:*",

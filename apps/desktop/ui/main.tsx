@@ -14,7 +14,7 @@ function App() {
     if (!compact) void window.library.shortcut?.().then(setShortcut);
   }, []);
   const { file, failed, opening, open, matches, query, workspace, filter, select,
-    selection, preview } = useLibrary();
+    selection, preview, limit, showMore } = useLibrary();
   const search = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const projects = useMemo(() => {
@@ -39,6 +39,8 @@ function App() {
   });
 
   function move(index: number) {
+    // Arrow navigation crosses a page boundary without an extra keystroke.
+    if (index === limit && matches && index < matches.length) flushSync(showMore);
     const button = results.current?.children[index];
     if (button instanceof HTMLButtonElement) button.focus();
     else if (index < 0) search.current?.focus();
@@ -113,7 +115,7 @@ function App() {
           {file.commands.length ? "No matches. Try another search or workspace." : "This library is empty."}
         </p>}
         <div className="results" ref={results}>
-          {matches?.map((item, index) =>
+          {matches?.slice(0, limit).map((item, index) =>
             <button key={item.id} aria-pressed={selection === item}
               onClick={() => select(item)} onKeyDown={e => {
                 if (e.key === "Escape") search.current?.focus();
@@ -125,6 +127,11 @@ function App() {
               <span><b>{item.title}</b><small>{item.workspaceId ?? "No workspace"} · {item.id}</small></span>
               <Icon name="next" />
             </button>)}
+          {matches && matches.length > limit &&
+            <button className="more" onClick={() => move(limit)} onKeyDown={e => {
+              if (e.key === "ArrowUp") { e.preventDefault(); move(limit - 1); }
+              if (e.key === "Escape") search.current?.focus();
+            }}>Show more ({limit} of {matches.length})</button>}
         </div>
       </section>
       {(!compact || selection) && <Detail command={selection} preview={preview} />}
