@@ -22,6 +22,7 @@ import {
   literalVariableDefault,
   optionPromptNeeded,
   optionPromptNotNeeded,
+  secretReferenceVariableDefault,
   sensitiveVariableMarker,
   variablePromptNotNeeded,
   variablePromptNeeded,
@@ -618,6 +619,14 @@ describe("cli show command", () => {
                   prompt: variablePromptNotNeeded,
                 }),
                 defineVariable({
+                  name: "saved_value",
+                  sensitivity: sensitiveVariableMarker(),
+                  defaultValue: secretReferenceVariableDefault({
+                    secretId: "secret:fixture",
+                    alias: "Private fixture",
+                  }),
+                }),
+                defineVariable({
                   name: "API_TOKEN",
                   sensitivity: sensitiveVariableMarker({
                     label: "SHOULD_NOT_PRINT_SECRET_LABEL",
@@ -628,7 +637,7 @@ describe("cli show command", () => {
                 }),
               ],
               sensitivity: {
-                sensitiveVariableNames: ["API_TOKEN"],
+                sensitiveVariableNames: ["saved_value", "API_TOKEN"],
               },
             }),
           ],
@@ -647,12 +656,13 @@ describe("cli show command", () => {
     });
     expect(result.stdout).toEqual(
       expect.arrayContaining([
-        "Variables: 3",
+        "Variables: 4",
         "Variable names: target, message",
-        "Sensitive variables: 1",
+        "Sensitive variables: 2",
         "Variables requiring prompt: 1",
-        "Variables not needing prompt: 2",
-        "Variable defaults: 2 provided, 1 empty string, 1 not provided",
+        "Variables not needing prompt: 3",
+        "Variable defaults: 3 provided, 1 empty string, 1 not provided",
+        "- [omitted]: type text; sensitivity sensitive; prompt not-needed; default provided",
         "- target: type text; sensitivity not-sensitive; prompt not-needed; default provided",
         "- message: type text; sensitivity not-sensitive; prompt not-needed; default empty string",
         "- [omitted]: type text; sensitivity sensitive; prompt prompt-needed; default not provided",
@@ -660,6 +670,9 @@ describe("cli show command", () => {
     );
     [
       "SHOULD_NOT_PRINT_DEFAULT_VALUE",
+      "secret:fixture",
+      "Private fixture",
+      "saved_value",
       "SHOULD_NOT_PRINT_SECRET_LABEL",
       "SHOULD_NOT_PRINT_PROMPT_LABEL",
       "API_TOKEN",

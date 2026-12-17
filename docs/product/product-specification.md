@@ -381,9 +381,18 @@ This specification does not lock a final schema for these concepts. The
 existing implementation models variable definitions, literal defaults,
 sensitivity markers, prompt requirements, placeholder extraction, redacted
 preview planning, explicit materialization modes, and a CLI `preview` route
-that shows safe broad planning status for one saved command. Future
-implementation may expand the shared core/domain model to cover
-secret-reference defaults and dynamic choice planning.
+that shows safe broad planning status for one saved command. The core also
+validates sensitive text defaults of kind `secret-reference`. A reference is
+metadata only. The CLI counts it as a configured default without printing its
+contents. When a referenced variable requires no prompt and relies on this
+default, planning and preview block with `prompt_plan.secret_reference.unavailable`
+until secret resolution is supported. A required prompt still needs explicit
+input. Neither path reads a vault.
+
+Library validation checks stored structure for compatibility, including the
+shape of secret references. It does not establish that a command is usable.
+Strict command validation rejects sensitive literals and missing sources for
+referenced sensitive variables that skip prompting.
 
 Defaults:
 

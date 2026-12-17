@@ -19,6 +19,7 @@ import {
   defineVariable,
   defineWorkspace,
   literalVariableDefault,
+  secretReferenceVariableDefault,
   sensitiveVariableMarker,
   variablePromptNeeded,
 } from "@commandary/core";
@@ -139,6 +140,16 @@ describe("core domain model", () => {
       sensitivity: sensitiveVariableMarker({ label: "provided at runtime" }),
       prompt: variablePromptNeeded({ label: "Deployment token" }),
     });
+    const secretBackedVariable = defineVariable({
+      name: "prod_token",
+      defaultValue: secretReferenceVariableDefault({
+        secretId: "secret:prod_token",
+        alias: "Production token",
+        vaultId: "vault:local",
+        scope: "workspace:web-app",
+      }),
+      sensitivity: sensitiveVariableMarker({ label: "stored in local vault" }),
+    });
 
     expect(plainVariable.defaultValue).toEqual({
       kind: "literal",
@@ -153,6 +164,13 @@ describe("core domain model", () => {
     expect(sensitiveVariable.prompt).toEqual({
       kind: "prompt-needed",
       label: "Deployment token",
+    });
+    expect(secretBackedVariable.defaultValue).toEqual({
+      kind: "secret-reference",
+      secretId: "secret:prod_token",
+      alias: "Production token",
+      vaultId: "vault:local",
+      scope: "workspace:web-app",
     });
   });
 

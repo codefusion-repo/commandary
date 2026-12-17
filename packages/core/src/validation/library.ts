@@ -19,6 +19,8 @@ import {
   validateOptionalStringField,
 } from "./utils.ts";
 
+// Structural validation for stored libraries, including older definitions.
+// Validate the selected command with validateCommandRecord before use.
 export function validateCommandLibrary(
   library: unknown,
   path = "$",

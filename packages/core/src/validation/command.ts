@@ -9,6 +9,7 @@ import { validateTag } from "./tag.ts";
 import {
   analyzeCommandTemplatePlaceholders,
   isValidVariableName,
+  validateVariableDefault,
   validateVariableDefinition,
 } from "./variable.ts";
 import { isValidOptionId, validateOptionDefinition } from "./option.ts";
@@ -366,7 +367,17 @@ function validateReferencedPromptRequirement(
   const sensitivityKind = isRecord(entry.record["sensitivity"])
     ? entry.record["sensitivity"]["kind"]
     : undefined;
-  if (sensitivityKind === "sensitive") {
+  const defaultValue = entry.record["defaultValue"];
+  const hasValidSecretReferenceDefault =
+    sensitivityKind === "sensitive" &&
+    isRecord(defaultValue) &&
+    defaultValue["kind"] === "secret-reference" &&
+    validateVariableDefault(defaultValue, fieldPath(entry.path, "defaultValue"), {
+      sensitivity: sensitivityKind,
+      variableType: entry.record["type"],
+    }).valid;
+
+  if (sensitivityKind === "sensitive" && !hasValidSecretReferenceDefault) {
     issues.push(
       createValidationIssue({
         code: "command.variable.prompt.not_needed.sensitive",
@@ -377,17 +388,17 @@ function validateReferencedPromptRequirement(
         blocks: ["add-edit", "prompt-planning", "redacted-preview"],
         safeToLog: false,
         message:
-          "Referenced sensitive variables cannot be not-needed without an approved future secret source.",
+          "Referenced sensitive variables without a prompt require a valid secret reference.",
       }),
     );
   }
 
-  const defaultValue = entry.record["defaultValue"];
   const hasLiteralDefault =
+    sensitivityKind !== "sensitive" &&
     isRecord(defaultValue) &&
     defaultValue["kind"] === "literal" &&
     typeof defaultValue["value"] === "string";
-  if (!hasLiteralDefault) {
+  if (!hasLiteralDefault && !hasValidSecretReferenceDefault) {
     issues.push(
       createValidationIssue({
         code: "command.variable.prompt.not_needed.default_missing",
