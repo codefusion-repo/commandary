@@ -32,7 +32,7 @@ export function useLibrary() {
   async function open(initial = false) {
     setOpening(true);
     try {
-      const result = await (initial ? bridge.initial() : bridge.choose());
+      const result = await (initial ? bridge.initial() : bridge.choose?.());
       if (result && "cancelled" in result) return;
       reset(result && "name" in result ? result : null, !result);
     } catch {
