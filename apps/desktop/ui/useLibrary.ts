@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Commands, Library, Preview } from "./bridge.ts";
 
 const bridge = window.library;
+const pageSize = 50;
 
 export function useLibrary() {
   const [file, setFile] = useState<Library | null>(null);
@@ -10,6 +11,7 @@ export function useLibrary() {
   const [workspace, setWorkspace] = useState<string>();
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<Commands | null>(null);
+  const [limit, setLimit] = useState(pageSize);
   const [selection, setSelection] = useState<Commands[number]>();
   const [preview, setPreview] = useState<Preview | null>(null);
 
@@ -25,6 +27,7 @@ export function useLibrary() {
     setQuery("");
     setWorkspace(undefined);
     setMatches(null);
+    setLimit(pageSize);
     setSelection(undefined);
     setPreview(null);
   }
@@ -60,7 +63,7 @@ export function useLibrary() {
       if (!current) return;
       if (result?.commands) setMatches(result.commands);
       else reset(null, true);
-    }, 60);
+    }, 20);
     return () => {
       current = false;
       clearTimeout(timer);
@@ -83,8 +86,14 @@ export function useLibrary() {
     setQuery(text);
     setWorkspace(project);
     setMatches(null);
+    setLimit(pageSize);
     select();
   }
 
-  return { file, failed, opening, open, matches, query, workspace, filter, select, selection, preview };
+  function showMore() {
+    setLimit(size => size + pageSize);
+  }
+
+  return { file, failed, opening, open, matches, query, workspace, filter, select,
+    selection, preview, limit, showMore };
 }
