@@ -43,6 +43,8 @@ try {
 
   const file = join(dir, "Equipo local.json");
   run("cli.mjs", ["init", file]);
+  assert.deepEqual(JSON.parse(readFileSync(join(app, "dist/empty-library.json"), "utf8")),
+    JSON.parse(readFileSync(file, "utf8")));
   run("cli.mjs", ["add", file, "command:logs", "View API logs", "docker compose logs api"]);
   const before = readFileSync(file);
   const replies = run("reader.mjs", [file], [
