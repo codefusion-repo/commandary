@@ -1,14 +1,16 @@
 import { Icon } from "./icons.tsx";
 import type { Commands, Preview } from "./bridge.ts";
 
-export function Detail({ command, preview }: {
+export function Detail({ empty, command, preview }: {
+  empty: boolean;
   command: Commands[number] | undefined;
   preview: Preview | null;
 }) {
   if (!command) return <section className="detail blank">
     <span className="tile"><Icon name="command" /></span>
-    <h2>Select a command</h2>
-    <p>Choose a result to see its preview.</p>
+    <h2>{empty ? "Your library is ready" : "Select a command"}</h2>
+    <p>{empty ? "Add your first command with the CLI or open another library."
+      : "Choose a result to see its preview."}</p>
   </section>;
 
   return <section className="detail" aria-label="Command preview">
