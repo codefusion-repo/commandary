@@ -1,11 +1,18 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Detail } from "./detail.tsx";
 import { Icon } from "./icons.tsx";
 import { useLibrary } from "./useLibrary.ts";
 import "./style.css";
 
+const compact = Boolean(window.library.onSession);
+
 function App() {
+  const [shortcut, setShortcut] = useState("");
+  useEffect(() => {
+    if (!compact) void window.library.shortcut?.().then(setShortcut);
+  }, []);
   const { file, failed, opening, open, matches, query, workspace, filter, select,
     selection, preview } = useLibrary();
   const search = useRef<HTMLInputElement>(null);
@@ -23,7 +30,7 @@ function App() {
       if (!(event.ctrlKey || event.metaKey) || opening) return;
       const key = event.key.toLowerCase();
       if (key === "k") search.current?.select();
-      else if (key === "o") void open();
+      else if (!compact && key === "o") void open();
       else return;
       event.preventDefault();
     };
@@ -43,9 +50,15 @@ function App() {
 
   return <>
     <header>
-      <span className="logo"><Icon name="command" /></span>Commandary
+      <span className="logo"><Icon name="command" /></span>{compact ? "Quick Launcher" : "Commandary"}
       <span className="local"><i /> Local only</span>
-      {file && openButton}
+      {compact ? <button className="dismiss" aria-label="Hide Quick Launcher"
+        onClick={() => void window.library.dismiss?.()}>Esc <Icon name="close" /></button> : <>
+        <button className="launch" disabled={!file || opening} onClick={() => void window.library.launch?.()}>
+          <Icon name="command" />Quick Launcher <kbd>{shortcut}</kbd>
+        </button>
+        {file && openButton}
+      </>}
     </header>
     {opening || !file ? <main className="welcome">
       <span className="tile"><Icon name="folder" /></span>
@@ -53,10 +66,10 @@ function App() {
       {!opening && <>
         <p role="status">{failed ? "Choose a valid Commandary JSON file and try again."
           : "Choose a local JSON file created with the Commandary CLI."}</p>
-        {openButton}
+        {!compact && openButton}
       </>}
     </main> : <main className="library">
-      <nav aria-label="Workspaces">
+      {!compact && <nav aria-label="Workspaces">
         <div className="eyebrow">Library</div>
         <strong title={file.name}>{file.name}</strong>
         <button aria-pressed={!workspace} onClick={() => filter(query)}>
@@ -68,9 +81,9 @@ function App() {
             onClick={() => filter(query, id)}>
             <Icon name="folder" /><span>{id}</span><small>{count}</small>
           </button>)}
-      </nav>
+      </nav>}
       <section className="list">
-        <h1>Commands</h1>
+        {!compact && <h1>Commands</h1>}
         <div className="search">
           <Icon name="search" />
           <input autoFocus ref={search} aria-label="Search commands" value={query}
@@ -86,8 +99,15 @@ function App() {
             search.current?.focus();
           }}><Icon name="close" /></button> : <kbd>Ctrl K</kbd>}
         </div>
-        <div className="count" role="status">
-          {matches ? matches.length + (matches.length === 1 ? " result" : " results") : "Searching…"}
+        <div className="summary">
+          {compact && <select aria-label="Workspace" value={workspace ?? ""}
+            onChange={e => filter(query, e.target.value || undefined)}>
+            <option value="">All workspaces</option>
+            {projects.map(([id]) => <option key={id} value={id}>{id}</option>)}
+          </select>}
+          <div className="count" role="status">
+            {matches ? matches.length + (matches.length === 1 ? " result" : " results") : "Searching…"}
+          </div>
         </div>
         {!matches?.length && matches && <p className="empty">
           {file.commands.length ? "No matches. Try another search or workspace." : "This library is empty."}
@@ -107,9 +127,23 @@ function App() {
             </button>)}
         </div>
       </section>
-      <Detail command={selection} preview={preview} />
+      {(!compact || selection) && <Detail command={selection} preview={preview} />}
     </main>}
   </>;
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+if (window.library.onSession) {
+  document.body.classList.add("compact");
+  window.library.onSession((visible) => {
+    // Never batch a dismissal with a rapid reopen and reuse a private preview.
+    if (!visible) {
+      flushSync(() => root.render(null));
+      return;
+    }
+    root.render(<App />);
+    document.querySelector("input")?.focus();
+  });
+} else {
+  root.render(<App />);
+}

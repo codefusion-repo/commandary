@@ -8,7 +8,11 @@ declare global {
   interface Window {
     library: {
       initial(): Promise<Library | { empty: true } | null>;
-      choose(): Promise<Library | { cancelled: true } | null>;
+      onSession?(callback: (visible: boolean) => void): () => void;
+      dismiss?(): Promise<void>;
+      launch?(): Promise<void>;
+      shortcut?(): Promise<string>;
+      choose?(): Promise<Library | { cancelled: true } | null>;
       search(query: string, workspaceId?: string): Promise<{ commands: Commands } | null>;
       preview(id: string): Promise<Preview | { error: string } | null>;
       onDisconnect(callback: () => void): () => void;
