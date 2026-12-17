@@ -41,7 +41,7 @@ inside Commandary.
 
 Reconstruct project state from GitHub and git at task time, per the kernel
 traceability protocol: current issue, linked PRs, the canonical roadmap issue
-`codefusion-repo/commandary#151`, and `docs/adr/` ADRs. Never trust internal
+`codefusion-repo/commandary#171`, and `docs/adr/` ADRs. Never trust internal
 memory or durable files for live state.
 
 ## Product identity
