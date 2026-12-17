@@ -34,8 +34,11 @@ Quick Launcher from another application.
 
 To remove the pilot, close Commandary and use **Installed apps** in Windows
 or `Uninstall.exe` in the installation directory. The uninstaller lists the
-packaged files explicitly. It leaves other files and personal libraries in
-place. Uninstall before upgrading. Setup refuses to reuse a nonempty folder.
+packaged files explicitly. It leaves personal libraries in place, removes
+the Start shortcut only if it matches the installation copy, and leaves
+unrelated uninstall values alone. Uninstall before upgrading. Setup stops
+if the destination is occupied, the shortcut already exists, or the
+per-user uninstall key is present or inaccessible.
 
 ## Build and check the installer
 
@@ -63,6 +66,17 @@ reader with an empty PATH. On non-Windows hosts it uses the local Electron
 runtime of the same version. Check the actual Windows installer, both
 CLI wrappers, offline start, global shortcut and uninstall on Windows
 before treating this as a validated Windows distribution.
+
+In a **disposable Windows x64 profile**, run the following from
+`apps/desktop` to exercise the actual setup and removal. The test creates
+a conflicting shortcut and registry entry, verifies refusal, installs the
+app, exercises the two CLI entry points, then checks that uninstall preserves
+a user library, replacement shortcut and extra registry value. Discard the
+profile afterward. Do not run it in a personal profile.
+
+```powershell
+.\test\windows-install.ps1 -Setup .\out\Commandary-Setup-x64.exe
+```
 
 ## Open the native window from source
 
