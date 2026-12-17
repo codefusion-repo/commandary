@@ -6,7 +6,9 @@ progress, and does not authorize work.
 
 ## 1. Canonical roadmap
 
-Development was tracked in the original roadmap (issue 151).
+Read the canonical Commandary roadmap (original issue 171)
+and its latest comments on GitHub for the development order, phases, exit
+criteria, and stop conditions. Follow any explicit successor recorded there.
 
 The cycle maps and issue plans that earlier versions of this document carried
 as development order have been removed. They informed the original umbrella
