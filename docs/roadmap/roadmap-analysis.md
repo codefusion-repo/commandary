@@ -6,11 +6,9 @@ progress, and does not authorize work.
 
 ## 1. Canonical roadmap
 
-The canonical operational roadmap for Commandary is the GitHub roadmap issue
-`codefusion-repo/commandary#151`, maintained under the project-os-v2-min
-operating model and updated by superseding. Development order, phases, exit
-criteria, and kill criteria live there and are read live from GitHub at task
-time.
+Read the [canonical Commandary roadmap](https://github.com/codefusion-repo/commandary/issues/171)
+and its latest comments on GitHub for the development order, phases, exit
+criteria, and stop conditions. Follow any explicit successor recorded there.
 
 The cycle maps and issue plans that earlier versions of this document carried
 as development order have been removed. They informed the original umbrella
