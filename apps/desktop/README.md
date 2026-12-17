@@ -28,14 +28,42 @@ This development window uses Electron as a candidate host. It loads bundled
 React assets from disk in an isolated, sandboxed renderer. The native host
 owns file selection and the reader process, which runs with Electron's Node
 runtime. Only the selected file name, command summaries and requested preview
-go to the UI. There is no installer, global shortcut or shell integration here.
+go to the UI. There is no installer or shell integration here.
 
-## Verify the window
+## Quick Launcher
+
+Keep Desktop running with a library open. Press **Ctrl+Shift+Space**
+(Command+Shift+Space on macOS) or click **Quick Launcher**. If registration
+fails, Commandary tries Ctrl+Alt+K (Command+Option+K on macOS). The button
+shows the registered shortcut or its unavailable/off status. The button works
+even if neither shortcut can be registered. With no active library the global
+shortcut brings Desktop forward so you can choose a file.
+
+Set `COMMANDARY_LAUNCHER_SHORTCUT` before starting Desktop to `alternate`
+to request only the second shortcut, or `off` to skip registration. Leave
+it unset for the default behavior. This setting does not change the library.
+Global key handling depends on the desktop session. Registration inside
+WSL does not guarantee key delivery from Windows applications.
+
+The compact window shares Desktop's current reader but starts each session
+with an empty query and no selected workspace. Search for words, optionally
+choose a workspace, use the arrow keys and press Enter to preview a result.
+When there is only one match, Enter in the search box also selects it.
+Check the workspace and command ID before relying on a preview.
+Escape, closing the compact window or moving focus elsewhere hides it and
+clears its contents. Changing files in Desktop also dismisses it. Closing
+Desktop releases the shortcut, window and reader. No copying or execution
+is triggered by opening the Launcher or pressing Enter.
+
+## Verify the windows
 
 With a display available, run `corepack pnpm --filter @commandary/desktop run test:window`
-after building. The separate Electron check opens a hidden native window
-on a temporary CLI-created library. It exercises search, workspace selection,
-keyboard navigation, preview and a missing file. It substitutes a failed path
+after building. The Electron check uses a temporary CLI-created
+library and a hidden Desktop window. It briefly displays Quick Launcher
+and checks search, keyboard navigation, independent previews, dismissal,
+reopening, a missing file and cleanup. It checks registration when available
+and opens the Launcher through Desktop. To verify physical key delivery,
+focus another app and press the shortcut shown in Desktop. It substitutes a failed path
 for the native picker and verifies the original bytes before cleanup.
 The regular `pnpm test` suite does not need a display.
 
