@@ -24,6 +24,7 @@ import {
   defineWorkspace,
   literalVariableDefault,
   mergeValidationResults,
+  noVariableDefault,
   optionPromptNeeded,
   secretReferenceVariableDefault,
   sensitiveVariableMarker,
@@ -44,6 +45,7 @@ import {
   validValidationResult,
   variablePromptNeeded,
 } from "@commandary/core";
+import type { VariableDefaultValue } from "@commandary/core";
 
 function buildValidFixtures() {
   const workspace = defineWorkspace({
@@ -544,6 +546,42 @@ describe("core validation model", () => {
 
     expect(validateCommandRecord(command).valid).toBe(true);
     expect(validateCommandLibrary(library).valid).toBe(true);
+  });
+
+  it("distinguishes stored library compatibility from command use", () => {
+    const libraryWith = (defaultValue: VariableDefaultValue) =>
+      defineCommandLibrary({
+        id: "library:fixture",
+        name: "Fixture",
+        commands: [
+          defineCommand({
+            id: "command:fixture",
+            title: "Fixture",
+            commandTemplate: "example {{item}}",
+            variables: [
+              defineVariable({
+                name: "item",
+                sensitivity: sensitiveVariableMarker(),
+                defaultValue,
+              }),
+            ],
+          }),
+        ],
+      });
+
+    for (const value of [noVariableDefault, literalVariableDefault("fixture")]) {
+      const library = libraryWith(value);
+      expect(validateCommandLibrary(library).valid).toBe(true);
+      expect(validateCommandRecord(library.commands[0]).valid).toBe(false);
+    }
+
+    const invalid = libraryWith(secretReferenceVariableDefault({ secretId: " " }));
+    expect(validateCommandLibrary(invalid).issues).toContainEqual(
+      expect.objectContaining({
+        code: "variable_default.secret_reference.secret_id.blank",
+        path: "$.commands[0].variables[0].defaultValue.secretId",
+      }),
+    );
   });
 
   it("requires referenced not-needed sensitive variables to have a valid secret source", () => {

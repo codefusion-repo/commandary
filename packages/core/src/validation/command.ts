@@ -9,6 +9,7 @@ import { validateTag } from "./tag.ts";
 import {
   analyzeCommandTemplatePlaceholders,
   isValidVariableName,
+  validateVariableDefault,
   validateVariableDefinition,
 } from "./variable.ts";
 import { isValidOptionId, validateOptionDefinition } from "./option.ts";
@@ -369,7 +370,12 @@ function validateReferencedPromptRequirement(
   const defaultValue = entry.record["defaultValue"];
   const hasValidSecretReferenceDefault =
     sensitivityKind === "sensitive" &&
-    isValidSecretReferenceDefaultShape(defaultValue);
+    isRecord(defaultValue) &&
+    defaultValue["kind"] === "secret-reference" &&
+    validateVariableDefault(defaultValue, fieldPath(entry.path, "defaultValue"), {
+      sensitivity: sensitivityKind,
+      variableType: entry.record["type"],
+    }).valid;
 
   if (sensitivityKind === "sensitive" && !hasValidSecretReferenceDefault) {
     issues.push(
@@ -382,7 +388,7 @@ function validateReferencedPromptRequirement(
         blocks: ["add-edit", "prompt-planning", "redacted-preview"],
         safeToLog: false,
         message:
-          "Referenced sensitive variables cannot be not-needed without an approved future secret source.",
+          "Referenced sensitive variables without a prompt require a valid secret reference.",
       }),
     );
   }
@@ -407,40 +413,6 @@ function validateReferencedPromptRequirement(
       }),
     );
   }
-}
-
-function isValidSecretReferenceDefaultShape(value: unknown): boolean {
-  if (!isRecord(value) || value["kind"] !== "secret-reference") {
-    return false;
-  }
-
-  const allowedFields = new Set(["kind", "secretId", "alias", "vaultId", "scope"]);
-  if (Object.keys(value).some((field) => !allowedFields.has(field))) {
-    return false;
-  }
-
-  return (
-    typeof value["secretId"] === "string" &&
-    /^secret:[a-z0-9_-]+(?::[a-z0-9_-]+)*$/u.test(value["secretId"]) &&
-    optionalSafeSecretReferenceMetadata(value["alias"]) &&
-    optionalSafeSecretReferenceMetadata(value["scope"]) &&
-    (value["vaultId"] === undefined ||
-      (typeof value["vaultId"] === "string" &&
-        /^vault:[a-z0-9_-]+(?::[a-z0-9_-]+)*$/u.test(value["vaultId"])))
-  );
-}
-
-function optionalSafeSecretReferenceMetadata(value: unknown): boolean {
-  if (value === undefined) {
-    return true;
-  }
-
-  return (
-    typeof value === "string" &&
-    value.trim().length > 0 &&
-    value.length <= 200 &&
-    !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(value)
-  );
 }
 
 export function validateCommandSensitivityMetadata(

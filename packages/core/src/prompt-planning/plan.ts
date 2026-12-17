@@ -5,6 +5,7 @@ import type {
   VariableType,
 } from "../domain/variable.ts";
 import { validateCommandRecord } from "../validation/command.ts";
+import { createValidationIssue } from "../validation/result.ts";
 import type { ValidationIssue, ValidationResult } from "../validation/result.ts";
 import {
   analyzeCommandTemplatePlaceholders,
@@ -31,7 +32,8 @@ export type PromptPlanVariableSensitivity =
 
 export type PromptPlanDefaultState =
   | "not-provided"
-  | "literal-default-present";
+  | "literal-default-present"
+  | "secret-reference-present";
 
 export interface CommandPromptPlanInput {
   readonly command: CommandRecord;
@@ -156,6 +158,8 @@ export function planCommandPrompts(
   );
   const variables = readVariableDefinitionEntries(input.command);
   const variablesByName = createVariableDefinitionIndex(variables);
+  const issues = [...commandValidation.issues];
+  const referencedVariables: VariableDefinition[] = [];
   const variablePrompts: PromptPlanVariablePromptEntry[] = [];
   const defaultCoveredVariables: PromptPlanDefaultCoveredVariableEntry[] = [];
 
@@ -165,12 +169,28 @@ export function planCommandPrompts(
       return;
     }
 
+    referencedVariables.push(entry.variable);
     if (entry.variable.prompt.kind === "prompt-needed") {
       variablePrompts.push(
         createVariablePromptEntry({
           entry,
           occurrenceCount: reference.occurrenceCount,
           firstOccurrenceOrder: reference.firstOccurrenceOrder,
+        }),
+      );
+      return;
+    }
+
+    if (entry.variable.defaultValue.kind === "secret-reference") {
+      issues.push(
+        createValidationIssue({
+          code: "prompt_plan.secret_reference.unavailable",
+          path: `${entry.path}.defaultValue`,
+          category: "default",
+          affectedKind: "default",
+          blocks: ["prompt-planning", "redacted-preview"],
+          safeToLog: false,
+          message: "This default requires secret resolution, which is unavailable.",
         }),
       );
       return;
@@ -187,8 +207,7 @@ export function planCommandPrompts(
     }
   });
 
-  const issues = freezeIssues(commandValidation.issues);
-  const blocked = !commandValidation.valid;
+  const blocked = issues.some((issue) => issue.severity === "error");
   const status = resolvePromptPlanStatus(blocked, variablePrompts);
   const result = {
     status,
@@ -197,10 +216,11 @@ export function planCommandPrompts(
     commandId,
     commandTitle,
     broadSummary: createBroadSummary({
-        status,
-        commandId,
-        variablePrompts,
-        defaultCoveredVariables,
+      status,
+      commandId,
+      variablePrompts,
+      defaultCoveredVariables,
+      referencedVariables,
       referencedVariableCount: placeholderAnalysis.references.length,
       placeholderOccurrenceCount: placeholderAnalysis.references.reduce(
         (total, reference) => total + reference.occurrenceCount,
@@ -209,17 +229,15 @@ export function planCommandPrompts(
       escapedLiteralCount: placeholderAnalysis.escapedLiteralCount,
       issues,
     }),
-    variablePrompts: freezeVariablePrompts(variablePrompts),
-      defaultCoveredVariables: freezeDefaultCoveredVariables(
-        defaultCoveredVariables,
-      ),
+    variablePrompts,
+    defaultCoveredVariables,
     issues,
     validation: Object.freeze({ command: commandValidation }),
-      safety: Object.freeze({
-        broadSummarySafeToLog: true,
-        detailSafeToLog:
-          variablePrompts.length === 0 &&
-          defaultCoveredVariables.length === 0 &&
+    safety: Object.freeze({
+      broadSummarySafeToLog: true,
+      detailSafeToLog:
+        variablePrompts.length === 0 &&
+        defaultCoveredVariables.length === 0 &&
         issues.every((issue) => issue.safeToLog),
     }),
   } as const;
@@ -330,7 +348,7 @@ function createVariablePromptEntry(input: {
     occurrenceCount: input.occurrenceCount,
     firstOccurrenceOrder: input.firstOccurrenceOrder,
     defaultState: defaultState(variable),
-    defaultValuePresent: variable.defaultValue.kind === "literal",
+    defaultValuePresent: variable.defaultValue.kind !== "not-provided",
     defaultValueExplicitEmpty:
       variable.defaultValue.kind === "literal" &&
       variable.defaultValue.value.length === 0,
@@ -385,6 +403,9 @@ function createDefaultCoveredVariableEntry(input: {
 }
 
 function defaultState(variable: VariableDefinition): PromptPlanDefaultState {
+  if (variable.defaultValue.kind === "secret-reference") {
+    return "secret-reference-present";
+  }
   return variable.defaultValue.kind === "literal"
     ? "literal-default-present"
     : "not-provided";
@@ -417,7 +438,7 @@ function resolvePromptPlanStatusCode(
 
 function resolvePromptPlanStatusMessage(status: PromptPlanStatus): string {
   if (status === "blocked") {
-    return "Prompt planning is blocked by command validation or placeholder issues.";
+    return "Prompt planning is blocked. See the reported issue codes.";
   }
 
   if (status === "prompts-needed") {
@@ -432,36 +453,33 @@ function createBroadSummary(input: {
   readonly commandId: CommandId;
   readonly variablePrompts: readonly PromptPlanVariablePromptEntry[];
   readonly defaultCoveredVariables: readonly PromptPlanDefaultCoveredVariableEntry[];
+  readonly referencedVariables: readonly VariableDefinition[];
   readonly referencedVariableCount: number;
   readonly placeholderOccurrenceCount: number;
   readonly escapedLiteralCount: number;
   readonly issues: readonly ValidationIssue[];
 }): PromptPlanBroadSummary {
-  const allReferencedEntries = [
-    ...input.variablePrompts,
-    ...input.defaultCoveredVariables,
-  ];
-
   return Object.freeze({
     status: input.status,
     commandId: input.commandId,
     variablePromptEntryCount: input.variablePrompts.length,
     requiredPromptInputCount: input.variablePrompts.length,
-    defaultValueProvidedCount: allReferencedEntries.filter(
-      (entry) => entry.defaultValuePresent,
+    defaultValueProvidedCount: input.referencedVariables.filter(
+      ({ defaultValue }) => defaultValue.kind !== "not-provided",
     ).length,
-    defaultValueExplicitEmptyCount: allReferencedEntries.filter(
-      (entry) => entry.defaultValueExplicitEmpty,
+    defaultValueExplicitEmptyCount: input.referencedVariables.filter(
+      ({ defaultValue }) =>
+        defaultValue.kind === "literal" && defaultValue.value.length === 0,
     ).length,
     defaultCoveredVariableCount: input.defaultCoveredVariables.length,
     referencedVariableCount: input.referencedVariableCount,
     placeholderOccurrenceCount: input.placeholderOccurrenceCount,
     escapedLiteralCount: input.escapedLiteralCount,
-    sensitiveVariableCount: allReferencedEntries.filter(
-      (entry) => entry.sensitivity === "sensitive",
+    sensitiveVariableCount: input.referencedVariables.filter(
+      (variable) => variable.sensitivity.kind === "sensitive",
     ).length,
-    notSensitiveVariableCount: allReferencedEntries.filter(
-      (entry) => entry.sensitivity === "not-sensitive",
+    notSensitiveVariableCount: input.referencedVariables.filter(
+      (variable) => variable.sensitivity.kind === "not-sensitive",
     ).length,
     issueCount: input.issues.length,
     blockingIssueCount: input.issues.filter(

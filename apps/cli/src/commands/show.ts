@@ -402,7 +402,7 @@ function summarizeVariableDefaults(
 } {
   return {
     provided: variables.filter((variable) =>
-      variable.defaultValue.kind === "literal"
+      variable.defaultValue.kind !== "not-provided"
     ).length,
     emptyString: variables.filter((variable) =>
       variable.defaultValue.kind === "literal" &&
