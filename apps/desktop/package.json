@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build": "vite build --base ./",
+    "package:win": "vite build --base ./ && node scripts/package-windows.mjs",
     "window": "electron native/start.cjs",
     "test:window": "electron test/window.cjs"
   },
@@ -18,10 +19,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electron-internal/extract-zip": "1.0.11",
+    "@electron/get": "5.1.1",
     "@types/node": "^24.12.4",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "electron": "^45.8.0",
+    "rolldown": "1.0.2",
     "typescript": "6.0.3",
     "vite": "8.0.14",
     "vitest": "4.1.7"

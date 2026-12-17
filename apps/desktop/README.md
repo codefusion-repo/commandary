@@ -1,6 +1,84 @@
 # Commandary Desktop
 
-## Open the native window
+## Install the Windows x64 pilot
+
+The private build includes Desktop, Quick Launcher, both CLI names and
+Electron's embedded Node runtime. No checkout, system Node, package
+manager or web server is needed on the target computer.
+
+1. Copy `Commandary-Setup-x64.exe` to a local folder. Compare
+   `Get-FileHash .\Commandary-Setup-x64.exe -Algorithm SHA256` in PowerShell
+   with the digest from the build record. This pilot is unsigned. A matching
+   digest checks the bytes, not the publisher. Respect Windows policy.
+2. Run the installer as the current user. It installs into
+   `%LOCALAPPDATA%\Programs\Commandary` and adds a Start menu shortcut.
+   It does not register a file association, change PATH or start on login.
+3. Open Commandary from Start and choose your existing CLI library. If you
+   need a first library, use PowerShell to create a new one outside the app:
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA 'Programs\Commandary'
+$library = Join-Path $HOME 'Commandary example.json'
+if (Test-Path -LiteralPath $library) { throw 'Choose a new file name.' }
+& "$root\bin\cmdry.cmd" init $library
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the library.' }
+& "$root\bin\commandary.cmd" add $library command:status 'Working tree status' 'git status --short'
+if ($LASTEXITCODE -ne 0) { throw 'Could not add the command.' }
+& "$root\Commandary.exe" $library
+```
+
+Both CLI entry points work while Desktop is closed. The sample stores a
+command as text. Previewing it does not require Git. Reopen a library in
+Desktop after CLI edits. Use the shortcut displayed in Desktop to open
+Quick Launcher from another application.
+
+To remove the pilot, close Commandary and use **Installed apps** in Windows
+or `Uninstall.exe` in the installation directory. The uninstaller lists the
+packaged files explicitly. It leaves personal libraries in place, removes
+the Start shortcut only if it matches the installation copy, and leaves
+unrelated uninstall values alone. Uninstall before upgrading. Setup stops
+if the destination is occupied, the shortcut already exists, or the
+per-user uninstall key is present or inaccessible.
+
+## Build and check the installer
+
+For maintainers only. Use Node 24, Corepack and NSIS 3 with `makensis`
+on PATH. The first build downloads the Windows x64 archive verified against
+the checksum from the locked Electron package. From the repository root:
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @commandary/desktop run package:win
+```
+
+The output is `apps/desktop/out/Commandary-Setup-x64.exe` plus its
+`.sha256` file. Keep generated binaries out of Git. To inspect a build
+with 7-Zip from `apps/desktop`, use a new extraction directory:
+
+```sh
+7z t out/Commandary-Setup-x64.exe
+7z x out/Commandary-Setup-x64.exe -oout/inspect
+node test/windows-package.cjs out/inspect
+```
+
+The check inspects the x64 application and runs the extracted CLI and
+reader with an empty PATH. On non-Windows hosts it uses the local Electron
+runtime of the same version. Check the actual Windows installer, both
+CLI wrappers, offline start, global shortcut and uninstall on Windows
+before treating this as a validated Windows distribution.
+
+In a **disposable Windows x64 profile**, run the following from
+`apps/desktop` to exercise the actual setup and removal. The test creates
+a conflicting shortcut and registry entry, verifies refusal, installs the
+app, exercises the two CLI entry points, then checks that uninstall preserves
+a user library, replacement shortcut and extra registry value. Discard the
+profile afterward. Do not run it in a personal profile.
+
+```powershell
+.\test\windows-install.ps1 -Setup .\out\Commandary-Setup-x64.exe
+```
+
+## Open the native window from source
 
 Use Node 24, the repository's pnpm version via Corepack and a graphical
 desktop session. From the repository root:
@@ -28,7 +106,7 @@ This development window uses Electron as a candidate host. It loads bundled
 React assets from disk in an isolated, sandboxed renderer. The native host
 owns file selection and the reader process, which runs with Electron's Node
 runtime. Only the selected file name, command summaries and requested preview
-go to the UI. There is no installer or shell integration here.
+go to the UI. The development command runs from source without installing the app.
 
 ## Quick Launcher
 

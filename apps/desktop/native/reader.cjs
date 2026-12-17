@@ -4,7 +4,8 @@ const { createInterface } = require("node:readline");
 
 // The service answers one line per request, in order. Neither stream is a log.
 function startReader(file, disconnected) {
-  const child = spawn(process.execPath, [join(__dirname, "../src/main.ts"), file], {
+  const entry = process.defaultApp ? "../src/main.ts" : "../reader.mjs";
+  const child = spawn(process.execPath, [join(__dirname, entry), file], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true,
