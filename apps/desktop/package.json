@@ -6,15 +6,24 @@
   "scripts": {
     "start": "node src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "vite build --base ./",
+    "window": "electron native/start.cjs",
+    "test:window": "electron test/window.cjs"
   },
   "dependencies": {
     "@commandary/core": "workspace:*",
-    "@commandary/storage-node": "workspace:*"
+    "@commandary/storage-node": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^24.12.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.0",
     "typescript": "6.0.3",
+    "vite": "8.0.14",
     "vitest": "4.1.7"
   }
 }
