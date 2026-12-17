@@ -1,11 +1,52 @@
-# Desktop library service
+# Commandary Desktop
+
+## Open the native window
+
+Use Node 24, the repository's pnpm version via Corepack and a graphical
+desktop session. From the repository root:
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @commandary/desktop exec install-electron
+corepack pnpm --filter @commandary/desktop run build
+corepack pnpm --filter @commandary/desktop run window
+```
+
+The first setup downloads Electron. On Linux the host needs its normal
+runtime libraries (including GTK, NSS, NSPR and ALSA) and a display. Do not
+disable sandboxing. Rebuild after changing the UI. No web server is needed.
+
+Choose **Open library** or press `Ctrl+O` to open a local CLI JSON file.
+To open one on launch, append its quoted absolute path to `run window`.
+Press `Ctrl+K` to search, use the arrow keys to move through results and
+press Enter to preview a command. Use the workspace list to narrow results.
+Escape returns focus to search or clears the query in the search field.
+Reopen the file to refresh changes made by the CLI. A failed open clears
+the previous view. Cancelling the file picker preserves it.
+
+This development window uses Electron as a candidate host. It loads bundled
+React assets from disk in an isolated, sandboxed renderer. The native host
+owns file selection and the reader process, which runs with Electron's Node
+runtime. Only the selected file name, command summaries and requested preview
+go to the UI. There is no installer, global shortcut or shell integration here.
+
+## Verify the window
+
+With a display available, run `corepack pnpm --filter @commandary/desktop run test:window`
+after building. The separate Electron check opens a hidden native window
+on a temporary CLI-created library. It exercises search, workspace selection,
+keyboard navigation, preview and a missing file. It substitutes a failed path
+for the native picker and verifies the original bytes before cleanup.
+The regular `pnpm test` suite does not need a display.
+
+## Desktop library service
 
 The desktop host can start this local Node process with one explicit library
 path. It loads a single validated CLI snapshot through @commandary/storage-node.
 Restart the process to pick up changes from another client. There is no server,
 watcher, shell, clipboard access or write operation.
 
-## Run from the repository root
+### Run from the repository root
 
 Use Node 24 and the workspace dependencies installed with `corepack pnpm install --frozen-lockfile`.
 Replace the path and IDs with values from your own library.
@@ -18,7 +59,7 @@ printf '%s\n' \
   | node apps/desktop/src/main.ts ./library.json
 ```
 
-## Private host protocol
+### Private host protocol
 
 Use private pipes. Send one JSON object per line. Read one JSON response per
 line in request order. Closing stdin ends the session. A missing or extra
