@@ -13,18 +13,25 @@ manager or web server is needed on the target computer.
 2. Run the installer as the current user. It installs into
    `%LOCALAPPDATA%\Programs\Commandary` and adds a Start menu shortcut.
    It does not register a file association, change PATH or start on login.
-3. Open Commandary from Start and choose your existing CLI library. If you
-   need a first library, use PowerShell to create a new one outside the app:
+3. Open Commandary from Start. The first launch creates an empty local
+   library at `%APPDATA%\Commandary\library.json` in the packaged Windows
+   app. It is outside the installation folder and survives uninstall.
+   The host copies a blank CLI-generated library only when the destination
+   is absent. The reader remains read-only. If the file is invalid or
+   inaccessible, Commandary leaves it alone and offers **Open library**.
+4. To use an existing CLI library, choose **Open library** or pass its
+   path when launching the app. An explicit path never initializes a file.
+   Opening another file does not change the next launch's default.
+
+Optional example after first launch, with Desktop closed. The command is
+stored as text in the default library. Choose a different ID if it exists.
 
 ```powershell
 $root = Join-Path $env:LOCALAPPDATA 'Programs\Commandary'
-$library = Join-Path $HOME 'Commandary example.json'
-if (Test-Path -LiteralPath $library) { throw 'Choose a new file name.' }
-& "$root\bin\cmdry.cmd" init $library
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the library.' }
+$library = Join-Path $env:APPDATA 'Commandary\library.json'
 & "$root\bin\commandary.cmd" add $library command:status 'Working tree status' 'git status --short'
 if ($LASTEXITCODE -ne 0) { throw 'Could not add the command.' }
-& "$root\Commandary.exe" $library
+& "$root\Commandary.exe"
 ```
 
 Both CLI entry points work while Desktop is closed. The sample stores a
@@ -107,6 +114,38 @@ React assets from disk in an isolated, sandboxed renderer. The native host
 owns file selection and the reader process, which runs with Electron's Node
 runtime. Only the selected file name, command summaries and requested preview
 go to the UI. The development command runs from source without installing the app.
+
+## Measure startup separately from the resident launcher
+
+After building, run `node test/startup.cjs` from `apps/desktop` with a
+graphical session. On headless Linux use
+`dbus-run-session -- node test/startup.cjs --ozone-platform=headless --disable-gpu`.
+Each case launches a fresh Electron process in a temporary profile.
+`createdMs` ends at the first native window creation event. `readyMs`
+includes startup, window initialization and the expected UI state.
+These are process timings with OS caches potentially warm.
+
+To measure the installed Windows app, close Commandary first. Run this in
+PowerShell from a regular user session. It starts the app once and leaves
+it open. Record the first run separately from subsequent runs.
+
+```powershell
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Commandary\Commandary.exe'
+if (Get-Process Commandary -ErrorAction SilentlyContinue) { throw 'Close Commandary first.' }
+$timer = [Diagnostics.Stopwatch]::StartNew()
+$p = Start-Process -FilePath $exe -PassThru
+do {
+    Start-Sleep -Milliseconds 20
+    $p.Refresh()
+    if ($p.HasExited) { throw 'Commandary exited before showing a window.' }
+    if ($timer.Elapsed.TotalSeconds -gt 60) { throw 'Window timeout.' }
+} until ($p.MainWindowHandle -ne 0)
+"Window handle (ms): $($timer.ElapsedMilliseconds)"
+```
+
+This approximates time to a visible window from process launch, excluding
+Start menu resolution. Also record when search becomes usable. A window
+handle alone does not establish first paint or input readiness.
 
 ## Measure the resident launcher
 

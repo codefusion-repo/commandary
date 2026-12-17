@@ -134,7 +134,7 @@ function App() {
             }}>Show more ({limit} of {matches.length})</button>}
         </div>
       </section>
-      {(!compact || selection) && <Detail command={selection} preview={preview} />}
+      {(!compact || selection) && <Detail empty={!file.commands.length} command={selection} preview={preview} />}
     </main>}
   </>;
 }

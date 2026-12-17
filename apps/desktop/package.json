@@ -7,8 +7,8 @@
     "start": "node src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "build": "vite build --base ./",
-    "package:win": "vite build --base ./ && node scripts/package-windows.mjs",
+    "build": "vite build --base ./ && node ../cli/src/main.ts init dist/empty-library.json",
+    "package:win": "pnpm run build && node scripts/package-windows.mjs",
     "window": "electron native/start.cjs",
     "test:window": "electron test/window.cjs",
     "test:pilot": "electron test/launcher-pilot.cjs"
