@@ -358,3 +358,5 @@ export type {
   ImportExportBundlePlaceholder,
   ImportExportBundlePlaceholderInput,
 } from "./import-export.ts";
+
+export { searchCommandSummaries } from "./search.ts";
