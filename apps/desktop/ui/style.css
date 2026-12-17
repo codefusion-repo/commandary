@@ -1,0 +1,86 @@
+* { box-sizing: border-box }
+:root {
+  font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
+  color: #1c2924;
+  background: #f6f7f4;
+  --ink: #15261f;
+  --muted: #65726b;
+  --line: #dfe5df;
+  --accent: #c2f477;
+}
+body, h1, h2, p { margin: 0 }
+#root { display: grid; height: 100vh; grid-template-rows: 66px minmax(0, 1fr) }
+h1, h2 { letter-spacing: -.035em; line-height: 1.23 }
+h1 { font-size: 26px }
+h2 { font-size: 23px; margin-block: 14px 8px }
+button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0 }
+button, header, .search, .local, .project, .note, .terminal div {
+  display: flex; align-items: center; gap: 10px;
+}
+button { text-align: left; cursor: pointer; border-radius: 9px }
+button:focus-visible { outline: 2px solid #458647; outline-offset: -2px }
+button:disabled { opacity: .6; cursor: wait }
+svg { flex-shrink: 0 }
+header {
+  padding: 0 24px; background: var(--ink); color: white; font-weight: 650;
+  letter-spacing: -.03em; font-size: 20px;
+}
+.logo, .tile {
+  display: grid; place-items: center; background: var(--accent); color: var(--ink);
+  border-radius: 9px; width: 34px; height: 34px; flex-shrink: 0;
+}
+.logo svg { stroke-width: 2.6; width: 23px; height: 23px }
+.local {
+  margin-left: auto; margin-right: 12px; letter-spacing: normal;
+  font-size: 12px; color: #d3dfd8; font-weight: 450;
+}
+.local i { background: var(--accent); width: 7px; height: 7px; border-radius: 50% }
+.open {
+  background: var(--accent); color: var(--ink); padding: 8px 12px;
+  font-size: 13px; font-weight: 620;
+}
+.open:hover { background: #d6ff9b }
+kbd {
+  white-space: nowrap; border: 1px solid #80928966; border-radius: 5px;
+  padding: 1px 5px; font: 11px/1.5 system-ui;
+}
+.welcome, .blank { display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center }
+.welcome .tile, .blank .tile { width: 58px; height: 58px; border-radius: 16px; margin-bottom: 16px }
+.welcome svg, .blank svg { width: 26px; height: 26px }
+.welcome p, .blank p, .empty { margin-top: 8px; color: var(--muted) }
+.welcome button { margin-top: 24px; padding: 12px 18px }
+.welcome button svg { width: 18px; height: 18px }
+.library { display: grid; grid-template-columns: clamp(190px, 20%, 270px) 38% 1fr; min-height: 0 }
+nav, .detail, .list { min-width: 0; overflow: auto; padding: 30px 24px }
+nav { border-right: 1px solid var(--line); padding-inline: 14px }
+.eyebrow { font-size: 11px; font-weight: bold; color: var(--muted); text-transform: uppercase; letter-spacing: .11em }
+nav .eyebrow { margin: 0 10px 8px }
+nav strong, nav button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+nav strong { display: block; margin: 0 10px 28px }
+nav button + .eyebrow { margin-top: 32px }
+nav button { padding: 11px 10px; width: 100%; font-size: 13px }
+nav small { margin-left: auto; color: var(--muted) }
+nav button:hover, .results button:hover { background: #edf1ea }
+nav button[aria-pressed=true] { background: #dfebd8; font-weight: 620 }
+.list { display: flex; flex-direction: column; background: white; border-right: 1px solid var(--line); overflow: hidden }
+.search { margin: 21px 0 16px; padding: 11px; border: 1px solid #cbd5cf; border-radius: 10px; color: var(--muted) }
+.search:focus-within { border-color: #5b946a; box-shadow: 0 0 0 3px #d9efcf }
+input { outline: none; flex: 1; min-width: 0; color: var(--ink) }
+.count, small, .identifier, .note { color: var(--muted); font-size: 12px }
+.results { margin: 8px -6px 0; overflow-y: auto }
+.results button { width: 100%; padding: 15px 9px; margin-bottom: 3px; gap: 12px }
+.results button[aria-pressed=true] { background: #ebf8dc; box-shadow: inset 0 0 0 1px #b1d893 }
+.results .tile, .blank .tile { background: #e6ece6 }
+.results button[aria-pressed=true] .tile { background: var(--ink); color: var(--accent) }
+.results button > svg { margin-left: auto; color: #72837a }
+.results small { display: block; margin-top: 3px }
+.results, .detail { overflow-wrap: anywhere }
+.detail { padding: 34px 28px }
+.blank h2 { font-size: 19px; margin: 0 }
+.project { margin-top: 22px; font-size: 13px }
+.terminal { background: var(--ink); color: #edf7ee; border-radius: 14px; margin-top: 25px }
+.terminal div { border-bottom: 1px solid #ffffff26; color: var(--accent); font-size: 13px; padding: 12px 18px }
+pre, .terminal p { margin: 0; padding: 20px; white-space: pre-wrap; line-height: 1.7 }
+pre { font-size: 14px; user-select: text }
+.note { margin-top: 16px; gap: 6px }
+.note svg { width: 15px }
