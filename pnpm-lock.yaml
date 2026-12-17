@@ -27,6 +27,25 @@ importers:
         specifier: 4.1.7
         version: 4.1.7(@types/node@24.12.4)(vite@8.0.14(@types/node@24.12.4))
 
+  apps/desktop:
+    dependencies:
+      '@commandary/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@commandary/storage-node':
+        specifier: workspace:*
+        version: link:../../packages/storage-node
+    devDependencies:
+      '@types/node':
+        specifier: ^24.12.4
+        version: 24.12.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.7
+        version: 4.1.7(@types/node@24.12.4)(vite@8.0.14(@types/node@24.12.4))
+
   packages/core:
     devDependencies:
       '@types/node':
