@@ -42,7 +42,9 @@ With Desktop open, press **Ctrl+Shift+Space**, type `status`, and press
 is taken, Commandary tries **Ctrl+Alt+K**. Use **Cmd** in place of **Ctrl** on
 macOS. Starting Desktop without a path creates a default library on first use.
 
-## Contribute
+## Support and contributions
+
+For help with Commandary, email [support+commandary@codefusion.cl](mailto:support+commandary@codefusion.cl).
 
 For a bug report, include your OS, tool versions, steps, and expected and
 observed results. Use fictional recipes. Keep private libraries, credentials,
