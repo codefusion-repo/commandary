@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-CLAUDE.md is the Claude-specific adapter for `codefusion-repo/commandary`. It
+CLAUDE.md is the Claude-specific adapter for `codefusion-repo/commandary-internal`. It
 is a compact bootloader only.
 
 Use `AGENTS.md` for repository-wide terminal-agent behavior. Resolve generic
