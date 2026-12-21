@@ -46,7 +46,10 @@ macOS. Starting Desktop without a path creates a default library on first use.
 
 For help with Commandary, email [support+commandary@codefusion.cl](mailto:support+commandary@codefusion.cl).
 
-For a bug report, include your OS, tool versions, steps, and expected and
+If a bug could expose a secret or compromise a command library, follow the
+[private reporting instructions](SECURITY.md) before opening an issue.
+
+For a regular bug report, include your OS, tool versions, steps, and expected and
 observed results. Use fictional recipes. Keep private libraries, credentials,
 and unredacted logs out of issues and pull requests.
 
