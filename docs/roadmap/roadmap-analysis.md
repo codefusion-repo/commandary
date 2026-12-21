@@ -6,9 +6,9 @@ progress, and does not authorize work.
 
 ## 1. Canonical roadmap
 
-Read the [canonical Commandary roadmap](https://github.com/codefusion-repo/commandary/issues/171)
-and its latest comments on GitHub for the development order, phases, exit
-criteria, and stop conditions. Follow any explicit successor recorded there.
+For a summary of available features and planned work, see the
+[README](../../README.md). Maintainers track the development order, phase
+criteria and decisions in the canonical roadmap (issue #171).
 
 The cycle maps and issue plans that earlier versions of this document carried
 as development order have been removed. They informed the original umbrella
@@ -53,8 +53,8 @@ The roadmap analysis is based on these fixed documents:
 | `docs/security/technical-security-requirements.md` | Defines ASVS-derived security requirements for command execution, validation, import handling, secrets, sensitive data, local storage, logging, and future API/security surfaces. |
 | `docs/security/command-execution-safety.md` | Defines shared core responsibility for validation, variable resolution, sensitive handling, risky command detection, safety classification, import safety, redaction, and no hidden mutation. |
 | `docs/operations/local-development.md` | Defines local development and operations expectations without selecting tooling, including one product codebase, reproducible setup, explicit dependencies, environment policy, validation expectations, storage/migration, import/export, and diagnostics. |
-| `AGENTS.md` | Repository terminal-agent adapter; resolves operating behavior from the project-os-v2-min kernel and defines repository identity and project-specific notes. |
-| `CLAUDE.md` | Claude-specific adapter; points back to `AGENTS.md` and the project-os-v2-min kernel for terminal-agent behavior. |
+| `AGENTS.md` | Project conventions, shared core responsibilities and validation commands. |
+| `CLAUDE.md` | Points to the same project conventions in `AGENTS.md`. |
 
 Live issue, PR, branch, and validation state are not source documents for this
 roadmap analysis and must not be stored as durable truth.

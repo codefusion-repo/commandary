@@ -1,1 +1,10 @@
 node_modules/
+
+# Local configuration and command libraries used in the development guide
+.env
+.env.*
+!.env.example
+commandary-demo.json
+commandary-library.json
+commandary-pack.json
+library.json

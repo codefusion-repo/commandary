@@ -6,8 +6,8 @@ TypeScript validation. This file names only commands that exist in the
 repository.
 
 The guidance adapts useful principles from
-[The Twelve-Factor App](https://12factor.net/) to a local-first CLI and future
-desktop/interface product. It does not force Commandary into a SaaS, backend,
+[The Twelve-Factor App](https://12factor.net/) to a local-first CLI and
+Desktop application. It does not force Commandary into a SaaS, backend,
 or service architecture.
 
 ## Twelve-Factor Adaptation
@@ -16,7 +16,7 @@ Commandary should adapt Twelve-Factor principles selectively:
 
 | Twelve-Factor principle | Local-first Commandary adaptation |
 | --- | --- |
-| [Codebase](https://12factor.net/codebase) | Keep one product codebase with clear ownership for shared core/domain logic, CLI, and future desktop/interface adapters. |
+| [Codebase](https://12factor.net/codebase) | Keep one product codebase with clear ownership for shared core/domain logic, CLI and Desktop adapters. |
 | [Dependencies](https://12factor.net/dependencies) | Declare and isolate dependencies through the pnpm workspace; do not rely on hidden global project tools. |
 | [Config](https://12factor.net/config) | Treat environment variables as runtime inputs that vary by local environment, not as durable product state or committed secrets. |
 | [Processes](https://12factor.net/processes) | Keep persistent user data in declared local storage, not hidden process memory. |
@@ -30,12 +30,12 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
 ## Product Operating Model
 
 - Commandary is local-first.
-- CLI-first is implementation sequencing, not CLI-only architecture.
-- A future visual desktop/interface remains part of the product architecture.
-- Shared core/domain logic should serve CLI and future desktop/interface
-  adapters.
-- Current implementation packages are `packages/core`,
-  `packages/storage-node`, and `apps/cli`.
+- The CLI and Desktop share the core and the Node storage adapter.
+- Desktop and Quick Launcher search and preview a local library. The CLI
+  manages its contents. See the [quick start](../../README.md) for a complete
+  example using both interfaces.
+- Workspace packages are in `packages/core`, `packages/storage-node`,
+  `apps/cli`, and `apps/desktop`.
 - Current CLI behavior is limited to help/version, explicit storage
   initialization, minimal command add, initialized-library inspection, safe
   command summary listing with safe returned-command metadata summaries,
@@ -53,7 +53,7 @@ Commandary later introduces service, sync, API, daemon, or backend surfaces.
   explicit-path command environment set/clear, explicit-path command
   environment-source set/clear, and unknown-command failure.
 - No SaaS, account, remote sync, HTTP API, or backend service is assumed.
-- No desktop/interface implementation, shell execution, clipboard integration,
+- No shell execution, clipboard integration,
   import/export CLI behavior, `docs/api/`, or OpenAPI contract exists.
 
 ## Reproducible Setup Principle
@@ -80,7 +80,7 @@ explain which dependencies are required for:
 - Core/domain logic.
 - CLI adapter.
 - Node storage adapter.
-- Future desktop/interface adapter.
+- Desktop adapter.
 - Tests and validation.
 - Import/export handling.
 - Packaging or distribution, once selected.
@@ -101,7 +101,7 @@ documentation file.
   normal product path.
 - Environment sources that affect command execution must be visible to the
   user before running a command.
-- CLI and future desktop/interface flows should consume shared core/domain
+- CLI and Desktop flows should consume shared core/domain
   environment handling rules.
 
 ## Current Workspace Commands
@@ -109,7 +109,7 @@ documentation file.
 Install workspace dependencies:
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Run TypeScript validation across workspace packages:
@@ -193,6 +193,10 @@ Run the CLI foundation version output through the short daily-use name:
 ```sh
 pnpm --silent --filter @commandary/cli cmdry --version
 ```
+
+The filtered scripts run in the package directory. Relative CLI paths below
+resolve inside `apps/cli`. Use an absolute path when sharing files with Desktop.
+Keep personal libraries outside the checkout.
 
 Initialize an empty command library at an explicit storage file path:
 
@@ -846,10 +850,16 @@ top-level environment-source CLI commands, environment-source metadata
 list/search filters, multi-filter behavior, add/edit metadata collection,
 metadata import/export CLI behavior, copy/run, shell execution, clipboard
 integration, process environment discovery, env file reading, secrets vault
-behavior, backend/API, OpenAPI, desktop/interface behavior, package
+behavior, backend/API, OpenAPI, package
 publication, and releases are not implemented yet.
 
-No build command is currently defined.
+Build Desktop, then run its native smoke test in a graphical session with
+Electron installed. The test creates a temporary library using the CLI.
+
+```sh
+pnpm --filter @commandary/desktop build
+pnpm --filter @commandary/desktop test:window
+```
 
 The CLI help output must not advertise unimplemented product commands such as
 copy, run, import, export, unsupported pack workflows, or secret.
@@ -874,9 +884,10 @@ Shared storage contracts and a Node JSON file storage adapter exist.
 Operational documentation for storage should preserve these boundaries:
 
 - The Node storage adapter uses explicit caller-provided file paths.
-- No default app data directory, environment-variable discovery, hidden
-  storage location, encryption, keychain, backup, or recovery behavior is
-  selected.
+- The CLI takes an explicit path. When started without a path, Desktop
+  creates `library.json` in Electron's user data directory only if absent.
+  Opening a library by path never initializes or replaces it.
+- Keep backups and treat JSON files as plaintext.
 - JSON is local persistence serialization for the Node adapter only.
 - Storage JSON is not the import/export format, sync format, public API
   format, OpenAPI contract, or plugin format.
@@ -1108,10 +1119,8 @@ Manual validation for fixed documentation should check:
 - Absence of implementation code.
 - Absence of package files, CI, link checkers, or other tooling.
 - CLI-first language does not become CLI-only architecture.
-- Future desktop/interface is represented as a first-class future-facing
-  product surface.
-- Shared core/domain boundary is documented for CLI and future
-  desktop/interface behavior.
+- Desktop and Quick Launcher behavior matches the implementation.
+- Shared core/domain boundary is documented for CLI and Desktop.
 
 Automated Markdown or link validation may be introduced later only when
 documentation volume and project tooling justify it.
