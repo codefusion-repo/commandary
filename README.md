@@ -6,7 +6,8 @@ it from the keyboard with Quick Launcher. No account or server is required.
 
 **Early development.** The CLI can create and edit recipes. Desktop and Quick
 Launcher can search and preview them. Commandary does not execute saved
-commands. The local MCP server is planned.
+commands. Planned work includes editing recipes on Desktop, copying a
+reviewed command from Quick Launcher and a read-only local MCP server.
 
 ## Try it from source
 
