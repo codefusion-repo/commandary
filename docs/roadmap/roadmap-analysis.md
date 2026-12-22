@@ -7,8 +7,8 @@ progress, and does not authorize work.
 ## 1. Canonical roadmap
 
 For a summary of available features and planned work, see the
-[README](../../README.md). Maintainers track the development order, phase
-criteria and decisions in the canonical roadmap (original issue 171).
+[README](../../README.md). For the current milestones, acceptance criteria and
+progress, see the canonical roadmap in issue #171 of this repository.
 
 The cycle maps and issue plans that earlier versions of this document carried
 as development order have been removed. They informed the original umbrella
