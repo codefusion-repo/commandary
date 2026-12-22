@@ -9,6 +9,9 @@ Launcher can search and preview them. Commandary does not execute saved
 commands. Planned work includes editing recipes on Desktop, copying a
 reviewed command from Quick Launcher and a read-only local MCP server.
 
+See issue #171 in this repository for the Windows pilot checklist and
+planned milestones. See the [Windows measurement guide](apps/desktop/README.md#measure-startup-separately-from-the-resident-launcher).
+
 ## Try it from source
 
 Tested with Node.js 24.24.0 and pnpm 11.3.0. From the repository root,
