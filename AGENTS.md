@@ -3,7 +3,7 @@
 ## Contract
 
 AGENTS.md is the repository-wide terminal-agent adapter and bootloader for
-`codefusion-repo/commandary`.
+`codefusion-repo/commandary-internal`.
 
 This file is not the source of truth. The project-os-v2-min kernel is the
 source of truth for generic operating behavior (actors, execution modes,
@@ -18,7 +18,7 @@ traceability.
 ## Repository identity
 
 PROJECT_NAME = Commandary
-REPOSITORY_NAME = codefusion-repo/commandary
+REPOSITORY_NAME = codefusion-repo/commandary-internal
 DEFAULT_BRANCH = main
 WORK_BRANCH_PATTERN = work/*
 PM_FACING_LANGUAGE = es
@@ -41,7 +41,7 @@ inside Commandary.
 
 Reconstruct project state from GitHub and git at task time, per the kernel
 traceability protocol: current issue, linked PRs, the canonical roadmap issue
-`codefusion-repo/commandary#171`, and `docs/adr/` ADRs. Never trust internal
+`codefusion-repo/commandary-internal#171`, and `docs/adr/` ADRs. Never trust internal
 memory or durable files for live state.
 
 ## Product identity
@@ -57,8 +57,8 @@ maintainability, validation, or documentation.
 ## Project-specific notes
 
 - Shared core/domain logic owns validation, security, variables, redaction,
-  import/export, and execution decisions; adapters (CLI, future visual
-  interface) must not duplicate them (ADR 0002).
+  import/export, and execution decisions; adapters (CLI and Desktop)
+  must not duplicate them (ADR 0002).
 - App validation when product code changes: `pnpm typecheck` and `pnpm test`
   from the repository root (pnpm monorepo).
 - Never expose secrets, credentials, tokens, private keys, sensitive user

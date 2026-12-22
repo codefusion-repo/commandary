@@ -9,6 +9,9 @@ Launcher can search and preview them. Commandary does not execute saved
 commands. Planned work includes editing recipes on Desktop, copying a
 reviewed command from Quick Launcher and a read-only local MCP server.
 
+See the [roadmap](https://github.com/codefusion-repo/commandary-internal/issues/171)
+for the Windows pilot checklist and planned milestones.
+
 ## Try it from source
 
 Tested with Node.js 24.24.0 and pnpm 11.3.0. From the repository root,

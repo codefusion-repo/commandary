@@ -7,8 +7,8 @@ progress, and does not authorize work.
 ## 1. Canonical roadmap
 
 For a summary of available features and planned work, see the
-[README](../../README.md). Maintainers track the development order, phase
-criteria and decisions in the canonical roadmap (issue #171).
+[README](../../README.md). For the current milestones, acceptance criteria and
+progress, see the [roadmap](https://github.com/codefusion-repo/commandary-internal/issues/171).
 
 The cycle maps and issue plans that earlier versions of this document carried
 as development order have been removed. They informed the original umbrella
